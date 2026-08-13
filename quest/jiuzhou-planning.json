@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "npcs": [
+    {
+      "id": "npc_msr4vxua_1mcyp",
+      "name": "护院",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::zhengting"
+    },
+    {
+      "id": "npc_msr4wq8s_04dmk",
+      "name": "陆正阳",
+      "desc": "山庄庄主",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::shanzhuang"
+    },
+    {
+      "id": "npc_msr5pagz_0nm7k",
+      "name": "樵夫",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::tupo2"
+    },
+    {
+      "id": "npc_msr5q224_u1hp1",
+      "name": "田师傅",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::liangongfang"
+    },
+    {
+      "id": "npc_msr5q9aj_0vrpo",
+      "name": "秦师傅",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::liangting"
+    },
+    {
+      "id": "npc_msr5qi26_6hsal",
+      "name": "山庄管事",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::xiangfang"
+    },
+    {
+      "id": "npc_msr5ra72_zysfh",
+      "name": "店小二",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::daohuakezhan"
+    },
+    {
+      "id": "npc_msr5rmjw_qdfd4",
+      "name": "老村长",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::cunzhangjia"
+    },
+    {
+      "id": "npc_msr5tjcc_z4abx",
+      "name": "茶博士",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::chatan"
+    },
+    {
+      "id": "npc_msr5ts9f_l7bc2",
+      "name": "野狗",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::guanmucong"
+    },
+    {
+      "id": "npc_msr5tzqz_3nm59",
+      "name": "野狗",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::shanjianxiaolu3"
+    },
+    {
+      "id": "npc_msr5x3ic_231jn",
+      "name": "二蛋",
+      "desc": "小孩",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::shaiguchang"
+    },
+    {
+      "id": "npc_msr5xysw_f2387",
+      "name": "夫子",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::sishu"
+    },
+    {
+      "id": "npc_msr5zdqs_lgj8w",
+      "name": "杏儿",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::gujing"
+    },
+    {
+      "id": "npc_msr607x8_aeg6s",
+      "name": "李满仓",
+      "desc": "杂货铺老板",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::tiejiangpu"
+    },
+    {
+      "id": "npc_msr625l5_0mn0e",
+      "name": "李狗蛋",
+      "desc": "黑风寨副本接引 npc",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::tupo"
+    },
+    {
+      "id": "npc_msr62km9_wd7ge",
+      "name": "二虎子",
+      "desc": "小孩子",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::darongshu"
+    },
+    {
+      "id": "npc_msr639qm_7dhyh",
+      "name": "车夫",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::dhc_yizhan"
+    },
+    {
+      "id": "npc_msr63xu4_9grxp",
+      "name": "张阿婆",
+      "desc": "无",
+      "gender": "女",
+      "status": "planning",
+      "roomKey": "daohua::mingfang3"
+    },
+    {
+      "id": "npc_msr652wa_zmtjh",
+      "name": "胡老樵",
+      "desc": "猎户",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::liehujia"
+    },
+    {
+      "id": "npc_msr66qho_taddk",
+      "name": "陈大牛",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::darongshu"
+    },
+    {
+      "id": "npc_msr6eui9_dp3k8",
+      "name": "野猪",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::shanjianxiaolu2"
+    },
+    {
+      "id": "npc_msr6ftxa_iuonu",
+      "name": "行脚商贩",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::xiaojiedao2"
+    },
+    {
+      "id": "npc_msr6ghr2_xcu3x",
+      "name": "何氏",
+      "desc": "无",
+      "gender": "女",
+      "status": "planning",
+      "roomKey": "daohua::mingfang2"
+    },
+    {
+      "id": "npc_msr6iaep_t88ay",
+      "name": "学童",
+      "desc": "无",
+      "gender": "男",
+      "status": "planning",
+      "roomKey": "daohua::sishu"
+    }
+  ],
+  "marks": [
+    {
+      "id": "mark_msr5ojk8_c6bo3",
+      "roomKey": "daohua::daotian2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msr5ontr_5wbei",
+      "roomKey": "daohua::daotian",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msr5otb3_usb43",
+      "roomKey": "daohua::daotian3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msr5qtiv_caiof",
+      "roomKey": "daohua::tupo",
+      "type": "副本点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msr6e7ug_oah9f",
+      "roomKey": "daohua::guanmucong",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msr6ecy6_5kpfc",
+      "roomKey": "daohua::shanjianxiaolu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msr6ega0_432t1",
+      "roomKey": "daohua::shanjianxiaolu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    }
+  ],
+  "routes": [],
+  "updatedAt": "2026-08-13T07:10:34.625Z",
+  "exportedAt": "2026-08-13T07:43:51.776Z"
+}
