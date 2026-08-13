@@ -251,9 +251,1108 @@
       "type": "战斗点",
       "status": "待处理",
       "note": "无"
+    },
+    {
+      "id": "mark_msrditc4_ne5az",
+      "roomKey": "woniu::niujiaofeng",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdiumd_cw8t7",
+      "roomKey": "woniu::songguo2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdiwjj_o0cuo",
+      "roomKey": "woniu::songguo1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdq9yn_jkzbv",
+      "roomKey": "woniu::yingzuiyan",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqbb6_acrro",
+      "roomKey": "woniu::yunshanlin1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqcok_vj9vw",
+      "roomKey": "woniu::yunshanlin2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqdtl_mmg1v",
+      "roomKey": "woniu::niujiling",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqfja_t8bot",
+      "roomKey": "woniu::woniuling",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqi7b_1wye5",
+      "roomKey": "woniu::shitouping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqkwm_9jee2",
+      "roomKey": "woniu::shandao2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqonl_xcgfq",
+      "roomKey": "woniu::yunshanlin4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdqpta_5d5fh",
+      "roomKey": "woniu::yunshanlin3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr1qc_5r3oa",
+      "roomKey": "taoxishan::taoxishan_taoshu5",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr2u1_reb94",
+      "roomKey": "taoxishan::taoxishan_taoshu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr41g_90qte",
+      "roomKey": "taoxishan::taoxishan_taoshu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr55r_h8by3",
+      "roomKey": "taoxishan::taoxishan_taoshu4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr6l1_nx2mn",
+      "roomKey": "taoxishan::taoxishan_taoshu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr7vp_wwkcn",
+      "roomKey": "taoxishan::taoxishan_huangcaojing",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdr95b_15ef7",
+      "roomKey": "taoxishan::taoxishan_huangtupo",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdra8p_8gojd",
+      "roomKey": "taoxishan::taoxishan_qiqu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrc0v_pcm78",
+      "roomKey": "taoxishan::taoxishan_qiqu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrde8_lifhf",
+      "roomKey": "taoxishan::taoxishan_qiqu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrip2_t3pyh",
+      "roomKey": "taoxishan::taoxishan_suishigudao1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrjvl_5zsvy",
+      "roomKey": "taoxishan::taoxishan_shitaijie2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrkwn_esvru",
+      "roomKey": "taoxishan::taoxishan_liushu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrlum_cwktd",
+      "roomKey": "taoxishan::taoxishan_liushu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrmom_3jvua",
+      "roomKey": "taoxishan::taoxishan_liushu5",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrnka_4eyc1",
+      "roomKey": "taoxishan::taoxishan_liushu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdroow_xenyw",
+      "roomKey": "taoxishan::taoxishan_liushu4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrqdr_b9cw7",
+      "roomKey": "taoxishan::taoxishan_lzkongdi",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrrfv_rbjup",
+      "roomKey": "taoxishan::taoxishan_suishigudao2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrvij_k467t",
+      "roomKey": "xiangmazhai::xiangmazhai_nibalu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrwp9_u9dl1",
+      "roomKey": "xiangmazhai::xiangmazhai_zhaimen",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrxo1_lz3h5",
+      "roomKey": "xiangmazhai::xiangmazhai_lianwuping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdrz60_0zyos",
+      "roomKey": "xiangmazhai::xiangmazhai_shuangmaping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds0nq_duqk6",
+      "roomKey": "xiangmazhai::xiangmazhai_qianxi",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds1ns_8w9ud",
+      "roomKey": "xiangmazhai::xiangmazhai_shuangguang2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds2pa_iocz4",
+      "roomKey": "xiangmazhai::xiangmazhai_suishilu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds40k_2l1qn",
+      "roomKey": "xiangmazhai::xiangmazhai_huotoupeng",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds5lg_oxd7h",
+      "roomKey": "xiangmazhai::xiangmazhai_dufang",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds6p8_vrksm",
+      "roomKey": "xiangmazhai::xiangmazhai_suishilu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds8io_hne9x",
+      "roomKey": "xiangmazhai::xiangmazhai_zawucang",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrds9x3_fvowt",
+      "roomKey": "xiangmazhai::xiangmazhai_bingjiaku",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdsaxc_abw4u",
+      "roomKey": "xiangmazhai::xiangmazhai_zhengshan",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdsbzo_hwubb",
+      "roomKey": "xiangmazhai::xiangmazhai_suishilu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdsczp_17jlu",
+      "roomKey": "xiangmazhai::xiangmazhai_suishilu4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdse55_5r67u",
+      "roomKey": "xiangmazhai::xiangmazhai_zhaizhuwu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdsfbg_wxlz7",
+      "roomKey": "xiangmazhai::xiangmazhai_maocaowu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdshuw_jho95",
+      "roomKey": "xiangmazhai::xiangmazhai_shuangguang1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdsjeq_h60bi",
+      "roomKey": "xiangmazhai::xiangmazhai_nibalu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdskwx_ei4g8",
+      "roomKey": "xiangmazhai::xiangmazhai_jianlou",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdsm9w_qbb8p",
+      "roomKey": "xiangmazhai::xiangmazhai_xpmj",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdtfan_k0zlp",
+      "roomKey": "sanqingshan::sanqingshan_linjiancaoping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdtgj2_sfdiz",
+      "roomKey": "sanqingshan::sanqingshan_luanshidui",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdthm0_vlg8w",
+      "roomKey": "sanqingshan::sanqingshan_shanmulin3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdtikn_d4fms",
+      "roomKey": "sanqingshan::sanqingshan_taijitan",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdtjtl_549j1",
+      "roomKey": "sanqingshan::sanqingshan_shanmulin2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdtl0b_uf2mw",
+      "roomKey": "sanqingshan::sanqingshan_shanmulin1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdtlyh_6u5xz",
+      "roomKey": "sanqingshan::sanqingshan_shitai",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdu1pe_8wso8",
+      "roomKey": "xuanyi::xuanyi_xy_zhulin4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdu2sc_lk0na",
+      "roomKey": "xuanyi::xuanyi_xy_zhulin2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdu3un_s6xi7",
+      "roomKey": "xuanyi::xuanyi_xy_zhulin1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdu4xe_ymv0m",
+      "roomKey": "xuanyi::xuanyi_xy_zhulin3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdu6kz_wblz6",
+      "roomKey": "xuanyi::xuanyi_xy_shanlu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduc3i_odvov",
+      "roomKey": "sanqingshan::sanqingshan_ybzhandao2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdud7x_9cpyd",
+      "roomKey": "sanqingshan::sanqingshan_ybzhandao1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduedg_ujvsn",
+      "roomKey": "sanqingshan::sanqingshan_ziweiya",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdufj3_ian5m",
+      "roomKey": "sanqingshan::sanqingshan_tongyou1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduh5t_29vee",
+      "roomKey": "sanqingshan::sanqingshan_tongyou2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdunzg_5pwg9",
+      "roomKey": "luoyang_west::luoyang_west_shanjiao",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdup8g_e9gkc",
+      "roomKey": "luoyang_west::luoyang_west_shuiqu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduqbm_ss3z0",
+      "roomKey": "luoyang_west::luoyang_west_titian2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdurmh_eqpq4",
+      "roomKey": "luoyang_west::luoyang_west_tiangeng",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdusje_4dfat",
+      "roomKey": "luoyang_west::luoyang_west_kuangeng",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdutlq_g0l0g",
+      "roomKey": "luoyang_west::luoyang_west_chageng",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduull_s4c5f",
+      "roomKey": "luoyang_west::luoyang_west_titian6",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduvl6_i68dq",
+      "roomKey": "luoyang_west::luoyang_west_titian4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduwq8_jiv41",
+      "roomKey": "luoyang_west::luoyang_west_titian7",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduxpv_5k4x4",
+      "roomKey": "luoyang_west::luoyang_west_caopeng",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduyqq_chk9d",
+      "roomKey": "luoyang_west::luoyang_west_titian9",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrduzx1_5e4t1",
+      "roomKey": "luoyang_west::luoyang_west_tbxiaolu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdv10e_3r8gc",
+      "roomKey": "luoyang_west::luoyang_west_titian8",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdv2ag_dqpui",
+      "roomKey": "luoyang_west::luoyang_west_titian3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdv3e1_2836n",
+      "roomKey": "luoyang_west::luoyang_west_titian5",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdv4sg_vel9y",
+      "roomKey": "luoyang_west::luoyang_west_titian1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvb2p_mxlyy",
+      "roomKey": "luoyang_south::luoyang_south_songshu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvc7q_ps3g5",
+      "roomKey": "luoyang_south::luoyang_south_songshu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvedv_xfrjy",
+      "roomKey": "luoyang_south::luoyang_south_songshu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdviux_q94d3",
+      "roomKey": "luoyicun::luoyicun_caodi",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvjur_wxsit",
+      "roomKey": "luoyicun::luoyicun_weicaoze4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvky4_e617u",
+      "roomKey": "luoyicun::luoyicun_weicaoze2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvobs_2nr04",
+      "roomKey": "luoyicun::luoyicun_weicaoze1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvpdx_dzwao",
+      "roomKey": "luoyicun::luoyicun_weicaoze3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvsyo_3o73g",
+      "roomKey": "shanmianya::shanmianya_zhandao3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvtzc_ejim6",
+      "roomKey": "shanmianya::shanmianya_zhandao2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvv8y_eiex0",
+      "roomKey": "shanmianya::shanmianya_zhandao1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvwgq_nfouv",
+      "roomKey": "shanmianya::shanmianya_shiku",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvxf3_o9n94",
+      "roomKey": "shanmianya::shanmianya_dongnei",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdvyio_6au9s",
+      "roomKey": "shanmianya::shanmianya_yabianlu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdw0au_23avr",
+      "roomKey": "shanmianya::shanmianya_tiaoshilu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdw1cy_p42mz",
+      "roomKey": "shanmianya::shanmianya_shanbi",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdw2cl_7dgwd",
+      "roomKey": "shanmianya::shanmianya_shiji",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdw3py_l736w",
+      "roomKey": "shanmianya::shanmianya_yading",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdw843_wo31q",
+      "roomKey": "shanmianya::shanmianya_caodian1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdw98q_4vrdz",
+      "roomKey": "shanmianya::shanmianya_caodian2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwa7x_t584b",
+      "roomKey": "shanmianya::shanmianya_caodian4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwbdl_at8kj",
+      "roomKey": "shanmianya::shanmianya_caodian6",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwcq4_xzhtc",
+      "roomKey": "shanmianya::shanmianya_caodian3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwdvl_jrvl9",
+      "roomKey": "shanmianya::shanmianya_caodian5",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwfau_0wxe1",
+      "roomKey": "shanmianya::shanmianya_caodian7",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwggi_yt2hz",
+      "roomKey": "shanmianya::shanmianya_caowu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwkdj_p2k2g",
+      "roomKey": "shanmianya::shanmianya_muyangpo",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwlgd_qmlix",
+      "roomKey": "shanmianya::shanmianya_caodi1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwp9s_v6c5i",
+      "roomKey": "shanmianya::shanmianya_tiaoshilu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdwrwt_p37u6",
+      "roomKey": "shanmianya::shanmianya_polu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx1nn_6o86a",
+      "roomKey": "chatianao::chatianao_xiaojing4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx2tc_59gra",
+      "roomKey": "chatianao::chatianao_chatian5",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx3u6_da1c1",
+      "roomKey": "chatianao::chatianao_xiaojing3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx4x5_zn9ri",
+      "roomKey": "chatianao::chatianao_chatian4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx6ai_622ky",
+      "roomKey": "chatianao::chatianao_xiaojing6",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx883_quza4",
+      "roomKey": "chatianao::chatianao_xiaojing5",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdx9ga_45wf3",
+      "roomKey": "chatianao::chatianao_chatian6",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxalj_k8j8u",
+      "roomKey": "chatianao::chatianao_chatian3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxbps_dhios",
+      "roomKey": "chatianao::chatianao_nonghu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxu5h_wbead",
+      "roomKey": "luoyang_east::luoyang_east_taoshu4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxvd9_yejug",
+      "roomKey": "luoyang_east::luoyang_east_taoshu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxwjb_ymhc3",
+      "roomKey": "luoyang_east::luoyang_east_ljxiaojing",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxxma_qkxpv",
+      "roomKey": "luoyang_east::luoyang_east_taoshu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdxyk9_cy3ec",
+      "roomKey": "luoyang_east::luoyang_east_taoshu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy1c8_534ck",
+      "roomKey": "luoyang_east::luoyang_east_meihua1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy2a7_t90kd",
+      "roomKey": "luoyang_east::luoyang_east_meihuahu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy38l_2ld5w",
+      "roomKey": "luoyang_east::luoyang_east_meihua2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy46q_iioyq",
+      "roomKey": "luoyang_east::luoyang_east_meihualing",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy59a_9fvit",
+      "roomKey": "luoyang_east::luoyang_east_meihua4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy65s_463gf",
+      "roomKey": "luoyang_east::luoyang_east_meihua3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy73y_taseu",
+      "roomKey": "luoyang_east::luoyang_east_caodi",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdy9by_vkv98",
+      "roomKey": "luoyang_east::luoyang_east_plmuwu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyaiv_79bq8",
+      "roomKey": "luoyang_east::luoyang_east_kujing",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyiry_0zzby",
+      "roomKey": "luoyang_east::luoyang_east_yanshipo",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyjpx_k71up",
+      "roomKey": "luoyang_east::luoyang_east_jueanting",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyu4p_nyuwk",
+      "roomKey": "luoyang_north::luoyang_north_sangye1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyv0z_db7qn",
+      "roomKey": "luoyang_north::luoyang_north_sangye3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyvxx_fzz6e",
+      "roomKey": "luoyang_north::luoyang_north_sangye4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdywzn_y5mno",
+      "roomKey": "luoyang_north::luoyang_north_sangye2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdyy1c_ujcb4",
+      "roomKey": "luoyang_north::luoyang_north_tupo",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdz37l_hc4pu",
+      "roomKey": "luoyang_north::luoyang_north_ycxiaodao3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdz49p_oycuo",
+      "roomKey": "luoyang_north::luoyang_north_ycxiaodao2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdz567_vul7a",
+      "roomKey": "luoyang_north::luoyang_north_ycxiaodao4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdz673_a7ab6",
+      "roomKey": "luoyang_north::luoyang_north_ycxiaodao1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzbo5_wof0w",
+      "roomKey": "hongfenggu::hongfenggu_hfjing3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzcqi_4suks",
+      "roomKey": "hongfenggu::hongfenggu_hfjing2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzdqy_ilz6o",
+      "roomKey": "hongfenggu::hongfenggu_yingfenghu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzeud_qlm8q",
+      "roomKey": "hongfenggu::hongfenggu_fengyuting",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzfvt_zu6ai",
+      "roomKey": "hongfenggu::hongfenggu_luofengping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzgyd_idcbp",
+      "roomKey": "hongfenggu::hongfenggu_hfjing1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzi54_c47lo",
+      "roomKey": "hongfenggu::hongfenggu_fengyelin",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msrdzjwu_ththv",
+      "roomKey": "hongfenggu::hongfenggu_fengzhenping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
     }
   ],
   "routes": [],
-  "updatedAt": "2026-08-13T07:10:34.625Z",
-  "exportedAt": "2026-08-13T07:43:51.776Z"
+  "updatedAt": "2026-08-13T10:39:56.046Z",
+  "exportedAt": "2026-08-13T10:40:11.153Z"
 }

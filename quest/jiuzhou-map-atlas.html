@@ -477,7 +477,11 @@ body { box-sizing: border-box; }</style>
         up:'上',down:'下',northup:'北上',northdown:'北下',southup:'南上',southdown:'南下',
         eastup:'东上',eastdown:'东下',westup:'西上',westdown:'西下'
       };
-      const ordinaryMarkDirections = new Set(['north','south','east','west','northeast','northwest','southeast','southwest']);
+      const markRegionDirections = new Set([
+        'north','south','east','west','northeast','northwest','southeast','southwest',
+        'northup','northdown','southup','southdown','eastup','eastdown','westup','westdown'
+      ]);
+      const markTypes = ['剧情点','任务点','副本点','战斗点','奖励点','待补内容','普通备注'];
       const markTypeClasses = {'剧情点':'story','任务点':'task','副本点':'dungeon','战斗点':'combat','奖励点':'reward','待补内容':'missing','普通备注':'note','多标记':'multi'};
       let currentMap = 'daohua';
       let dragState = null;
@@ -493,6 +497,7 @@ body { box-sizing: border-box; }</style>
       let exportState = loadExportState();
       let planningFileHandle = null;
       let locatorTimer = 0;
+      let selectedMarkType = markTypes[0];
       let markLabelsPinned = (()=>{try{return localStorage.getItem(MARK_LABELS_PINNED_KEY)==='1';}catch(_){return false;}})();
 
       const grid = (items, ox, oy, gx, gy) => items.map(([id,name,sub,x,y,kind='',pair='',target='',focus='']) => ({
@@ -833,7 +838,8 @@ body { box-sizing: border-box; }</style>
       function npcCard(npc) {
         const location=roomNode(npc.roomKey);
         const place=location?`${location.map.name} · ${location.node.name}`:'未放置';
-        const selected=currentSelection();
+        const currentSelected=currentSelection();
+        const selected=currentSelected?.mapKey===currentMap?currentSelected:null;
         const locatableClass=location?' locatable':'';
         const locateAttrs=location?` data-locate-npc="${escapeHtml(npc.id)}" tabindex="0" role="button" aria-label="定位NPC ${escapeHtml(npc.name)}，位于${escapeHtml(place)}" title="点击定位到${escapeHtml(place)}"`:'';
         return `<div class="entity-item${locatableClass}"${locateAttrs} draggable="true" data-npc-id="${escapeHtml(npc.id)}">
@@ -878,12 +884,12 @@ body { box-sizing: border-box; }</style>
 
       function renderNpcPanel() {
         const unplaced=planning.npcs.filter(n=>!n.roomKey);
-        const placed=planning.npcs.filter(n=>n.roomKey);
+        const placed=planning.npcs.filter(n=>roomNode(n.roomKey)?.mapKey===currentMap);
         panels.npc.innerHTML=`<div class="entity-head"><h3>NPC策划</h3><button type="button" id="add-npc">新增NPC</button></div>
           <p class="muted">拖动NPC到地图房间完成放置；拖回下方区域可变为未放置。不会修改游戏文件。</p>
           <div id="npc-unplaced-drop" class="drop-zone">拖到这里取消房间放置</div>
           <details class="npc-section" data-npc-section="unplaced" ${npcSectionOpen.unplaced?'open':''}><summary>未放置（${unplaced.length}）</summary><div class="entity-list">${unplaced.map(npcCard).join('')||'<div class="muted">无</div>'}</div></details>
-          <details class="npc-section" data-npc-section="placed" ${npcSectionOpen.placed?'open':''}><summary>已放置（${placed.length}）</summary><div class="entity-list">${placed.map(npcCard).join('')||'<div class="muted">无</div>'}</div></details>`;
+          <details class="npc-section" data-npc-section="placed" ${npcSectionOpen.placed?'open':''}><summary>本区域已放置（${placed.length}）</summary><div class="entity-list">${placed.map(npcCard).join('')||'<div class="muted">本区域暂无已放置NPC</div>'}</div></details>`;
         panels.npc.querySelector('#add-npc')?.addEventListener('click',()=>openNpcDialog());
         panels.npc.querySelectorAll('[data-npc-section]').forEach(section=>section.addEventListener('toggle',()=>{
           npcSectionOpen[section.dataset.npcSection]=section.open;
@@ -939,14 +945,19 @@ body { box-sizing: border-box; }</style>
         const marks=planning.marks.filter(mark=>mark.roomKey===selectedRoomKey);
         const markItems=marks.map(mark=>`<div class="entity-item"><div class="entity-head"><strong>${escapeHtml(mark.type)} · ${escapeHtml(mark.status)}</strong>
           <button type="button" class="danger" data-delete-mark="${escapeHtml(mark.id)}">删除</button></div><div>${escapeHtml(mark.note)}</div></div>`).join('');
+        const markTypeOptions=markTypes.map(type=>`<option ${type===selectedMarkType?'selected':''}>${escapeHtml(type)}</option>`).join('');
         panels.mark.innerHTML=`<h3>${escapeHtml(selected.node.name)} · 策划标记</h3>${displayToggle}
-          <label class="field">类型<select id="mark-type"><option>剧情点</option><option>任务点</option><option>副本点</option><option>战斗点</option><option>奖励点</option><option>待补内容</option><option>普通备注</option></select></label>
+          <label class="field">类型<select id="mark-type">${markTypeOptions}</select></label>
           <label class="field">状态<select id="mark-status"><option>待处理</option><option>已确认</option></select></label>
           <label class="field">说明（可留空）<textarea id="mark-note" maxlength="1200" placeholder="写下用途、条件或后续安排"></textarea></label>
           <button type="button" id="add-mark">添加到房间</button><h4>已有标记（${marks.length}）</h4><div class="entity-list">${markItems||'<div class="muted">无</div>'}</div>`;
+        panels.mark.querySelector('#mark-type')?.addEventListener('change',event=>{
+          selectedMarkType=event.currentTarget.value;
+        });
         panels.mark.querySelector('#add-mark')?.addEventListener('click',()=>{
           const note=panels.mark.querySelector('#mark-note').value.trim()||'无';
-          planning.marks.push({id:makeId('mark'),roomKey:selectedRoomKey,type:panels.mark.querySelector('#mark-type').value,status:panels.mark.querySelector('#mark-status').value,note});
+          selectedMarkType=panels.mark.querySelector('#mark-type').value;
+          planning.marks.push({id:makeId('mark'),roomKey:selectedRoomKey,type:selectedMarkType,status:panels.mark.querySelector('#mark-status').value,note});
           savePlanning(); renderMap(maps[currentMap]);
         });
         panels.mark.querySelectorAll('[data-delete-mark]').forEach(button=>button.addEventListener('click',()=>{
@@ -1198,7 +1209,7 @@ body { box-sizing: border-box; }</style>
         info.forEach((entry,nodeId)=>{
           const node=byId[nodeId], meta=roomDetails[currentMap]?.[nodeId];
           (meta?.exits||[]).forEach(exit=>{
-            if (!exit.visible||exit.targetMap!==currentMap||!ordinaryMarkDirections.has(exit.direction)) return;
+            if (!exit.visible||exit.targetMap!==currentMap||!markRegionDirections.has(exit.direction)) return;
             const targetId=exit.targetNode,target=byId[targetId],targetInfo=info.get(targetId);
             if (!target||!targetInfo||targetInfo.type!==entry.type) return;
             if (Math.hypot(target.x-node.x,target.y-node.y)>280) return;
@@ -1311,6 +1322,7 @@ body { box-sizing: border-box; }</style>
         scrollState[currentMap] = {left:viewport.scrollLeft,top:viewport.scrollTop};
         currentMap=key;
         select.value=key;
+        renderNpcPanel();
         renderMap(maps[key],focusId);
         requestAnimationFrame(() => {
           const scale=zoomState[key]||1;
