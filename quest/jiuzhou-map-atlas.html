@@ -119,6 +119,25 @@ body { box-sizing: border-box; }</style>
       background-size: 32px 32px;
       overscroll-behavior: contain;
     }
+    #jiuzhou-map-atlas .viewport-shell {
+      position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden;
+    }
+    #jiuzhou-map-atlas .viewport-shell .viewport { width: 100%; height: 100%; box-sizing: border-box; }
+    #jiuzhou-map-atlas .room-locator {
+      pointer-events: none; opacity: 0;
+    }
+    #jiuzhou-map-atlas .room-locator.active { opacity: 1; }
+    #jiuzhou-map-atlas .locator-line {
+      stroke: var(--viz-series-1); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0;
+    }
+    #jiuzhou-map-atlas .room-locator.active .locator-line { animation: atlas-locator-fade .58s ease-out both; }
+    @keyframes atlas-locator-fade {
+      0%,24% { opacity: .85; }
+      100% { opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #jiuzhou-map-atlas .room-locator.active .locator-line { animation-duration: .18s; }
+    }
     #jiuzhou-map-atlas .viewport.dragging {
       cursor: grabbing;
       user-select: none;
@@ -196,6 +215,9 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .tool-row {
       display: flex; flex: 0 0 auto; align-items: center; gap: 6px; margin: 0 0 8px; flex-wrap: wrap;
     }
+    #jiuzhou-map-atlas .zoom-tools { display: inline-flex; align-items: center; gap: 4px; }
+    #jiuzhou-map-atlas .zoom-control { display: inline-flex; align-items: center; gap: 2px; color: var(--muted-foreground); font-size: 12px; }
+    #jiuzhou-map-atlas .zoom-control input { width: 58px; padding: 5px 4px; text-align: right; font-variant-numeric: tabular-nums; }
     #jiuzhou-map-atlas .search-wrap { position: relative; width: min(320px, 42vw); }
     #jiuzhou-map-atlas .search-results {
       position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 320px;
@@ -209,7 +231,7 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .layer-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
     #jiuzhou-map-atlas .layer-toggle input { width: auto; }
     #jiuzhou-map-atlas .workspace { display: flex; flex: 1 1 auto; min-height: 0; gap: 8px; }
-    #jiuzhou-map-atlas .viewport { flex: 1 1 auto; width: auto; }
+    #jiuzhou-map-atlas .viewport { width: auto; }
     #jiuzhou-map-atlas .planner {
       flex: 0 0 340px; min-width: 280px; min-height: 0; display: flex; flex-direction: column;
       border: 1px solid var(--border); background: var(--background);
@@ -239,6 +261,8 @@ body { box-sizing: border-box; }</style>
     }
     #jiuzhou-map-atlas .exit-item { width: 100%; text-align: left; }
     #jiuzhou-map-atlas .entity-item { cursor: grab; }
+    #jiuzhou-map-atlas .entity-item.locatable { cursor: pointer; }
+    #jiuzhou-map-atlas .entity-item.locatable:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
     #jiuzhou-map-atlas .entity-item.dragging { opacity: .55; }
     #jiuzhou-map-atlas .entity-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     #jiuzhou-map-atlas .npc-section { margin-top: 12px; }
@@ -274,6 +298,9 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .mark-region.note { color: var(--viz-series-2); }
     #jiuzhou-map-atlas .mark-region.multi { color: var(--foreground); }
     #jiuzhou-map-atlas .mark-region-shape { fill: color-mix(in srgb,currentColor 14%,transparent); stroke: currentColor; }
+    #jiuzhou-map-atlas .mark-region-label { opacity: 0; transition: opacity .14s ease; }
+    #jiuzhou-map-atlas .mark-region.hovered .mark-region-label,
+    #jiuzhou-map-atlas #atlas-marks.labels-pinned .mark-region-label { opacity: 1; }
     #jiuzhou-map-atlas .mark-region-label rect { fill: color-mix(in srgb,currentColor 18%,var(--background)); stroke: currentColor; stroke-width: 1; stroke-dasharray: none; }
     #jiuzhou-map-atlas .mark-region-label text { fill: var(--foreground); font-size: 10px; font-weight: 500; }
     #jiuzhou-map-atlas .route-edge { stroke: var(--viz-series-1); stroke-width: 4; opacity: .9; }
@@ -326,34 +353,42 @@ body { box-sizing: border-box; }</style>
       <input id="atlas-search" type="search" placeholder="搜索房间、房间ID或NPC" autocomplete="off">
       <div id="atlas-search-results" class="search-results"></div>
     </div>
-    <button type="button" id="zoom-out" title="缩小">－</button>
-    <button type="button" id="zoom-in" title="放大">＋</button>
     <button type="button" id="fit-map">适应全图</button>
     <button type="button" id="center-map">回到中心</button>
-    <button type="button" id="spawn-map">出生点</button>
-    <span id="zoom-label" class="muted">100%</span>
+    <span class="zoom-tools">
+      <button type="button" id="zoom-out" title="缩小">－</button>
+      <span class="zoom-control"><input id="zoom-label" type="number" min="30" max="220" step="1" value="100" aria-label="缩放比例">%</span>
+      <button type="button" id="zoom-in" title="放大">＋</button>
+    </span>
     <span class="tool-spacer"></span>
     <label class="layer-toggle"><input id="layer-npc" type="checkbox" checked>NPC</label>
     <label class="layer-toggle"><input id="layer-mark" type="checkbox" checked>策划标记</label>
     <label class="layer-toggle"><input id="layer-route" type="checkbox" checked>路线</label>
   </div>
   <div class="workspace">
-    <div class="viewport" aria-label="可滚动或拖动查看的房间地图">
-      <svg id="atlas-svg" role="img">
-        <title id="atlas-title"></title>
-        <desc id="atlas-desc"></desc>
-        <g id="atlas-insets"></g>
-        <g id="atlas-marks"></g>
-        <g id="atlas-edges"></g>
-        <g id="atlas-route"></g>
-        <g id="atlas-labels"></g>
-        <g id="atlas-nodes"></g>
-        <g id="atlas-compass" class="compass">
-          <path d="M0,-35 V35 M-35,0 H35 M0,-35 l-5,9 M0,-35 l5,9"></path>
-          <text x="0" y="-49">北</text><text x="0" y="49">南</text>
-          <text x="49" y="0">东</text><text x="-49" y="0">西</text>
-        </g>
-      </svg>
+    <div class="viewport-shell">
+      <div class="viewport" aria-label="可滚动或拖动查看的房间地图">
+        <svg id="atlas-svg" role="img">
+          <title id="atlas-title"></title>
+          <desc id="atlas-desc"></desc>
+          <g id="atlas-insets"></g>
+          <g id="atlas-marks"></g>
+          <g id="atlas-edges"></g>
+          <g id="atlas-route"></g>
+          <g id="atlas-labels"></g>
+          <g id="atlas-nodes"></g>
+          <g id="room-locator" class="room-locator" aria-hidden="true">
+            <line class="locator-line locator-horizontal"></line>
+            <line class="locator-line locator-vertical"></line>
+          </g>
+          <g id="atlas-selected-node"></g>
+          <g id="atlas-compass" class="compass">
+            <path d="M0,-35 V35 M-35,0 H35 M0,-35 l-5,9 M0,-35 l5,9"></path>
+            <text x="0" y="-49">北</text><text x="0" y="49">南</text>
+            <text x="49" y="0">东</text><text x="-49" y="0">西</text>
+          </g>
+        </svg>
+      </div>
     </div>
     <aside class="planner" aria-label="地图策划面板">
       <div class="planner-tabs" role="tablist">
@@ -405,6 +440,7 @@ body { box-sizing: border-box; }</style>
       const root = document.getElementById('jiuzhou-map-atlas');
       const select = root.querySelector('#atlas-map-select');
       const viewport = root.querySelector('.viewport');
+      const roomLocator = root.querySelector('#room-locator');
       const svg = root.querySelector('#atlas-svg');
       const searchInput = root.querySelector('#atlas-search');
       const searchResults = root.querySelector('#atlas-search-results');
@@ -424,7 +460,8 @@ body { box-sizing: border-box; }</style>
       const NS = 'http://www.w3.org/2000/svg';
       const layers = {
         nodes: svg.querySelector('#atlas-nodes'), edges: svg.querySelector('#atlas-edges'), marks: svg.querySelector('#atlas-marks'),
-        route: svg.querySelector('#atlas-route'), labels: svg.querySelector('#atlas-labels'), insets: svg.querySelector('#atlas-insets')
+        selectedNode: svg.querySelector('#atlas-selected-node'), route: svg.querySelector('#atlas-route'),
+        labels: svg.querySelector('#atlas-labels'), insets: svg.querySelector('#atlas-insets')
       };
       const compass = svg.querySelector('#atlas-compass');
       const W = 108, H = 40;
@@ -434,6 +471,7 @@ body { box-sizing: border-box; }</style>
       const EXPORT_TIME_KEY = 'jiuzhou-map-planning-last-export-v1';
       const FILE_HANDLE_DB = 'jiuzhou-map-planning-files-v1';
       const FILE_HANDLE_KEY = 'planning-file';
+      const MARK_LABELS_PINNED_KEY = 'jiuzhou-map-mark-labels-pinned-v1';
       const directionNames = {
         north:'北',south:'南',east:'东',west:'西',northeast:'东北',northwest:'西北',southeast:'东南',southwest:'西南',
         up:'上',down:'下',northup:'北上',northdown:'北下',southup:'南上',southdown:'南下',
@@ -454,6 +492,8 @@ body { box-sizing: border-box; }</style>
       let planning = loadPlanning();
       let exportState = loadExportState();
       let planningFileHandle = null;
+      let locatorTimer = 0;
+      let markLabelsPinned = (()=>{try{return localStorage.getItem(MARK_LABELS_PINNED_KEY)==='1';}catch(_){return false;}})();
 
       const grid = (items, ox, oy, gx, gy) => items.map(([id,name,sub,x,y,kind='',pair='',target='',focus='']) => ({
         id,name,sub,x:ox+x*gx,y:oy+y*gy,kind,pair,target,focus
@@ -728,11 +768,32 @@ body { box-sizing: border-box; }</style>
         viewport.scrollTop=Math.max(0,node.y*scale-viewport.clientHeight/2);
       }
 
+      function playRoomLocator(mapKey,nodeId) {
+        if (mapKey!==currentMap) return;
+        const node=maps[mapKey]?.nodes.find(item=>item.id===nodeId);
+        if (!node) return;
+        const map=maps[mapKey];
+        const horizontal=roomLocator.querySelector('.locator-horizontal');
+        const vertical=roomLocator.querySelector('.locator-vertical');
+        window.clearTimeout(locatorTimer);
+        roomLocator.classList.remove('active');
+        horizontal.setAttribute('x1','0');horizontal.setAttribute('x2',String(map.width));
+        horizontal.setAttribute('y1',String(node.y));horizontal.setAttribute('y2',String(node.y));
+        vertical.setAttribute('x1',String(node.x));vertical.setAttribute('x2',String(node.x));
+        vertical.setAttribute('y1','0');vertical.setAttribute('y2',String(map.height));
+        void roomLocator.getBoundingClientRect().width;
+        roomLocator.classList.add('active');
+        locatorTimer=window.setTimeout(()=>{
+          roomLocator.classList.remove('active');
+        },620);
+      }
+
       function selectRoom(mapKey,nodeId,center=false) {
         if (!roomDetails[mapKey]?.[nodeId]) return;
         selectedRoomKey=roomKey(mapKey,nodeId);
         setTab(activeTab);
         if (center) centerNode(mapKey,nodeId);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>playRoomLocator(mapKey,nodeId)));
       }
 
       function setZoom(next) {
@@ -743,7 +804,7 @@ body { box-sizing: border-box; }</style>
         zoomState[currentMap]=next;
         svg.style.width=`${map.width*next}px`;
         svg.style.height=`${map.height*next}px`;
-        zoomLabel.textContent=`${Math.round(next*100)}%`;
+        zoomLabel.value=String(Math.round(next*100));
         requestAnimationFrame(()=>{
           viewport.scrollLeft=Math.max(0,cx*next-viewport.clientWidth/2);
           viewport.scrollTop=Math.max(0,cy*next-viewport.clientHeight/2);
@@ -773,7 +834,9 @@ body { box-sizing: border-box; }</style>
         const location=roomNode(npc.roomKey);
         const place=location?`${location.map.name} · ${location.node.name}`:'未放置';
         const selected=currentSelection();
-        return `<div class="entity-item" draggable="true" data-npc-id="${escapeHtml(npc.id)}">
+        const locatableClass=location?' locatable':'';
+        const locateAttrs=location?` data-locate-npc="${escapeHtml(npc.id)}" tabindex="0" role="button" aria-label="定位NPC ${escapeHtml(npc.name)}，位于${escapeHtml(place)}" title="点击定位到${escapeHtml(place)}"`:'';
+        return `<div class="entity-item${locatableClass}"${locateAttrs} draggable="true" data-npc-id="${escapeHtml(npc.id)}">
           <div class="entity-head"><span><i class="status-dot ${npc.status}"></i><strong>${escapeHtml(npc.name)}</strong></span>
           <button type="button" data-edit-npc="${escapeHtml(npc.id)}">编辑</button></div>
           <div class="muted">${escapeHtml(npc.gender)} · ${statusName(npc.status)} · ${escapeHtml(place)}</div>
@@ -840,6 +903,23 @@ body { box-sizing: border-box; }</style>
           });
           card.addEventListener('dragend',()=>{draggedNpcId='';card.classList.remove('dragging');});
         });
+        const locateNpc=card=>{
+          const npc=planning.npcs.find(item=>item.id===card.dataset.locateNpc);
+          const location=roomNode(npc?.roomKey);
+          if (!location) return;
+          selectedRoomKey=npc.roomKey;
+          selectRoom(location.mapKey,location.nodeId,true);
+        };
+        scope.querySelectorAll('[data-locate-npc]').forEach(card=>{
+          card.addEventListener('click',event=>{
+            if (event.target.closest('button')) return;
+            locateNpc(card);
+          });
+          card.addEventListener('keydown',event=>{
+            if (event.target!==card||(event.key!=='Enter'&&event.key!==' ')) return;
+            event.preventDefault();locateNpc(card);
+          });
+        });
         scope.querySelectorAll('[data-edit-npc]').forEach(button=>button.addEventListener('click',event=>{
           event.stopPropagation(); openNpcDialog(button.dataset.editNpc);
         }));
@@ -850,14 +930,16 @@ body { box-sizing: border-box; }</style>
 
       function renderMarkPanel() {
         const selected=currentSelection();
+        const displayToggle=`<label class="layer-toggle"><input id="mark-labels-pinned" type="checkbox" ${markLabelsPinned?'checked':''}>常驻显示标记名</label>`;
         if (!selected) {
-          panels.mark.innerHTML='<h3>策划标记</h3><p class="muted">先点击一个房间，再添加剧情点、任务点、副本点或其他备注。</p>';
+          panels.mark.innerHTML=`<h3>策划标记</h3>${displayToggle}<p class="muted">先点击一个房间，再添加剧情点、任务点、副本点或其他备注。</p>`;
+          bindMarkLabelToggle();
           return;
         }
         const marks=planning.marks.filter(mark=>mark.roomKey===selectedRoomKey);
         const markItems=marks.map(mark=>`<div class="entity-item"><div class="entity-head"><strong>${escapeHtml(mark.type)} · ${escapeHtml(mark.status)}</strong>
           <button type="button" class="danger" data-delete-mark="${escapeHtml(mark.id)}">删除</button></div><div>${escapeHtml(mark.note)}</div></div>`).join('');
-        panels.mark.innerHTML=`<h3>${escapeHtml(selected.node.name)} · 策划标记</h3>
+        panels.mark.innerHTML=`<h3>${escapeHtml(selected.node.name)} · 策划标记</h3>${displayToggle}
           <label class="field">类型<select id="mark-type"><option>剧情点</option><option>任务点</option><option>副本点</option><option>战斗点</option><option>奖励点</option><option>待补内容</option><option>普通备注</option></select></label>
           <label class="field">状态<select id="mark-status"><option>待处理</option><option>已确认</option></select></label>
           <label class="field">说明（可留空）<textarea id="mark-note" maxlength="1200" placeholder="写下用途、条件或后续安排"></textarea></label>
@@ -870,6 +952,16 @@ body { box-sizing: border-box; }</style>
         panels.mark.querySelectorAll('[data-delete-mark]').forEach(button=>button.addEventListener('click',()=>{
           planning.marks=planning.marks.filter(mark=>mark.id!==button.dataset.deleteMark); savePlanning(); renderMap(maps[currentMap]);
         }));
+        bindMarkLabelToggle();
+      }
+
+      function bindMarkLabelToggle() {
+        panels.mark.querySelector('#mark-labels-pinned')?.addEventListener('change',event=>{
+          markLabelsPinned=event.currentTarget.checked;
+          try {localStorage.setItem(MARK_LABELS_PINNED_KEY,markLabelsPinned?'1':'0');} catch (_) {}
+          layers.marks.classList.toggle('labels-pinned',markLabelsPinned);
+          if (markLabelsPinned) clearHoveredMarkRegions();
+        });
       }
 
       function routeLabel(key) {
@@ -1031,7 +1123,7 @@ body { box-sizing: border-box; }</style>
           const result=results[Number(button.dataset.searchIndex)]; searchResults.classList.remove('open');
           if (result.type==='room') selectRoom(result.mapKey,result.nodeId,true);
           else {
-            setTab('npc'); if (result.mapKey) centerNode(result.mapKey,result.nodeId);
+            setTab('npc'); if (result.mapKey) selectRoom(result.mapKey,result.nodeId,true);
             requestAnimationFrame(()=>panels.npc.querySelector(`[data-npc-id="${CSS.escape(result.npcId)}"]`)?.scrollIntoView({block:'center'}));
           }
         }));
@@ -1089,6 +1181,7 @@ body { box-sizing: border-box; }</style>
       }
 
       function renderMarkRegions(map,byId) {
+        layers.marks.classList.toggle('labels-pinned',markLabelsPinned);
         if (!layerInputs.mark.checked) return;
         const roomMarks=new Map();
         planning.marks.forEach(mark=>{
@@ -1145,6 +1238,29 @@ body { box-sizing: border-box; }</style>
           labelGroup.appendChild(el('rect',{x:labelX,y:labelY,width:labelWidth,height:18,rx:2}));
           const labelText=el('text',{x:labelX+7,y:labelY+12});labelText.textContent=label;labelGroup.appendChild(labelText);
           group.appendChild(labelGroup);layers.marks.appendChild(group);
+        });
+      }
+
+      function clearHoveredMarkRegions() {
+        layers.marks.querySelectorAll('.mark-region.hovered').forEach(region=>region.classList.remove('hovered'));
+      }
+
+      function updateHoveredMarkRegions(event) {
+        if (markLabelsPinned||!layerInputs.mark.checked) {clearHoveredMarkRegions();return;}
+        const matrix=svg.getScreenCTM();
+        if (!matrix) return;
+        const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+        const localPoint=point.matrixTransform(matrix.inverse());
+        layers.marks.querySelectorAll('.mark-region').forEach(region=>{
+          const shape=region.querySelector('.mark-region-shape');
+          if (!shape) return;
+          let inside=false;
+          if (typeof shape.isPointInFill==='function') inside=shape.isPointInFill(localPoint);
+          else {
+            const box=shape.getBBox();
+            inside=localPoint.x>=box.x&&localPoint.x<=box.x+box.width&&localPoint.y>=box.y&&localPoint.y<=box.y+box.height;
+          }
+          region.classList.toggle('hovered',inside);
         });
       }
 
@@ -1228,7 +1344,7 @@ body { box-sizing: border-box; }</style>
         const scale=zoomState[currentMap]||1;
         svg.setAttribute('viewBox',`0 0 ${map.width} ${map.height}`);
         svg.style.width=`${map.width*scale}px`; svg.style.height=`${map.height*scale}px`;
-        zoomLabel.textContent=`${Math.round(scale*100)}%`;
+        zoomLabel.value=String(Math.round(scale*100));
         svg.querySelector('#atlas-title').textContent=`${map.name}房间连接关系图`;
         svg.querySelector('#atlas-desc').textContent=map.desc;
         viewport.setAttribute('aria-label',`可滚动或拖动查看的${map.name}房间地图`);
@@ -1271,7 +1387,7 @@ body { box-sizing: border-box; }</style>
           const key=roomKey(currentMap,n.id), isRoom=Boolean(roomDetails[currentMap]?.[n.id]);
           const routeIndex=currentRoute.findIndex(step=>step.key===key);
           const classes=['node',n.kind,n.target?'clickable':'',isRoom?'room-node':'',key===selectedRoomKey?'selected-room':'',routeIndex>=0&&layerInputs.route.checked?'route-node':'',n.id===focusId?'focus':''].filter(Boolean).join(' ');
-          const g=el('g',{class:classes,transform:`translate(${n.x} ${n.y})`,tabindex:n.target||isRoom?'0':'-1'});
+          const g=el('g',{class:classes,transform:`translate(${n.x} ${n.y})`,tabindex:n.target||isRoom?'0':'-1',...(isRoom?{'data-room-key':key}:{})});
           g.appendChild(el('rect',{x:-W/2,y:-H/2,width:W,height:H}));
           const mainY=n.sub?-5:1, t=el('text',{x:0,y:mainY}); t.textContent=n.name; g.appendChild(t);
           if (n.sub) { const s=el('text',{x:0,y:12,class:'sub'}); s.textContent=n.sub; g.appendChild(s); }
@@ -1311,7 +1427,7 @@ body { box-sizing: border-box; }</style>
               event.preventDefault();g.classList.remove('drop-target');placeNpc(event.dataTransfer.getData('text/plain')||draggedNpcId,key);
             });
           }
-          layers.nodes.appendChild(g);
+          (key===selectedRoomKey?layers.selectedNode:layers.nodes).appendChild(g);
         });
       }
 
@@ -1321,11 +1437,21 @@ body { box-sizing: border-box; }</style>
       root.querySelector('#zoom-out').addEventListener('click',()=>setZoom((zoomState[currentMap]||1)-.15));
       root.querySelector('#fit-map').addEventListener('click',fitMap);
       root.querySelector('#center-map').addEventListener('click',centerCurrentMap);
-      root.querySelector('#spawn-map').addEventListener('click',()=>switchMap('daohua','kongdi',true));
       viewport.addEventListener('wheel',event=>{
-        if (event.target.closest?.('.node')) return;
         event.preventDefault();setZoom((zoomState[currentMap]||1)+(event.deltaY<0?.1:-.1));
       },{passive:false});
+      viewport.addEventListener('mousemove',updateHoveredMarkRegions);
+      viewport.addEventListener('mouseleave',clearHoveredMarkRegions);
+      const applyManualZoom=()=>{
+        const value=Number(zoomLabel.value);
+        if (!Number.isFinite(value)) {zoomLabel.value=String(Math.round((zoomState[currentMap]||1)*100));return;}
+        setZoom(value/100);
+      };
+      zoomLabel.addEventListener('change',applyManualZoom);
+      zoomLabel.addEventListener('keydown',event=>{
+        if (event.key!=='Enter') return;
+        event.preventDefault();applyManualZoom();zoomLabel.blur();
+      });
       Object.values(layerInputs).forEach(input=>input.addEventListener('change',()=>renderMap(maps[currentMap])));
       searchInput.addEventListener('input',showSearchResults);
       searchInput.addEventListener('keydown',event=>{
