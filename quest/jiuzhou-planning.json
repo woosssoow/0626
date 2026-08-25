@@ -1,13 +1,17 @@
 {
-  "version": 1,
+  "version": 3,
   "npcs": [
     {
       "id": "npc_msr4vxua_1mcyp",
       "name": "护院",
-      "desc": "无",
+      "desc": "一名二十余岁的壮汉，穿靛青短打，腰束牛皮带，脚下是沾着尘土的厚底快靴。国字脸晒得黝黑，眉骨高起，双臂结实，右手始终搭在齐眉棍旁。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::zhengting"
+      "roomKey": "daohua::zhengting",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::zhengting"
+      ]
     },
     {
       "id": "npc_msr4wq8s_04dmk",
@@ -15,79 +19,108 @@
       "desc": "山庄庄主",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::shanzhuang"
+      "roomKey": "daohua::shanzhuang",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::shanzhuang"
+      ]
     },
     {
       "id": "npc_msr5pagz_0nm7k",
       "name": "樵夫",
-      "desc": "无",
+      "desc": "中年汉子身穿粗布短褂，衣角沾满木屑与松针，背上斜挂着旧柴绳。脸颊被山风吹得发红，手掌粗大开裂，一柄缺了口的柴刀别在腰后。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::tupo2"
+      "roomKey": "daohua::tupo2",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::tupo2"
+      ]
     },
     {
       "id": "npc_msr5q224_u1hp1",
       "name": "田师傅",
-      "desc": "无",
+      "desc": "他穿一身洗得发白的练功褂，袖口利落地束在手腕，腰间系着褪色布带。面容方正，鬓边微霜，双目沉静，掌心与指节尽是多年练拳磨出的厚茧。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::liangongfang"
+      "roomKey": "daohua::liangongfang",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::liangongfang"
+      ]
     },
     {
       "id": "npc_msr5q9aj_0vrpo",
       "name": "秦师傅",
-      "desc": "无",
+      "desc": "这人约莫五旬，身材清瘦，穿一件青布长衫，衣襟收拾得十分齐整。下颌留着短须，眉眼细长，手里常捻着一串旧木珠，站姿却稳得像钉在地上。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::liangting"
+      "roomKey": "daohua::liangting",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::liangting"
+      ]
     },
     {
       "id": "npc_msr5qi26_6hsal",
       "name": "山庄管事",
-      "desc": "无",
+      "desc": "一名精瘦的中年人，头戴方巾，身穿深褐色长褂，衣摆不见半点褶皱。颧骨略高，双眼明亮，左手握着账簿，右手拇指上套着一枚暗色扳指。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::xiangfang"
+      "roomKey": "daohua::xiangfang",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::xiangfang"
+      ]
     },
     {
       "id": "npc_msr5ra72_zysfh",
       "name": "店小二",
-      "desc": "无",
+      "desc": "一个眉眼机灵的年轻伙计，穿着灰白短褂，肩头搭着半旧的白布巾。脸上常带笑意，额前碎发被热气打湿，跑动时腰间的铜钱串会轻轻作响。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::daohuakezhan"
+      "roomKey": "daohua::daohuakezhan",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::daohuakezhan"
+      ]
     },
     {
       "id": "npc_msr5rmjw_qdfd4",
       "name": "老村长",
-      "desc": "无",
+      "desc": "老人穿一件浆洗干净的深青布袍，拄着磨得光滑的枣木杖。须发已白，脸上沟壑纵横，眼神却很清亮；左手腕上套着一只旧银镯，衣襟扣得严整。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::cunzhangjia"
+      "roomKey": "daohua::cunzhangjia",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::cunzhangjia"
+      ]
     },
     {
       "id": "npc_msr5tjcc_z4abx",
       "name": "茶博士",
-      "desc": "无",
+      "desc": "他身形微胖，穿褐色对襟短褂，胸前围着被茶渍染黄的围布。圆脸总是红润润的，眼角带笑，右手提着长嘴铜壶，指间留着淡淡的茶香。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::chatan"
+      "roomKey": "daohua::chatan",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::chatan"
+      ]
     },
     {
       "id": "npc_msr5ts9f_l7bc2",
       "name": "野狗",
-      "desc": "无",
+      "desc": "一条瘦长的黄毛野狗，背毛杂乱，肋骨隐约可见，左耳还缺了一个小角。它湿亮的鼻头不住嗅着地面，浑浊的眼珠来回张望；一旦受惊，颈后的硬毛便会根根竖起。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::guanmucong"
-    },
-    {
-      "id": "npc_msr5tzqz_3nm59",
-      "name": "野狗",
-      "desc": "无",
-      "gender": "男",
-      "status": "planning",
-      "roomKey": "daohua::shanjianxiaolu3"
+      "roomKey": "daohua::guanmucong",
+      "allowMultiple": true,
+      "roomKeys": [
+        "daohua::guanmucong",
+        "daohua::shanjianxiaolu3"
+      ]
     },
     {
       "id": "npc_msr5x3ic_231jn",
@@ -95,23 +128,35 @@
       "desc": "小孩",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::shaiguchang"
+      "roomKey": "daohua::shaiguchang",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::shaiguchang"
+      ]
     },
     {
       "id": "npc_msr5xysw_f2387",
       "name": "夫子",
-      "desc": "无",
+      "desc": "夫子身穿青色长衫，衣领熨得平直，鼻梁上架着一副细框木镜。面容清癯，短须修剪整齐，左手捧着书卷，右手握着戒尺，指节修长而略显苍白。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::sishu"
+      "roomKey": "daohua::sishu",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::sishu"
+      ]
     },
     {
       "id": "npc_msr5zdqs_lgj8w",
       "name": "杏儿",
-      "desc": "无",
-      "gender": "男",
+      "desc": "一个梳着双鬟的小姑娘，穿浅杏色短袄和青布裙，裙摆沾着几粒湿泥。圆圆的脸颊冻得微红，眼睛又大又亮，手里提着一只缺口的木桶，腕上系着红线。",
+      "gender": "女",
       "status": "planning",
-      "roomKey": "daohua::gujing"
+      "roomKey": "daohua::gujing",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::gujing"
+      ]
     },
     {
       "id": "npc_msr607x8_aeg6s",
@@ -119,7 +164,11 @@
       "desc": "杂货铺老板",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::tiejiangpu"
+      "roomKey": "daohua::tiejiangpu",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::tiejiangpu"
+      ]
     },
     {
       "id": "npc_msr625l5_0mn0e",
@@ -127,7 +176,11 @@
       "desc": "黑风寨副本接引 npc",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::tupo"
+      "roomKey": "daohua::tupo",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::tupo"
+      ]
     },
     {
       "id": "npc_msr62km9_wd7ge",
@@ -135,23 +188,35 @@
       "desc": "小孩子",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::darongshu"
+      "roomKey": "daohua::darongshu",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::darongshu"
+      ]
     },
     {
       "id": "npc_msr639qm_7dhyh",
       "name": "车夫",
-      "desc": "无",
+      "desc": "车夫穿着厚实的褐色棉袄，头上裹一方旧布巾，肩背宽厚。脸被风霜磨得粗糙黝黑，胡茬青硬，手里攥着发亮的马鞭，靴面上还沾着新鲜的马粪泥。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::dhc_yizhan"
+      "roomKey": "daohua::dhc_yizhan",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::dhc_yizhan"
+      ]
     },
     {
       "id": "npc_msr63xu4_9grxp",
       "name": "张阿婆",
-      "desc": "无",
+      "desc": "张阿婆头发花白，整齐地挽在脑后，穿一件深蓝碎花棉袄，袖口缝着细密补丁。她面颊清瘦，眼角满是笑纹，手腕上挎着竹篮，篮里露出几把新鲜青菜。",
       "gender": "女",
       "status": "planning",
-      "roomKey": "daohua::mingfang3"
+      "roomKey": "daohua::mingfang3",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::mingfang3"
+      ]
     },
     {
       "id": "npc_msr652wa_zmtjh",
@@ -159,47 +224,1468 @@
       "desc": "猎户",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::liehujia"
+      "roomKey": "daohua::liehujia",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::liehujia"
+      ]
     },
     {
       "id": "npc_msr66qho_taddk",
       "name": "陈大牛",
-      "desc": "无",
+      "desc": "陈大牛生得高大结实，穿一件褪色的麻布短褂，胸口半敞着，露出晒得发黑的皮肤。浓眉大眼，鼻梁宽直，肩上扛着锄头，裤脚卷起，露出沾泥的小腿。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::darongshu"
+      "roomKey": "daohua::darongshu",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::darongshu"
+      ]
     },
     {
       "id": "npc_msr6eui9_dp3k8",
       "name": "野猪",
-      "desc": "无",
+      "desc": "一头灰黑色的野猪拱在路旁，鬃毛粗硬如针，宽厚的脊背上覆着干泥。它小眼泛红，鼻端湿亮，两根短獠牙从唇边斜挑出来，蹄子不断刨动松软的土。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::shanjianxiaolu2"
+      "roomKey": "daohua::shanjianxiaolu2",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::shanjianxiaolu2"
+      ]
     },
     {
       "id": "npc_msr6ftxa_iuonu",
       "name": "行脚商贩",
-      "desc": "无",
+      "desc": "商贩穿一身洗旧的青布长褂，头戴斗笠，肩上挑着褪漆的木担。面容瘦削，嘴边留着两撇短须，眼珠转得很快；担子两端挂着包袱与小铜铃，走动时叮当作响。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::xiaojiedao2"
+      "roomKey": "daohua::xiaojiedao2",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::xiaojiedao2"
+      ]
     },
     {
       "id": "npc_msr6ghr2_xcu3x",
       "name": "何氏",
-      "desc": "无",
+      "desc": "何氏穿着藕荷色布衫，外罩一件青灰半臂，发髻用木簪挽得一丝不乱。她眉眼温和，面色略白，指尖因常年操持家务微微发红，袖口还沾着几粒未拂去的米糠。",
       "gender": "女",
       "status": "planning",
-      "roomKey": "daohua::mingfang2"
+      "roomKey": "daohua::mingfang2",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::mingfang2"
+      ]
     },
     {
       "id": "npc_msr6iaep_t88ay",
       "name": "学童",
-      "desc": "无",
+      "desc": "一个七八岁的男童，穿着略大的青布小褂，领口露出一截红绳。额前头发剪得齐整，脸颊圆润，怀里抱着用麻线捆起的书册，手指上还沾着未干的墨迹。",
       "gender": "男",
       "status": "planning",
-      "roomKey": "daohua::sishu"
+      "roomKey": "daohua::sishu",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::sishu"
+      ]
+    },
+    {
+      "id": "npc_woniu_tusk_boar",
+      "name": "獠牙野猪",
+      "desc": "一头壮实的野猪伏在乱石旁，背上黑褐鬃毛根根竖起，浑身沾着湿泥。它鼻端粗短，獠牙微微外翻，眼珠发红，正不安地刨着脚下的土。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [],
+      "roomKey": ""
+    },
+    {
+      "id": "npc_woniu_mountain_wolf",
+      "name": "山狼",
+      "desc": "一匹灰褐色的山狼立在松影里，腰身瘦长，肋骨在皮毛下隐约可见。它尖耳直竖，嘴角露出半截黄牙，尾巴低垂，却始终紧盯着来人的动静。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [],
+      "roomKey": ""
+    },
+    {
+      "id": "npc_woniu_rogue",
+      "name": "流寇",
+      "desc": "一个面色蜡黄的流寇斜倚在石边，头发油腻地束在脑后，身上穿着打满补丁的短褂。他腰间挂着一把窄刃短刀，鞋底沾满山路泥灰，眼神游移不定。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [],
+      "roomKey": ""
+    },
+    {
+      "id": "npc_woniu_bandit",
+      "name": "土匪",
+      "desc": "一个身材敦实的土匪挡在山道旁，粗布外衣敞着领口，露出颈下横肉。他手里拄着一根包铁木棍，脸上留着未刮净的胡茬，鼻翼旁还有一道旧疤。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [],
+      "roomKey": ""
+    },
+    {
+      "id": "npc_woniu_mountain_bandit",
+      "name": "山匪",
+      "desc": "一个蒙着旧黑布的山匪蹲在坡石后，身上披着褪色短袄，袖口磨得发白。他背负一把缺口单刀，手指粗糙，露在布外的双眼又细又冷，时不时望向山道。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [],
+      "roomKey": ""
+    },
+    {
+      "id": "npc_woniu_bandit_leader",
+      "name": "匪首",
+      "desc": "一个肩宽背阔的匪首坐在树根旁，头上缠着旧巾，脸膛晒得黝黑。他穿一件暗色皮袄，腰间系着宽皮带，手边横放一把厚背刀，眉骨旁留着一道刀疤。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [],
+      "roomKey": ""
+    },
+    {
+      "id": "npc_litian_field_rat",
+      "name": "田鼠",
+      "desc": "一只灰褐色的田鼠伏在湿田边，身子滚圆，短耳贴着脑袋，胡须上还沾着泥水。它两颗门牙微微外露，细小的黑眼睛正警惕地转动。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "litian::shuitian1",
+        "litian::shuitian2"
+      ],
+      "roomKey": "litian::shuitian1"
+    },
+    {
+      "id": "npc_litian_green_snake",
+      "name": "青蛇",
+      "desc": "一条细长的青蛇盘在田埂草根间，鳞片泛着湿亮的青光。它三角形的头微微抬起，吐出的红信忽伸忽缩，蛇尾在泥水里留下浅浅痕迹。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "litian::shuitian3",
+        "litian::shuitian4"
+      ],
+      "roomKey": "litian::shuitian3"
+    },
+    {
+      "id": "npc_litian_field_bandit",
+      "name": "田匪",
+      "desc": "一个衣衫污旧的田匪藏在水田旁，裤脚卷到膝头，露出满是泥点的小腿。他头戴破斗笠，手里攥着一把生锈短刀，瘦削的脸上带着戒备神色。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "litian::shuitian2",
+        "litian::shuitian3"
+      ],
+      "roomKey": "litian::shuitian2"
+    },
+    {
+      "id": "npc_litian_wild_dog",
+      "name": "野狗",
+      "desc": "一条黄黑相间的野狗趴在古榕树根旁，皮毛打着结，左耳缺了一角。它肚腹瘪瘪，四爪沾满尘土，听见脚步便露出尖牙，喉中发出低低的呜声。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::gurongshu"
+      ],
+      "roomKey": "litian::gurongshu"
+    },
+    {
+      "id": "npc_litian_innkeeper",
+      "name": "田掌柜",
+      "desc": "一个圆脸微胖的中年掌柜站在柜台后，头戴青布方巾，身穿洗得发白的长衫。他手指拨着算盘珠，唇边留着两撇短须，笑时眼角挤出细纹。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::tianfengkezhan"
+      ],
+      "roomKey": "litian::tianfengkezhan"
+    },
+    {
+      "id": "npc_litian_waiter",
+      "name": "店小二",
+      "desc": "一个身形瘦小的店小二穿着褐色短褂，肩上搭着半旧白巾，脚下布鞋磨得发亮。他额前碎发被汗水黏住，端盘时步子很快，眼神却十分机灵。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "litian::tianfengkezhan",
+        "litian::kezhan2"
+      ],
+      "roomKey": "litian::tianfengkezhan"
+    },
+    {
+      "id": "npc_litian_winekeeper",
+      "name": "酒肆掌柜",
+      "desc": "一个脸色红润的酒肆掌柜倚着酒坛，头发梳得油亮，外罩深蓝短褂。他腰间挂着一串钥匙，手掌厚实，鼻尖和两颊都被酒气熏得微微发红。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::litianjiusi"
+      ],
+      "roomKey": "litian::litianjiusi"
+    },
+    {
+      "id": "npc_litian_herbalist",
+      "name": "药铺掌柜",
+      "desc": "一个清瘦的药铺掌柜坐在药柜前，鬓角已经花白，身穿干净的灰布长衫。他指甲缝里留着淡淡药渍，鼻梁上架着一副小圆眼镜，神情沉静。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::litianyaopu"
+      ],
+      "roomKey": "litian::litianyaopu"
+    },
+    {
+      "id": "npc_litian_smith",
+      "name": "铁匠",
+      "desc": "一个赤着上臂的铁匠守在炉边，肩背宽阔，胸前覆着一层煤灰。他围着厚皮围裙，双手布满烫痕与老茧，浓眉下的眼睛被炉火映得发亮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::datiepu"
+      ],
+      "roomKey": "litian::datiepu"
+    },
+    {
+      "id": "npc_litian_fishmonger",
+      "name": "鱼贩",
+      "desc": "一个皮肤黝黑的鱼贩蹲在竹篓旁，头上戴着旧斗笠，短褂下摆还滴着水。他手臂结实，掌心沾着鱼鳞，脚边摆着几尾刚从河里捞起的鲜鱼。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::maiyutan"
+      ],
+      "roomKey": "litian::maiyutan"
+    },
+    {
+      "id": "npc_litian_boatman",
+      "name": "船夫",
+      "desc": "一个腰背微驼的船夫站在渡口边，头戴宽沿斗笠，脸上刻着深深的风纹。他穿着褪色蓑衣，赤脚踩在湿木板上，手中长篙磨得光滑发亮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::litiandukou"
+      ],
+      "roomKey": "litian::litiandukou"
+    },
+    {
+      "id": "npc_litian_groom",
+      "name": "马夫",
+      "desc": "一个高鼻阔口的马夫守在马厩前，粗布短衫的袖子挽到手肘。他头发乱蓬蓬地束着，裤腿沾满干草，掌中握着一把刷马用的硬鬃刷。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::majiu"
+      ],
+      "roomKey": "litian::majiu"
+    },
+    {
+      "id": "npc_litian_hunter",
+      "name": "猎户",
+      "desc": "一个肩背弓箭的猎户立在木屋门边，脸色被日头晒得发黑，颌下胡茬粗硬。他穿着打补丁的皮坎肩，腰间挂着猎刀，靴面上还沾着新鲜泥土。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::liehumuwu"
+      ],
+      "roomKey": "litian::liehumuwu"
+    },
+    {
+      "id": "npc_litian_wuguan_instructor",
+      "name": "武馆教头",
+      "desc": "此人年近四旬，肩背宽阔，穿一件洗得发白的短褂，腰间束着旧皮带。浓眉下双目沉稳，鬓角略见霜色，右掌满是厚茧，立在场边时自有一股练家子的扎实劲。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::tieniuwuguan"
+      ],
+      "roomKey": "litian::tieniuwuguan"
+    },
+    {
+      "id": "npc_litian_wuguan_disciple",
+      "name": "武馆弟子",
+      "desc": "一个十六七岁的少年，穿着青灰练功褂，袖口卷到手肘，露出尚未褪尽稚气的脸。额上挂着汗珠，双手紧握木刀，虎口微红，脚下马步却已站得颇为认真。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "litian::tieniuwuguan"
+      ],
+      "roomKey": "litian::tieniuwuguan"
+    },
+    {
+      "id": "npc_daohua_field_rat",
+      "name": "田鼠",
+      "desc": "灰褐田鼠伏在稻根间，尖牙微露，黑眼警惕。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "daohua::daotian",
+        "daohua::daotian2"
+      ],
+      "roomKey": "daohua::daotian"
+    },
+    {
+      "id": "npc_daohua_small_green_snake",
+      "name": "小青蛇",
+      "desc": "青绿小蛇藏在稻叶下，细信吞吐，颇有凶性。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "daohua::daotian2",
+        "daohua::daotian3"
+      ],
+      "roomKey": "daohua::daotian2"
+    },
+    {
+      "id": "npc_taoxi_wild_rabbit",
+      "name": "野兔",
+      "desc": "灰褐野兔伏在落叶间，长耳竖起，红眼警惕。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_liushu1",
+        "taoxishan::taoxishan_liushu2",
+        "taoxishan::taoxishan_liushu3",
+        "taoxishan::taoxishan_liushu4",
+        "taoxishan::taoxishan_liushu5"
+      ],
+      "roomKey": "taoxishan::taoxishan_liushu1"
+    },
+    {
+      "id": "npc_taoxi_field_mouse",
+      "name": "山鼠",
+      "desc": "褐毛山鼠钻在草根下，尖嘴微动，拖着细尾。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_huangcaojing",
+        "taoxishan::taoxishan_huangtupo"
+      ],
+      "roomKey": "taoxishan::taoxishan_huangcaojing"
+    },
+    {
+      "id": "npc_taoxi_mountain_wolf",
+      "name": "山狼",
+      "desc": "灰狼伏在乱石旁，黄眼冷亮，獠牙半露。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_qiqu1",
+        "taoxishan::taoxishan_qiqu2",
+        "taoxishan::taoxishan_qiqu3"
+      ],
+      "roomKey": "taoxishan::taoxishan_qiqu1"
+    },
+    {
+      "id": "npc_taoxi_wild_monkey",
+      "name": "野猴",
+      "desc": "瘦小野猴蹲在柳枝间，圆眼乱转，利爪扣紧树皮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_taoshu1",
+        "taoxishan::taoxishan_taoshu2",
+        "taoxishan::taoxishan_taoshu3",
+        "taoxishan::taoxishan_taoshu4",
+        "taoxishan::taoxishan_taoshu5",
+        "taoxishan::taoxishan_lzkongdi"
+      ],
+      "roomKey": "taoxishan::taoxishan_taoshu1"
+    },
+    {
+      "id": "npc_taoxi_mountain_bandit",
+      "name": "山匪",
+      "desc": "短褂山匪斜背柴刀，面色凶横，袖口沾满尘土。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_suishigudao1",
+        "taoxishan::taoxishan_shitaijie2"
+      ],
+      "roomKey": "taoxishan::taoxishan_suishigudao1"
+    },
+    {
+      "id": "npc_taoxi_rogue",
+      "name": "流寇",
+      "desc": "破衣流寇手持旧刀，面带横肉，目光躲闪。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_suishigudao2"
+      ],
+      "roomKey": "taoxishan::taoxishan_suishigudao2"
+    },
+    {
+      "id": "npc_taoxi_hunter",
+      "name": "猎户",
+      "desc": "中年猎户穿褐色短褂，肩背宽阔，腰间挂着猎刀与皮囊。脸庞被山风吹得黝黑，掌心布满厚茧，背后斜挎一张旧弓，箭囊里露出几根白羽。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_blmuwu"
+      ],
+      "roomKey": "taoxishan::taoxishan_blmuwu"
+    },
+    {
+      "id": "npc_taoxi_herbalist",
+      "name": "采药人",
+      "desc": "一名清瘦的采药人，头戴竹笠，穿着打满补丁的青布衣。腰间系着药锄和草绳，背篓里露出新采的草叶，指甲缝中还留着湿润的山泥。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_caiyaowu"
+      ],
+      "roomKey": "taoxishan::taoxishan_caiyaowu"
+    },
+    {
+      "id": "npc_taoxi_miner",
+      "name": "矿工",
+      "desc": "矿工身穿发黑的粗布短褂，脸上沾着煤灰，眉目间尽是疲色。腰间别着短锤与油灯，手掌粗糙开裂，靴底带着矿道里特有的湿泥。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "taoxishan::taoxishan_mkdongkou"
+      ],
+      "roomKey": "taoxishan::taoxishan_mkdongkou"
+    },
+    {
+      "id": "npc_xiangma_scout",
+      "name": "响马斥候",
+      "desc": "灰短褂响马伏在路边，腰悬短刀，眼神凶滑。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_nibalu1",
+        "xiangmazhai::xiangmazhai_qianxi",
+        "xiangmazhai::xiangmazhai_suishilu1",
+        "xiangmazhai::xiangmazhai_suishilu3",
+        "xiangmazhai::xiangmazhai_suishilu4",
+        "xiangmazhai::xiangmazhai_nibalu2"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_nibalu1"
+    },
+    {
+      "id": "npc_xiangma_gate_guard",
+      "name": "寨门守卫",
+      "desc": "守卫穿旧皮甲，手持长枪，面色冷硬。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_zhaimen",
+        "xiangmazhai::xiangmazhai_jianlou"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_zhaimen"
+    },
+    {
+      "id": "npc_xiangma_lackey",
+      "name": "响马喽啰",
+      "desc": "粗布喽啰斜挎弯刀，满脸横肉，步子轻浮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_lianwuping",
+        "xiangmazhai::xiangmazhai_shuangmaping",
+        "xiangmazhai::xiangmazhai_suishilu2"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_lianwuping"
+    },
+    {
+      "id": "npc_xiangma_cook",
+      "name": "伙头匪",
+      "desc": "胖壮匪徒围着油污围裙，腰后别着剔骨刀。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_huotoupeng"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_huotoupeng"
+    },
+    {
+      "id": "npc_xiangma_gambler",
+      "name": "赌徒",
+      "desc": "瘦脸赌徒攥着骰子，眼圈发黑，衣襟凌乱。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_dufang"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_dufang"
+    },
+    {
+      "id": "npc_xiangma_store_guard",
+      "name": "库房守卫",
+      "desc": "皮甲守卫抱着短刀，脸色阴沉，寸步不离。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_zawucang",
+        "xiangmazhai::xiangmazhai_bingjiaku"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_zawucang"
+    },
+    {
+      "id": "npc_xiangma_hall_guard",
+      "name": "堂前护卫",
+      "desc": "高个护卫按着刀柄，胡茬浓重，目光森然。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_zhengshan"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_zhengshan"
+    },
+    {
+      "id": "npc_xiangma_chief",
+      "name": "响马寨主",
+      "desc": "锦缎短袍裹着壮实身躯，腰悬雁翎刀，眉眼狠厉。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_zhaizhuwu"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_zhaizhuwu"
+    },
+    {
+      "id": "npc_xiangma_rogue",
+      "name": "草屋流寇",
+      "desc": "破袄流寇握着旧棍，头发蓬乱，满身尘土。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_maocaowu",
+        "xiangmazhai::xiangmazhai_shuangguang1",
+        "xiangmazhai::xiangmazhai_shuangguang2"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_maocaowu"
+    },
+    {
+      "id": "npc_xiangma_stable_guard",
+      "name": "马厩看守",
+      "desc": "褐衣匪徒拎着马鞭，靴上沾泥，神情警惕。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "xiangmazhai::xiangmazhai_xpmj"
+      ],
+      "roomKey": "xiangmazhai::xiangmazhai_xpmj"
+    },
+    {
+      "id": "npc_shuangxi_fishmonger",
+      "name": "鱼贩",
+      "desc": "鱼贩穿着半旧的蓝布短褂，裤脚高高卷起，赤脚踩在潮湿石板上。面色被水汽熏得发红，肩头挑着木担，担上铺着湿草，几尾鲜鱼还在篓里摆尾。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_yushi"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_yushi"
+    },
+    {
+      "id": "npc_shuangxi_fisherman",
+      "name": "老渔夫",
+      "desc": "老人头戴斗笠，披一件打满补丁的蓑衣，胡须被溪风吹得凌乱。脸庞黝黑，眼角布满细纹，手边搁着旧竹篓和补到一半的渔网，掌心粗糙如树皮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_yurenxiaowu"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_yurenxiaowu"
+    },
+    {
+      "id": "npc_shuangxi_miller",
+      "name": "磨坊伙计",
+      "desc": "一个健壮的年轻人穿着白麻短褂，袖口和衣襟都沾满细碎的面粉。额角沁着汗，双臂结实，正扶着木斗往石磨里添粮，脚边散着几粒新碾出的谷米。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_mofang"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_mofang"
+    },
+    {
+      "id": "npc_shuangxi_winekeeper",
+      "name": "酒坊掌柜",
+      "desc": "掌柜身穿酱色布袍，腰间系着洗白的围布，指间染着淡淡酒渍。圆脸微红，鼻头油亮，手里提着长柄酒勺，衣襟上还别着一枚小小的黄铜酒匙。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_niangjiu"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_niangjiu"
+    },
+    {
+      "id": "npc_shuangxi_herbalist",
+      "name": "药铺掌柜",
+      "desc": "一名清瘦的中年人，穿青灰长衫，衣袖上沾着几缕晒干的草叶。面色微黄，双目却很有神，腰间挂着小药囊，手指修长，指甲边缘染着浅褐色药汁。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_yaopu"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_yaopu"
+    },
+    {
+      "id": "npc_shuangxi_housewife",
+      "name": "村妇",
+      "desc": "村妇穿着洗得发白的浅蓝布衫，发髻用木簪绾得利落，围裙上留着灶灰。她脸颊丰润，眼角有淡淡笑纹，手里端着竹筛，筛中晾着刚洗净的青菜。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_minju"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_minju"
+    },
+    {
+      "id": "npc_shuangxi_boatman",
+      "name": "渔夫",
+      "desc": "渔夫穿着蓑衣，斗笠压得很低，脚边搁着一只旧竹篓。脸色被日头晒得黝黑，手背青筋凸起，腰间挂着小鱼叉与湿漉漉的渔线，裤腿上还沾着溪泥。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_shuangxikou"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_shuangxikou"
+    },
+    {
+      "id": "npc_shuangxi_villager",
+      "name": "溪边村民",
+      "desc": "一名朴实的村民穿着粗布褂子，肩上搭着湿毛巾，草鞋边缘沾满泥点。眉眼温厚，颈后晒得黝黑，怀里抱着一捆新劈的柴枝，走路时带着淡淡的水草气。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "shuangxicun::shuangxicun_xbshijie2",
+        "shuangxicun::shuangxicun_xbshijie3"
+      ],
+      "roomKey": "shuangxicun::shuangxicun_xbshijie2"
+    },
+    {
+      "id": "npc_luoyang_west_field_rat",
+      "name": "偷粮贼",
+      "desc": "瘦高汉子穿着沾泥的灰布短褂，背着鼓囊囊的麻袋，眼神四下游移。腰间别着短镰，裤脚上还粘着新折下的稻秆。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_titian1",
+        "luoyang_west::luoyang_west_titian2",
+        "luoyang_west::luoyang_west_titian3",
+        "luoyang_west::luoyang_west_titian4",
+        "luoyang_west::luoyang_west_titian5"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_titian1"
+    },
+    {
+      "id": "npc_luoyang_west_water_snake",
+      "name": "水蛇",
+      "desc": "青灰水蛇伏在渠边湿草中，细信吞吐，鳞片发亮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_shuiqu"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_shuiqu"
+    },
+    {
+      "id": "npc_luoyang_west_wild_dog",
+      "name": "流氓",
+      "desc": "年轻汉子穿着皱巴巴的青布短褂，头发散乱，嘴角带着轻蔑笑意。手里拎着半截木棍，靴尖沾满干泥，站着时总爱歪肩斜背。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_caopeng",
+        "luoyang_west::luoyang_west_tbxiaolu",
+        "luoyang_west::luoyang_west_shanjiao"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_caopeng"
+    },
+    {
+      "id": "npc_luoyang_west_mountain_bandit",
+      "name": "地痞",
+      "desc": "矮壮汉子披着发旧的褐布短褂，敞着衣襟，腰间悬着钝头短刀。脸上横肉微颤，手指不停揉捏着一串铜钱，神情十分不善。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_titian6",
+        "luoyang_west::luoyang_west_titian7",
+        "luoyang_west::luoyang_west_titian8",
+        "luoyang_west::luoyang_west_titian9",
+        "luoyang_west::luoyang_west_tiangeng",
+        "luoyang_west::luoyang_west_kuangeng",
+        "luoyang_west::luoyang_west_chageng"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_titian6"
+    },
+    {
+      "id": "npc_luoyang_west_farmer",
+      "name": "农夫",
+      "desc": "农夫穿着褪色的粗布短褂，裤腿卷到膝下，露出晒得发黑的小腿。脸上布满风霜，肩头扛着磨旧的锄头，手背青筋分明，指甲缝里塞着未洗净的泥土。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_mingju",
+        "luoyang_west::luoyang_west_mingfang"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_mingju"
+    },
+    {
+      "id": "npc_luoyang_west_cowherd",
+      "name": "牛倌",
+      "desc": "牛倌是个结实的青年，穿着半旧的褐布褂，腰间缠着草绳。头发被汗水打湿贴在额前，手里攥着一根细竹鞭，草鞋边缘沾满干草和牛棚里的泥。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_niupeng"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_niupeng"
+    },
+    {
+      "id": "npc_luoyang_west_temple_keeper",
+      "name": "庙祝",
+      "desc": "庙祝穿着洗得发白的青色道袍，发髻用木簪束起，衣袖沾着香灰。面容清瘦，短须微白，左手拈着旧念珠，右手提着一盏小小的油灯。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_chenghuangmiao"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_chenghuangmiao"
+    },
+    {
+      "id": "npc_luoyang_west_traveler",
+      "name": "歇脚商人",
+      "desc": "商人戴着旧斗笠，青布长衫外罩一件沾灰的短褂，脚边放着木箱。脸色略显疲惫，嘴边留着短须，腰间挂着钱袋，箱角还系着两串褪色的铜铃。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_wangduting"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_wangduting"
+    },
+    {
+      "id": "npc_luoyang_west_grain_keeper",
+      "name": "看粮人",
+      "desc": "看粮人身材壮实，穿一件土黄短褂，腰间别着木尺与麻绳。两颊晒得通红，眼角有深深纹路，手掌厚实粗糙，衣襟上粘着几粒未拍掉的谷壳。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_west::luoyang_west_gudui"
+      ],
+      "roomKey": "luoyang_west::luoyang_west_gudui"
+    },
+    {
+      "id": "npc_luoyang_gate_guard",
+      "name": "城门守卫",
+      "desc": "守卫身穿半旧札甲，腰悬横刀，长枪笔直立在身旁。面容严肃，靴面擦得发亮，目光始终扫着来往行人。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_dongchengmen",
+        "luoyang::luoyang_luoyang_xichengmen",
+        "luoyang::luoyang_luoyang_nanchengmen",
+        "luoyang::luoyang_luoyang_beichengmen"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_dongchengmen"
+    },
+    {
+      "id": "npc_luoyang_constable",
+      "name": "巡城捕快",
+      "desc": "捕快穿着皂色短褂，腰系革带，佩刀的鲨鱼皮鞘磨得发白。眉眼锐利，步子沉稳，手中还攥着一根乌木火签。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang::luoyang_qingshi_dongjie_2",
+        "luoyang::luoyang_qingshi_xijie_2",
+        "luoyang::luoyang_qingshi_nanjie_2",
+        "luoyang::luoyang_qingshi_beijie_2"
+      ],
+      "roomKey": "luoyang::luoyang_qingshi_dongjie_2"
+    },
+    {
+      "id": "npc_luoyang_vegetable_vendor",
+      "name": "菜贩",
+      "desc": "菜贩裹着靛蓝头巾，粗布围裙上沾着水珠和菜叶。面庞圆润，手指粗短，正把青菜平码在竹筐里，嗓门十分响亮。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_shucaitan"
+      ],
+      "roomKey": "luoyang::luoyang_shucaitan"
+    },
+    {
+      "id": "npc_luoyang_butcher",
+      "name": "肉铺掌柜",
+      "desc": "肉铺掌柜穿着油渍斑斑的白麻短褂，袖口卷到手肘，露出粗壮手臂。脸色红润，腰间挂着磨刀石，砧板边摆着一把宽背剔骨刀。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_roupu"
+      ],
+      "roomKey": "luoyang::luoyang_roupu"
+    },
+    {
+      "id": "npc_luoyang_bun_seller",
+      "name": "包子铺老板",
+      "desc": "老板身形微胖，穿着被蒸气熏得发白的褐布褂，额上总挂着汗珠。圆脸带笑，双手戴着厚布套，正掀开冒着热气的蒸笼。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_baozipu"
+      ],
+      "roomKey": "luoyang::luoyang_baozipu"
+    },
+    {
+      "id": "npc_luoyang_general_storekeeper",
+      "name": "周万福",
+      "desc": "周万福经营杂货铺，戴着方巾，身穿深褐长衫，衣襟上一粒算盘珠也不见。瘦脸留着短须，手里拨着小算盘，指甲修得整整齐齐。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_zahuopu"
+      ],
+      "roomKey": "luoyang::luoyang_zahuopu"
+    },
+    {
+      "id": "npc_luoyang_stallholder",
+      "name": "杂货摊贩",
+      "desc": "摊贩穿灰布短褂，肩上搭着旧毛巾，脚边堆着零碎货包。鼻梁高挺，眼神灵活，腰间挂着一串铜钱，开口前总先露出三分笑。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_zahuotan"
+      ],
+      "roomKey": "luoyang::luoyang_zahuotan"
+    },
+    {
+      "id": "npc_luoyang_pawnbroker",
+      "name": "金不换",
+      "desc": "金不换经营洛阳典当行，穿一袭藏青长衫，指上戴着乌木扳指，面色白净而少有表情。鼻梁上架着细框木镜，身前摆着账簿，抬眼时透出精明。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_diandanghang"
+      ],
+      "roomKey": "luoyang::luoyang_diandanghang"
+    },
+    {
+      "id": "npc_luoyang_bank_clerk",
+      "name": "钱万贯",
+      "desc": "钱万贯在洛阳钱庄管账，穿深青长衫，衣领扣得严实，腰间垂着钥匙串。面容清瘦，手指修长，指腹因常年拨算盘而微微发硬。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_qianzhuang"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_qianzhuang"
+    },
+    {
+      "id": "npc_luoyang_jeweler",
+      "name": "聚宝阁掌柜",
+      "desc": "掌柜衣着华贵却不张扬，墨色长袍的袖口绣着暗纹。下颌修着短须，目光温和而细，手上戴着一枚碧玉戒指，指间带着淡淡檀香。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_jubao_ge"
+      ],
+      "roomKey": "luoyang::luoyang_jubao_ge"
+    },
+    {
+      "id": "npc_luoyang_embroiderer",
+      "name": "绣庄掌柜",
+      "desc": "绣庄掌柜穿一件藕荷色长衫，衣角绣着细密云纹，发髻用银簪固定。面容秀气，指尖套着铜制顶针，案上摊着尚未收线的锦帕。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_zhuanghuaxiu_zhuang"
+      ],
+      "roomKey": "luoyang::luoyang_zhuanghuaxiu_zhuang"
+    },
+    {
+      "id": "npc_luoyang_rouge_vendor",
+      "name": "胭脂铺掌柜",
+      "desc": "掌柜穿浅绯色布衫，鬓边收拾得一丝不乱，袖中飘出淡淡花香。眉眼细长，嘴角总含着笑，手里捧着几只描金的小瓷盒。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_yanzhi_pu"
+      ],
+      "roomKey": "luoyang::luoyang_yanzhi_pu"
+    },
+    {
+      "id": "npc_luoyang_bookseller",
+      "name": "方敬之",
+      "desc": "方敬之经营洛阳书肆，穿月白长衫，须发修剪得齐整，袖口染着些许墨色。面容清癯，鼻梁上架着木镜，手中正用软布轻拂一册线装书。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_shusi"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_shusi"
+    },
+    {
+      "id": "npc_luoyang_tea_master",
+      "name": "许三娘",
+      "desc": "许三娘是洛阳茶馆的掌柜，穿着深青色对襟衫，外罩一件干净的棉布围裙。她三十来岁，眉眼利落，鬓边别着一支银簪，手腕上戴着旧银镯；说话不高，却能把满堂客人的动静都听进耳里。",
+      "gender": "女",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_chaguan"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_chaguan"
+    },
+    {
+      "id": "npc_luoyang_restaurant_keeper",
+      "name": "酒楼掌柜",
+      "desc": "掌柜穿墨绿长袍，腰间系着雪白围布，发髻梳得整齐。面容富态，手指戴着银戒，举手投足间带着生意人的圆融和从容。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_zuiyue_jiulou"
+      ],
+      "roomKey": "luoyang::luoyang_zuiyue_jiulou"
+    },
+    {
+      "id": "npc_luoyang_waiter",
+      "name": "店小二",
+      "desc": "年轻伙计穿灰白短褂，肩头搭着半旧白布巾，跑动时衣摆轻快。眉眼机灵，额前碎发被热气打湿，腰间的铜钱串不时作响。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang::luoyang_zuiyue_jiulou",
+        "luoyang::luoyang_zuiyue_jiulou2",
+        "luoyang::luoyang_baima_kezhan"
+      ],
+      "roomKey": "luoyang::luoyang_zuiyue_jiulou"
+    },
+    {
+      "id": "npc_luoyang_innkeeper",
+      "name": "客栈掌柜",
+      "desc": "客栈掌柜身穿青布长衫，腰佩一串房牌钥匙，胡须打理得很利落。面容和气，眼神却总在客人的行囊与脚步间不着痕迹地打量。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_baima_kezhan"
+      ],
+      "roomKey": "luoyang::luoyang_baima_kezhan"
+    },
+    {
+      "id": "npc_luoyang_blacksmith",
+      "name": "铁匠",
+      "desc": "铁匠赤着粗壮的手臂，黑布围裙上布满焦痕，额前汗水混着炭灰。方脸浓眉，掌中握着铁钳，臂膀与虎口满是常年打铁留下的硬茧。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_minfang5"
+      ],
+      "roomKey": "luoyang::luoyang_minfang5"
+    },
+    {
+      "id": "npc_luoyang_carpenter",
+      "name": "木匠",
+      "desc": "木匠穿着被木屑染浅的褐布短褂，耳后夹着一支短铅笔。面色温厚，手掌宽大，腰间的木尺与刨刀碰撞时发出轻微声响。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_mugongpu"
+      ],
+      "roomKey": "luoyang::luoyang_mugongpu"
+    },
+    {
+      "id": "npc_luoyang_dyer",
+      "name": "染坊掌柜",
+      "desc": "染坊掌柜穿深蓝短褂，袖口与指尖都染着洗不掉的靛色。颧骨微高，目光专注，腰间挂着剪刀，身后晾着一排仍滴水的布匹。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_minfang7"
+      ],
+      "roomKey": "luoyang::luoyang_minfang7"
+    },
+    {
+      "id": "npc_luoyang_pharmacist",
+      "name": "孙伯年",
+      "desc": "孙伯年是洛阳药堂的主人，穿青灰长衫，发间插着木簪，衣袖沾着几片干枯草叶。面色略黄，双目有神，腰间挂着小药囊，指甲边缘染着浅褐药汁。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_yaotang"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_yaotang"
+    },
+    {
+      "id": "npc_luoyang_medicine_apprentice",
+      "name": "药童",
+      "desc": "药童穿着略大的青布小褂，袖子挽到手肘，怀里抱着药包。脸颊稚嫩，额上有汗，手指上沾着药末，走动时总格外小心。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_yaotang2"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_yaotang2"
+    },
+    {
+      "id": "npc_luoyang_instructor",
+      "name": "武馆教头",
+      "desc": "教头年近四旬，穿洗得发白的练功褂，腰束旧皮带，肩背宽阔。浓眉下双目沉稳，右掌满是厚茧，立着时自有练家子的扎实劲。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_wuguan"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_wuguan"
+    },
+    {
+      "id": "npc_luoyang_disciple",
+      "name": "武馆弟子",
+      "desc": "少年穿青灰练功褂，袖口卷到手肘，额上挂着汗珠。脸上尚有稚气，双手却牢牢握着木刀，脚下马步站得十分认真。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang::luoyang_lianggongfang",
+        "luoyang::luoyang_leitai"
+      ],
+      "roomKey": "luoyang::luoyang_lianggongfang"
+    },
+    {
+      "id": "npc_luoyang_escort_chief",
+      "name": "韩大成",
+      "desc": "韩大成是洛阳镖局的总镖头，穿一身黑色劲装，外罩半旧皮甲，背脊挺直如枪。面容刚毅，鬓边微霜，腰悬厚背刀，手背上留着一道褪白的旧伤。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luoyang_biaoju"
+      ],
+      "roomKey": "luoyang::luoyang_luoyang_biaoju"
+    },
+    {
+      "id": "npc_luoyang_escort",
+      "name": "赵三河",
+      "desc": "赵三河是镖局里常走近路的镖师，穿青色劲装，腰系宽皮带，脚踏厚底快靴。肩头搭着护镖用的皮绳，目光警醒，手一直不离腰间短刀。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_biaoju_damen"
+      ],
+      "roomKey": "luoyang::luoyang_biaoju_damen"
+    },
+    {
+      "id": "npc_luoyang_station_master",
+      "name": "驿丞",
+      "desc": "驿丞穿着深色公服，衣襟系得端正，腰间挂着小印囊。面容清瘦，眼下略有青影，手中握着一册行程簿，靴面上还沾着马厩的干草。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_minfang2"
+      ],
+      "roomKey": "luoyang::luoyang_minfang2"
+    },
+    {
+      "id": "npc_luoyang_groom",
+      "name": "马夫",
+      "desc": "马夫穿褐色棉袄，头上裹着旧布巾，肩背宽厚。脸被风霜磨得粗糙，手里攥着发亮的马刷，靴面上还沾着新鲜的马粪泥。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_majiuc"
+      ],
+      "roomKey": "luoyang::luoyang_majiuc"
+    },
+    {
+      "id": "npc_luoyang_captain",
+      "name": "捕头",
+      "desc": "捕头身着整洁皂服，腰间佩刀，胸前别着铜制腰牌。鹰钩鼻下留着短须，双目锐利，站在堂前时神情不怒自威。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_fuya_datang"
+      ],
+      "roomKey": "luoyang::luoyang_fuya_datang"
+    },
+    {
+      "id": "npc_luoyang_clerk",
+      "name": "书吏",
+      "desc": "书吏穿着洗旧的青色长衫，头发束得整整齐齐，袖口常沾着墨迹。脸色白净，手指细长，怀里夹着几卷文书，走路时脚步轻而急。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_fuya_qianting"
+      ],
+      "roomKey": "luoyang::luoyang_fuya_qianting"
+    },
+    {
+      "id": "npc_luoyang_jailer",
+      "name": "狱卒",
+      "desc": "狱卒穿黑色短褂，腰间挂着一串铁钥匙，靴底沉重。面色阴沉，颧骨突出，手中拎着木棍，衣袖上带着一股潮湿陈旧的气味。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_jail"
+      ],
+      "roomKey": "luoyang::luoyang_jail"
+    },
+    {
+      "id": "npc_luoyang_gang_leader",
+      "name": "范七爷",
+      "desc": "范七爷是洛帮帮主，穿暗红劲装，外罩黑缎马甲，指上戴着乌木扳指。面容方正，目光沉静，腰间悬着短刀，衣角却不染半点尘土。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_luobang"
+      ],
+      "roomKey": "luoyang::luoyang_luobang"
+    },
+    {
+      "id": "npc_luoyang_gang_member",
+      "name": "洛帮弟子",
+      "desc": "帮众穿深灰短褂，腰间扎着黑布带，背脊挺得笔直。年轻脸上带着几分桀骜，靴筒里藏着短匕，见人时目光先扫过对方双手。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang::luoyang_luobang",
+        "luoyang::luoyang_yuanmen"
+      ],
+      "roomKey": "luoyang::luoyang_luobang"
+    },
+    {
+      "id": "npc_luoyang_house_guard",
+      "name": "王宅护院",
+      "desc": "护院穿靛青短打，腰束牛皮带，脚下是厚底快靴。国字脸晒得黝黑，眉骨高起，双臂结实，右手始终搭在齐眉棍旁。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_wangzhai_damen"
+      ],
+      "roomKey": "luoyang::luoyang_wangzhai_damen"
+    },
+    {
+      "id": "npc_luoyang_lady_manager",
+      "name": "杜四娘",
+      "desc": "杜四娘主持暖春楼的事务，穿一身裁剪合体的墨紫长衫，发髻收得妥帖，衣襟上佩着小巧银牌。面容温和，眼底却十分清明，腕间玉镯随步子轻轻相碰。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang::luoyang_nuanchunlou",
+        "luoyang::luoyang_nuanchunlou2"
+      ],
+      "roomKey": "luoyang::luoyang_nuanchunlou"
+    },
+    {
+      "id": "npc_luoyang_gambling_keeper",
+      "name": "摇金楼掌柜",
+      "desc": "掌柜穿金线滚边的深褐长袍，拇指上套着一只白玉扳指。圆脸带笑，眼神却不轻易停留，身前摆着一副磨得温润的象牙骰子。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_yaojinlou"
+      ],
+      "roomKey": "luoyang::luoyang_yaojinlou"
+    },
+    {
+      "id": "npc_luoyang_prefect_shen_weqing",
+      "name": "王守正",
+      "desc": "洛阳知府王守正年逾五旬，身着绯色官袍，腰悬白玉带钩，乌纱帽下鬓发已见银丝。他面容清癯，眉眼沉静，案前摆着朱笔与卷宗；说话不疾不徐，目光却能将堂下众人的神色看得分明。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_fuya_datang"
+      ],
+      "roomKey": "luoyang::luoyang_fuya_datang"
+    },
+    {
+      "id": "npc_luoyang_adviser",
+      "name": "师爷",
+      "desc": "师爷穿一身洗得发白的青色长衫，头发梳得一丝不乱，鼻梁上架着细框木镜。面容清瘦，指甲修得整齐，指间常夹着一支细毫笔；案上堆着分类齐整的案卷与便笺。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_juanzongshi"
+      ],
+      "roomKey": "luoyang::luoyang_juanzongshi"
+    },
+    {
+      "id": "npc_luoyang_master_wang",
+      "name": "王老爷",
+      "desc": "王老爷身材肥硕，穿一件暗纹绸缎长袍，腰间束着宽宽的玉带，十根手指上戴着两枚金戒。圆脸油润，双下颌随着说话微微颤动，手中常捏着一把紫檀折扇，身上带着浓重的熏香。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_qiantang"
+      ],
+      "roomKey": "luoyang::luoyang_qiantang"
+    },
+    {
+      "id": "npc_luoyang_guild_registrar",
+      "name": "何长庚",
+      "desc": "何长庚掌管聚义厅的帮会文牒，穿一身浆洗干净的青布长衫，腰间挂着一串印钥。面容端正，短须修得整齐，左手总按着登记簿，右手握着朱笔；他专司新帮派的登记、审核与立约。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang::luoyang_juyiting"
+      ],
+      "roomKey": "luoyang::luoyang_juyiting"
+    },
+    {
+      "id": "npc_luoyang_east_peach_thief",
+      "name": "采桃贼",
+      "desc": "灰衣小贼背着布袋，腰插短镰，脸上带着慌张神色。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_taoshu1",
+        "luoyang_east::luoyang_east_taoshu2",
+        "luoyang_east::luoyang_east_taoshu3",
+        "luoyang_east::luoyang_east_taoshu4",
+        "luoyang_east::luoyang_east_ljxiaojing"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_taoshu1"
+    },
+    {
+      "id": "npc_luoyang_east_poacher",
+      "name": "盗猎贼",
+      "desc": "褐衣盗猎贼背着兽夹，手提短弓，靴上沾满湿草。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_meihua1",
+        "luoyang_east::luoyang_east_meihua2",
+        "luoyang_east::luoyang_east_meihua3",
+        "luoyang_east::luoyang_east_meihua4",
+        "luoyang_east::luoyang_east_meihuahu",
+        "luoyang_east::luoyang_east_meihualing"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_meihua1"
+    },
+    {
+      "id": "npc_luoyang_east_fugitive",
+      "name": "逃犯",
+      "desc": "破衣逃犯握着缺口短刀，眼神凶狠，脸颊带着旧伤。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_caodi",
+        "luoyang_east::luoyang_east_plmuwu",
+        "luoyang_east::luoyang_east_kujing"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_caodi"
+    },
+    {
+      "id": "npc_luoyang_east_road_robber",
+      "name": "截道贼",
+      "desc": "黑巾贼人横握短棍，守在路旁，目光专盯往来香客。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": true,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_yanshipo",
+        "luoyang_east::luoyang_east_jueanting"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_yanshipo"
+    },
+    {
+      "id": "npc_luoyang_east_sauce_owner",
+      "name": "唐二娘",
+      "desc": "唐二娘经营东郊酱园，穿靛蓝布衫，袖口系得紧紧的，指尖染着深褐酱色。她身材结实，眉眼爽利，腰间挂着一串坛盖钥匙，衣襟上带着黄豆发酵后的咸香。",
+      "gender": "女",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_jiangyuan"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_jiangyuan"
+    },
+    {
+      "id": "npc_luoyang_east_tea_vendor",
+      "name": "罗老倌",
+      "desc": "罗老倌守着路边茶摊，穿洗旧的褐布短褂，肩上搭着白布巾。脸庞被风吹得通红，手提长嘴铜壶，脚边摆着几张低矮木凳，眼角总带着和气的笑纹。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_chatan"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_chatan"
+    },
+    {
+      "id": "npc_luoyang_east_shrine_keeper",
+      "name": "梁成礼",
+      "desc": "梁成礼是忠义祠的祠祝，穿一身半旧青衫，衣襟上沾着香灰。面容清瘦，短须微白，左手拈着旧念珠，右手提着一盏小油灯，话语不多却记得每一位来客。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_zhongyici"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_zhongyici"
+    },
+    {
+      "id": "npc_luoyang_east_troupe_leader",
+      "name": "焦满堂",
+      "desc": "焦满堂带着一班散戏子走江湖，穿绛色短褂，腰间系着布带，脸上还残着淡淡油彩。身形瘦削，嗓音洪亮，手里拿着一面小铜锣，笑起来露出两颗黄牙。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_xitai"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_xitai"
+    },
+    {
+      "id": "npc_luoyang_east_tower_keeper",
+      "name": "守塔老人",
+      "desc": "老人穿一件浆洗得发白的灰布长衫，头发花白，背脊微驼，手中拄着枣木杖。脸上皱纹很深，双眼却依旧清亮，腰间挂着一串通往凌云塔的旧铜钥匙。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "luoyang_east::luoyang_east_lingyun1"
+      ],
+      "roomKey": "luoyang_east::luoyang_east_lingyun1"
+    },
+    {
+      "id": "npc_training_dummy",
+      "name": "练功木人",
+      "desc": "一具木制人形靶，关节装有铜制机括。",
+      "gender": "不详",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::liangongfang"
+      ],
+      "roomKey": "daohua::liangongfang"
+    },
+    {
+      "id": "npc_stray_dog_field_a",
+      "name": "流浪野犬",
+      "desc": "一条黄毛野犬，肋骨外露，左耳缺角。",
+      "gender": "不详",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::daotian2"
+      ],
+      "roomKey": "daohua::daotian2"
+    },
+    {
+      "id": "npc_stray_dog_field_b",
+      "name": "流浪野犬",
+      "desc": "一条黑背野犬，皮毛结块，右眼带疤。",
+      "gender": "不详",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [
+        "daohua::daotian2"
+      ],
+      "roomKey": "daohua::daotian2"
+    },
+    {
+      "id": "npc_blackwind_searcher_tunnel",
+      "name": "黑风寨搜山匪",
+      "desc": "黑巾蒙面的山匪，提刀沿暗道搜寻血迹。",
+      "gender": "男",
+      "status": "planning",
+      "allowMultiple": false,
+      "roomKeys": [],
+      "roomKey": ""
     }
   ],
   "marks": [
@@ -1350,9 +2836,1925 @@
       "type": "战斗点",
       "status": "待处理",
       "note": "无"
+    },
+    {
+      "id": "mark_msre5lwz_puobg",
+      "roomKey": "litian::shuitian4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre5n1d_kaj15",
+      "roomKey": "litian::shuitian3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre5o45_1lgjz",
+      "roomKey": "litian::shuitian2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre5q6q_1x6ec",
+      "roomKey": "litian::shuitian1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre5rbc_y3kss",
+      "roomKey": "litian::gurongshu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre6451_qblmp",
+      "roomKey": "wuyue::wuyue_wy_jianxinhu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre658e_sfogw",
+      "roomKey": "wuyue::wuyue_wy_songshu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre668n_ynbaq",
+      "roomKey": "wuyue::wuyue_wy_songshu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre66yh_fd8cb",
+      "roomKey": "wuyue::wuyue_wy_songshu4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre682a_15g18",
+      "roomKey": "wuyue::wuyue_wy_mxquan",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre69cb_ba7pq",
+      "roomKey": "wuyue::wuyue_wy_qiqulu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre6ah5_u0o9w",
+      "roomKey": "wuyue::wuyue_wy_qiqulu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre6dqn_h81qh",
+      "roomKey": "wuyue::wuyue_wy_songshu3",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre71gl_c3z7t",
+      "roomKey": "luoyang_south::luoyang_south_shibanlu2",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre76s2_j3ih8",
+      "roomKey": "luoyang_south::luoyang_south_suishilu1",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre77um_fwbfp",
+      "roomKey": "luoyang_south::luoyang_south_songshu4",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre7i5g_kz62t",
+      "roomKey": "luoyinsi::luoyinsi_shijie",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre7jeg_cyr5g",
+      "roomKey": "luoyinsi::luoyinsi_darongshu",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre7khm_ndubt",
+      "roomKey": "luoyinsi::luoyinsi_kongping",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre7ljy_ph2hs",
+      "roomKey": "luoyinsi::luoyinsi_gujing",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
+    },
+    {
+      "id": "mark_msre7mxk_ia2zt",
+      "roomKey": "luoyinsi::luoyinsi_tujie",
+      "type": "战斗点",
+      "status": "待处理",
+      "note": "无"
     }
   ],
   "routes": [],
-  "updatedAt": "2026-08-13T10:39:56.046Z",
-  "exportedAt": "2026-08-13T10:40:11.153Z"
+  "tasks": [
+    {
+      "id": "dh_m01",
+      "title": "荒坡初醒",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第一幕·荒坡来客",
+      "summary": "出生后与樵夫交谈，学习查看房间、移动与交谈。",
+      "routeRooms": [
+        "daohua::tupo2"
+      ],
+      "npcs": [
+        "樵夫"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m02",
+      "title": "山庄投帖",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第一幕·荒坡来客",
+      "summary": "前往灵溪山庄，与陆正阳交谈并学习任务追踪。",
+      "routeRooms": [
+        "daohua::tupo2",
+        "daohua::zashulin3",
+        "daohua::zashulin1",
+        "daohua::zashulin2",
+        "daohua::qingcaopin",
+        "daohua::shanzhuang"
+      ],
+      "npcs": [
+        "陆正阳"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m03",
+      "title": "一纸引荐",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第一幕·荒坡来客",
+      "summary": "由陆正阳引荐，前往练功房拜见田师傅。",
+      "routeRooms": [
+        "daohua::shanzhuang",
+        "daohua::zhengting",
+        "daohua::houyuan",
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "陆正阳",
+        "田师傅"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m04",
+      "title": "一壶稻花烧",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "向李满仓购买稻花烧，再交给田师傅。",
+      "routeRooms": [
+        "daohua::liangongfang",
+        "daohua::houyuan",
+        "daohua::zhengting",
+        "daohua::shanzhuang",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::tiejiangpu",
+        "daohua::xiaojiedao",
+        "daohua::qingcaopin",
+        "daohua::shanzhuang",
+        "daohua::zhengting",
+        "daohua::houyuan",
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅",
+        "李满仓"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m05",
+      "title": "九门有别",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "学习九门根基武学至一级。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅"
+      ],
+      "changes": "基础奇门完成首次学习，但不参与本章套路主修六选一。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m06",
+      "title": "择一而精",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "选择一项主修，并将对应套路根基练至十级。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m07",
+      "title": "一息一步",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "将基础内功与基础轻功提升至十级。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m08",
+      "title": "根骨由心",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "完成一次四维分配，累计投入三点自由点。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m09",
+      "title": "有招方成武",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "将入门套路、养元诀与燕行步练至十级。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m10",
+      "title": "招随意动",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "激发三门普通武学并装备对应练习装备。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m11",
+      "title": "木人试招",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第二幕·先立根基",
+      "summary": "挑战并战胜练功木人一次。",
+      "routeRooms": [
+        "daohua::liangongfang"
+      ],
+      "npcs": [
+        "田师傅",
+        "练功木人"
+      ],
+      "changes": "练功木人为练功房常驻安全教学对象，不产生普通击杀奖励。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m12",
+      "title": "管事有托",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "与山庄管事交谈，取得山庄药包。",
+      "routeRooms": [
+        "daohua::xiangfang"
+      ],
+      "npcs": [
+        "山庄管事"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m13",
+      "title": "药到村中",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "将山庄药包交给老村长。",
+      "routeRooms": [
+        "daohua::xiangfang",
+        "daohua::houyuan",
+        "daohua::zhengting",
+        "daohua::shanzhuang",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::xiaojiedao2",
+        "daohua::xiaolu4",
+        "daohua::xiaolu5",
+        "daohua::cunzhangjia"
+      ],
+      "npcs": [
+        "山庄管事",
+        "老村长"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m14",
+      "title": "稻田犬患",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "在稻田②击败两只流浪野犬，再向老村长复命。",
+      "routeRooms": [
+        "daohua::cunzhangjia",
+        "daohua::xiaolu5",
+        "daohua::xiaolu4",
+        "daohua::xiaojiedao2",
+        "daohua::xiaojiedao",
+        "daohua::qingcaopin",
+        "daohua::daotian",
+        "daohua::daotian2",
+        "daohua::daotian",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::xiaojiedao2",
+        "daohua::xiaolu4",
+        "daohua::xiaolu5",
+        "daohua::cunzhangjia"
+      ],
+      "npcs": [
+        "老村长",
+        "流浪野犬"
+      ],
+      "changes": "两只流浪野犬为稻田②常驻刷新。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m15",
+      "title": "旧物换钱",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "向李满仓回收破损犬牙。",
+      "routeRooms": [
+        "daohua::daotian2",
+        "daohua::daotian",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::tiejiangpu"
+      ],
+      "npcs": [
+        "李满仓"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m16",
+      "title": "庄主问学",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "回到灵溪山庄，向陆正阳复述田师傅所教。",
+      "routeRooms": [
+        "daohua::tiejiangpu",
+        "daohua::xiaojiedao",
+        "daohua::qingcaopin",
+        "daohua::shanzhuang"
+      ],
+      "npcs": [
+        "陆正阳"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m17",
+      "title": "亭中一课",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "听取讲课与托管说明并解锁挂机活动，可当场查看或以后再听。",
+      "routeRooms": [
+        "daohua::liangting"
+      ],
+      "npcs": [
+        "秦师傅"
+      ],
+      "changes": "两种选择均可完成教学，不要求等待挂机周期。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m18",
+      "title": "山庄常差",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第三幕·初试身手",
+      "summary": "向山庄管事了解稻花村重复差事。",
+      "routeRooms": [
+        "daohua::xiangfang"
+      ],
+      "npcs": [
+        "山庄管事"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m19",
+      "title": "村中生事",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第四幕·村中生事",
+      "summary": "前往矮屋，向张阿婆询问村中异状。",
+      "routeRooms": [
+        "daohua::shanzhuang",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::xiaojiedao2",
+        "daohua::xiaojiedao3",
+        "daohua::shaiguchang",
+        "daohua::cunkou",
+        "daohua::mingfang3"
+      ],
+      "npcs": [
+        "陆正阳",
+        "张阿婆"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m20",
+      "title": "村口搜寻",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第四幕·村中生事",
+      "summary": "循线索从村口进入山间，抵达破庙。",
+      "routeRooms": [
+        "daohua::mingfang3",
+        "daohua::cunkou",
+        "daohua::tulu",
+        "daohua::shanjianxiaolu5",
+        "daohua::shanjianxiaolu4",
+        "daohua::guanmucong",
+        "daohua::shanjianxiaolu3",
+        "daohua::shanjianxiaolu2",
+        "daohua::shanjianxiaolu",
+        "daohua::pomiao"
+      ],
+      "npcs": [
+        "张阿婆"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m21",
+      "title": "破庙血迹",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第四幕·村中生事",
+      "summary": "在破庙完成三处环境线索调查。",
+      "routeRooms": [
+        "daohua::pomiao"
+      ],
+      "npcs": [],
+      "changes": "三处调查完成后自动完成。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m22",
+      "title": "回报异状",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第四幕·村中生事",
+      "summary": "先向张阿婆出示染血断箭，再将破庙异状回报陆正阳。",
+      "routeRooms": [
+        "daohua::pomiao",
+        "daohua::shanjianxiaolu",
+        "daohua::shanjianxiaolu2",
+        "daohua::shanjianxiaolu3",
+        "daohua::guanmucong",
+        "daohua::shanjianxiaolu4",
+        "daohua::shanjianxiaolu5",
+        "daohua::tulu",
+        "daohua::cunkou",
+        "daohua::mingfang3",
+        "daohua::cunkou",
+        "daohua::shaiguchang",
+        "daohua::xiaojiedao3",
+        "daohua::xiaojiedao2",
+        "daohua::xiaojiedao",
+        "daohua::qingcaopin",
+        "daohua::shanzhuang"
+      ],
+      "npcs": [
+        "张阿婆",
+        "陆正阳"
+      ],
+      "changes": "染血断箭只向张阿婆出示，任务完成时移除。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m23",
+      "title": "佛后有风",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第五幕·暗道救人",
+      "summary": "返回破庙开启暗道，并在暗道⑩找到负伤的胡老樵。",
+      "routeRooms": [
+        "daohua::shanzhuang",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::xiaojiedao2",
+        "daohua::xiaojiedao3",
+        "daohua::shaiguchang",
+        "daohua::cunkou",
+        "daohua::tulu",
+        "daohua::shanjianxiaolu5",
+        "daohua::shanjianxiaolu4",
+        "daohua::guanmucong",
+        "daohua::shanjianxiaolu3",
+        "daohua::shanjianxiaolu2",
+        "daohua::shanjianxiaolu",
+        "daohua::pomiao",
+        "daohua::andao1",
+        "daohua::andao2",
+        "daohua::andao3",
+        "daohua::andao4",
+        "daohua::andao10"
+      ],
+      "npcs": [
+        "陆正阳",
+        "胡老樵"
+      ],
+      "changes": "破庙至暗道①为条件出口；发现后写入永久剧情标记。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m24",
+      "title": "偏房寻药",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第五幕·暗道救人",
+      "summary": "击败搜山匪，取得伤药与换防木牌，并检查暗锁木门。",
+      "routeRooms": [
+        "daohua::andao10",
+        "daohua::andao4",
+        "daohua::andao5",
+        "daohua::andao6",
+        "daohua::pianfang"
+      ],
+      "npcs": [
+        "黑风寨搜山匪"
+      ],
+      "changes": "搜山匪为任务专属生成；暗锁只能检查，不能从偏房进入操练场。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m25",
+      "title": "人在眼前",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第五幕·暗道救人",
+      "summary": "返回暗道⑩救治胡老樵，脱险后回报陆正阳。",
+      "routeRooms": [
+        "daohua::pianfang",
+        "daohua::andao6",
+        "daohua::andao5",
+        "daohua::andao4",
+        "daohua::andao10",
+        "daohua::andao4",
+        "daohua::andao3",
+        "daohua::andao2",
+        "daohua::andao1",
+        "daohua::pomiao",
+        "daohua::shanjianxiaolu",
+        "daohua::shanjianxiaolu2",
+        "daohua::shanjianxiaolu3",
+        "daohua::guanmucong",
+        "daohua::shanjianxiaolu4",
+        "daohua::shanjianxiaolu5",
+        "daohua::tulu",
+        "daohua::cunkou",
+        "daohua::shaiguchang",
+        "daohua::xiaojiedao3",
+        "daohua::xiaojiedao2",
+        "daohua::xiaojiedao",
+        "daohua::qingcaopin",
+        "daohua::shanzhuang"
+      ],
+      "npcs": [
+        "胡老樵",
+        "陆正阳"
+      ],
+      "changes": "胡老樵常驻体隐藏，暗道内生成受伤剧情体；救回后恢复常驻体。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m26",
+      "title": "旧寨余人",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第五幕·暗道救人",
+      "summary": "回到土坡①，向李狗蛋出示换防木牌。",
+      "routeRooms": [
+        "daohua::shanzhuang",
+        "daohua::qingcaopin",
+        "daohua::daotian",
+        "daohua::daotian3",
+        "daohua::xibianxiaolu1",
+        "daohua::aishiqiao",
+        "daohua::tupo"
+      ],
+      "npcs": [
+        "李狗蛋"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m27",
+      "title": "寨门之外",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第五幕·暗道救人",
+      "summary": "登记黑风寨副本入口，解锁组队任务。",
+      "routeRooms": [
+        "daohua::tupo",
+        "daohua::heilinzhaimen"
+      ],
+      "npcs": [
+        "李狗蛋"
+      ],
+      "changes": "开放区域重要组队任务 dh_g01。",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m28",
+      "title": "渡口来信",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第六幕·渡口来信",
+      "summary": "向陆正阳交回换防木牌，完成黑风寨与犁田渡话题。",
+      "routeRooms": [
+        "daohua::heilinzhaimen",
+        "daohua::tupo",
+        "daohua::aishiqiao",
+        "daohua::xibianxiaolu1",
+        "daohua::daotian3",
+        "daohua::daotian",
+        "daohua::qingcaopin",
+        "daohua::shanzhuang"
+      ],
+      "npcs": [
+        "陆正阳"
+      ],
+      "changes": "",
+      "category": "主线",
+      "repeat": "一次性"
+    },
+    {
+      "id": "dh_m29",
+      "title": "江湖路远",
+      "chapterId": "main_daohua_chapter_01",
+      "chapter": "稻花风起",
+      "act": "第六幕·渡口来信",
+      "summary": "前往稻花村驿站乘车，携引荐信抵达犁田渡。",
+      "routeRooms": [
+        "daohua::shanzhuang",
+        "daohua::qingcaopin",
+        "daohua::xiaojiedao",
+        "daohua::xiaojiedao2",
+        "daohua::xiaojiedao3",
+        "daohua::dhc_yizhan",
+        "litian::qingshilu8"
+      ],
+      "npcs": [
+        "陆正阳",
+        "车夫"
+      ],
+      "changes": "经驿站车夫触发区域转移；引荐信不消耗，抵达后完成并切换章节。",
+      "category": "主线",
+      "repeat": "一次性"
+    }
+  ],
+  "combatSimulation": {
+    "schemaVersion": 1,
+    "activeScenarioId": "scenario_default_duel",
+    "scenarios": [
+      {
+        "schemaVersion": 1,
+        "id": "scenario_default_duel",
+        "name": "同级基础对战",
+        "seed": "jiuzhou-2026",
+        "allowAllyOverflow": true,
+        "formula": {
+          "profile": "current_safe",
+          "hitLevelRate": 0.007,
+          "hitOffset": 0.1,
+          "hitMin": 0.05,
+          "hitMax": 0.95,
+          "critLevelRate": 0.001,
+          "critOffset": 0.4,
+          "critMin": 0.05,
+          "critMax": 0.75,
+          "critMultiplier": 2,
+          "parryLevelRate": 0.05,
+          "parryScale": 0.2,
+          "parryMin": 0,
+          "parryMax": 0.5,
+          "parryDamageMultiplier": 0.2,
+          "baseDamage": 30,
+          "baseDamagePerLevel": 0.3,
+          "externalDefenseConstant": 80,
+          "internalDefenseConstant": 70,
+          "fixedDamageMultiplier": 1.5,
+          "levelPositiveDivisor": 200,
+          "levelNegativeDivisor": 250,
+          "levelFactorMin": 0.1,
+          "levelFactorMax": 3,
+          "varianceMin": 0.95,
+          "varianceMax": 1.05,
+          "varianceSteps": 11,
+          "protectionMultipliers": [
+            1,
+            0.75,
+            0.5
+          ],
+          "minDamage": 1,
+          "attackIntervalMin": 0.4,
+          "attackIntervalMax": 8,
+          "offhandMultiplierMax": 0.75,
+          "shieldMaxHpMultiplier": 2,
+          "energyReturnChance": 0.05,
+          "energyReturnRatio": 0.02,
+          "gcd": 1,
+          "tickSeconds": 0.05,
+          "maxDuration": 180,
+          "maxEvents": 100000
+        },
+        "units": [
+          {
+            "id": "ally_swordsman",
+            "name": "自己",
+            "team": "ally",
+            "isSelf": true,
+            "position": "front_center",
+            "type": "player",
+            "level": 10,
+            "maxHp": 1100,
+            "maxMp": 330,
+            "externalAttack": 180,
+            "internalAttack": 110,
+            "externalDefense": 95,
+            "internalDefense": 95,
+            "hit": 135,
+            "dodge": 120,
+            "crit": 150,
+            "antiCrit": 115,
+            "parry": 105,
+            "attackSpeedBonus": 0.08,
+            "offhandDamageMultiplier": 0.48,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1.05,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "sword_seven",
+              "weaponType": "sword",
+              "name": "七星剑",
+              "interval": 2.2,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1.15,
+              "externalPower": 5,
+              "internalPower": 5,
+              "externalRatio": 70,
+              "internalRatio": 30,
+              "area": "single",
+              "targetCount": 1,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": true,
+              "presetId": "sword_short",
+              "weaponType": "sword",
+              "name": "鱼肠短剑",
+              "interval": 1.6,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 0.72,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 1,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": [
+              {
+                "id": "action_ally_swordsman_1_jinghong_sword",
+                "presetId": "jinghong_sword",
+                "presetRevision": 1,
+                "presentationId": "martial-jinghong-sword",
+                "martialArtId": "sim_liuyun_sword",
+                "martialArtName": "流云剑法",
+                "martialType": "routine",
+                "rootType": "sword",
+                "roleTags": [
+                  "攻击",
+                  "单体",
+                  "突进"
+                ],
+                "weaponUsage": "main",
+                "name": "惊鸿一剑",
+                "enabled": true,
+                "auto": true,
+                "priority": 20,
+                "kind": "damage",
+                "releaseType": "instant",
+                "castTime": 0,
+                "recovery": 0.35,
+                "cooldown": 5.5,
+                "mpCost": 16,
+                "power": 1.42,
+                "externalPower": 0,
+                "internalPower": 0,
+                "fixedValue": 0,
+                "percentMax": 0,
+                "externalRatio": 100,
+                "internalRatio": 0,
+                "minRange": 1,
+                "maxRange": 3,
+                "ignoreDistance": false,
+                "breakLayers": 0,
+                "area": "single",
+                "targetCount": 3,
+                "secondaryMultiplier": 0.7,
+                "canCrit": true,
+                "canParry": true,
+                "rescue": false,
+                "targetPolicy": ""
+              },
+              {
+                "id": "action_ally_swordsman_2_cloud_piercing_sword",
+                "presetId": "cloud_piercing_sword",
+                "presetRevision": 1,
+                "presentationId": "martial-cloud-piercing-sword",
+                "martialArtId": "sim_liuyun_sword",
+                "martialArtName": "流云剑法",
+                "martialType": "routine",
+                "rootType": "sword",
+                "roleTags": [
+                  "攻击",
+                  "群体",
+                  "直列"
+                ],
+                "weaponUsage": "main",
+                "name": "穿云剑",
+                "enabled": true,
+                "auto": true,
+                "priority": 25,
+                "kind": "damage",
+                "releaseType": "instant",
+                "castTime": 0,
+                "recovery": 0.55,
+                "cooldown": 8,
+                "mpCost": 28,
+                "power": 1.12,
+                "externalPower": 0,
+                "internalPower": 0,
+                "fixedValue": 0,
+                "percentMax": 0,
+                "externalRatio": 100,
+                "internalRatio": 0,
+                "minRange": 1,
+                "maxRange": 4,
+                "ignoreDistance": false,
+                "breakLayers": 1,
+                "area": "column",
+                "targetCount": 3,
+                "secondaryMultiplier": 0.72,
+                "canCrit": true,
+                "canParry": true,
+                "rescue": false,
+                "targetPolicy": ""
+              },
+              {
+                "id": "action_ally_swordsman_3_meteor_chasing_moon",
+                "presetId": "meteor_chasing_moon",
+                "presetRevision": 1,
+                "presentationId": "martial-meteor-chasing-moon",
+                "martialArtId": "sim_fleeting_step",
+                "martialArtName": "飞星步",
+                "martialType": "lightness",
+                "rootType": "lightness",
+                "roleTags": [
+                  "攻击",
+                  "单体",
+                  "轻功"
+                ],
+                "weaponUsage": "none",
+                "name": "流星赶月",
+                "enabled": true,
+                "auto": true,
+                "priority": 19,
+                "kind": "damage",
+                "releaseType": "instant",
+                "castTime": 0,
+                "recovery": 0.4,
+                "cooldown": 8,
+                "mpCost": 28,
+                "power": 1.45,
+                "externalPower": 0,
+                "internalPower": 0,
+                "fixedValue": 0,
+                "percentMax": 0,
+                "externalRatio": 100,
+                "internalRatio": 0,
+                "minRange": 1,
+                "maxRange": 5,
+                "ignoreDistance": true,
+                "breakLayers": 0,
+                "area": "single",
+                "targetCount": 3,
+                "secondaryMultiplier": 0.7,
+                "canCrit": true,
+                "canParry": true,
+                "rescue": false,
+                "targetPolicy": ""
+              }
+            ]
+          },
+          {
+            "id": "enemy_e0fdbf20",
+            "name": "黑衣人（主输出）",
+            "team": "enemy",
+            "isSelf": false,
+            "position": "middle_center",
+            "type": "npc",
+            "level": 10,
+            "maxHp": 1030,
+            "maxMp": 340,
+            "externalAttack": 218,
+            "internalAttack": 76,
+            "externalDefense": 75,
+            "internalDefense": 80,
+            "hit": 150,
+            "dodge": 120,
+            "crit": 180,
+            "antiCrit": 102,
+            "parry": 85,
+            "attackSpeedBonus": 0.1,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1.195,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "blade_ghost",
+              "weaponType": "blade",
+              "name": "鬼头刀",
+              "interval": 3.2,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1.55,
+              "externalPower": 14,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 1,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "blade_willow",
+              "weaponType": "blade",
+              "name": "柳叶刀",
+              "interval": 2.05,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 0.9,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 1,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": [
+              {
+                "id": "action_enemy_e0fdbf20_1_overlord_cleave",
+                "presetId": "overlord_cleave",
+                "presetRevision": 1,
+                "presentationId": "martial-overlord-cleave",
+                "martialArtId": "sim_baisheng_blade",
+                "martialArtName": "百胜刀法",
+                "martialType": "routine",
+                "rootType": "blade",
+                "roleTags": [
+                  "攻击",
+                  "单体",
+                  "重击"
+                ],
+                "weaponUsage": "main",
+                "name": "霸王斩",
+                "enabled": true,
+                "auto": true,
+                "priority": 16,
+                "kind": "damage",
+                "releaseType": "cast",
+                "castTime": 0.7,
+                "recovery": 0.9,
+                "cooldown": 10,
+                "mpCost": 32,
+                "power": 2.08,
+                "externalPower": 16,
+                "internalPower": 0,
+                "fixedValue": 0,
+                "percentMax": 0,
+                "externalRatio": 100,
+                "internalRatio": 0,
+                "minRange": 1,
+                "maxRange": 2,
+                "ignoreDistance": false,
+                "breakLayers": 1,
+                "area": "single",
+                "targetCount": 3,
+                "secondaryMultiplier": 0.7,
+                "canCrit": true,
+                "canParry": true,
+                "rescue": false,
+                "targetPolicy": ""
+              },
+              {
+                "id": "action_enemy_e0fdbf20_2_gale_blade_sweep",
+                "presetId": "gale_blade_sweep",
+                "presetRevision": 1,
+                "presentationId": "martial-gale-blade-sweep",
+                "martialArtId": "sim_baisheng_blade",
+                "martialArtName": "百胜刀法",
+                "martialType": "routine",
+                "rootType": "blade",
+                "roleTags": [
+                  "攻击",
+                  "群体",
+                  "横排"
+                ],
+                "weaponUsage": "main",
+                "name": "狂风横斩",
+                "enabled": true,
+                "auto": true,
+                "priority": 24,
+                "kind": "damage",
+                "releaseType": "instant",
+                "castTime": 0,
+                "recovery": 0.7,
+                "cooldown": 8.5,
+                "mpCost": 30,
+                "power": 1.18,
+                "externalPower": 0,
+                "internalPower": 0,
+                "fixedValue": 0,
+                "percentMax": 0,
+                "externalRatio": 100,
+                "internalRatio": 0,
+                "minRange": 1,
+                "maxRange": 3,
+                "ignoreDistance": false,
+                "breakLayers": 0,
+                "area": "row",
+                "targetCount": 3,
+                "secondaryMultiplier": 0.72,
+                "canCrit": true,
+                "canParry": true,
+                "rescue": false,
+                "targetPolicy": ""
+              },
+              {
+                "id": "action_enemy_e0fdbf20_3_falling_sun_blade",
+                "presetId": "falling_sun_blade",
+                "presetRevision": 1,
+                "presentationId": "martial-falling-sun-blade",
+                "martialArtId": "sim_sand_blade",
+                "martialArtName": "朔风刀法",
+                "martialType": "routine",
+                "rootType": "blade",
+                "roleTags": [
+                  "攻击",
+                  "群体",
+                  "前阵"
+                ],
+                "weaponUsage": "main",
+                "name": "落日沉沙",
+                "enabled": true,
+                "auto": true,
+                "priority": 28,
+                "kind": "damage",
+                "releaseType": "instant",
+                "castTime": 0,
+                "recovery": 0.85,
+                "cooldown": 11,
+                "mpCost": 38,
+                "power": 1.32,
+                "externalPower": 0,
+                "internalPower": 0,
+                "fixedValue": 0,
+                "percentMax": 0,
+                "externalRatio": 100,
+                "internalRatio": 0,
+                "minRange": 1,
+                "maxRange": 3,
+                "ignoreDistance": false,
+                "breakLayers": 1,
+                "area": "frontline",
+                "targetCount": 3,
+                "secondaryMultiplier": 0.78,
+                "canCrit": true,
+                "canParry": true,
+                "rescue": false,
+                "targetPolicy": ""
+              }
+            ]
+          },
+          {
+            "id": "enemy_88a47420",
+            "name": "亡命剑徒",
+            "team": "enemy",
+            "isSelf": false,
+            "position": "middle_left",
+            "type": "npc",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "enemy_09e53b4d",
+            "name": "绿林刀匪",
+            "team": "enemy",
+            "isSelf": false,
+            "position": "front_left",
+            "type": "npc",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "blade",
+              "name": "刀",
+              "interval": 2.6,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "enemy_b34803ee",
+            "name": "响马鞭手",
+            "team": "enemy",
+            "isSelf": false,
+            "position": "front_right",
+            "type": "npc",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "whip",
+              "name": "鞭",
+              "interval": 2.8,
+              "range": 3,
+              "breakLayers": 1,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "enemy_170be360",
+            "name": "叛门剑徒",
+            "team": "enemy",
+            "isSelf": false,
+            "position": "middle_right",
+            "type": "npc",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "ally_49bee632",
+            "name": "飞蝗石客",
+            "team": "ally",
+            "isSelf": false,
+            "position": "middle_right",
+            "type": "player",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "dart",
+              "name": "暗器",
+              "interval": 2.2,
+              "range": 5,
+              "breakLayers": 1,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "ally_cd889348",
+            "name": "红衣鞭客",
+            "team": "ally",
+            "isSelf": false,
+            "position": "back_right",
+            "type": "player",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "whip",
+              "name": "鞭",
+              "interval": 2.8,
+              "range": 3,
+              "breakLayers": 1,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "ally_e162361f",
+            "name": "青索鞭客",
+            "team": "ally",
+            "isSelf": false,
+            "position": "back_center",
+            "type": "player",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "whip",
+              "name": "鞭",
+              "interval": 2.8,
+              "range": 3,
+              "breakLayers": 1,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "ally_4e1522d7",
+            "name": "行脚剑师",
+            "team": "ally",
+            "isSelf": false,
+            "position": "back_left",
+            "type": "player",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          },
+          {
+            "id": "ally_68a9099b",
+            "name": "银针侠士",
+            "team": "ally",
+            "isSelf": false,
+            "position": "middle_left",
+            "type": "player",
+            "level": 10,
+            "maxHp": 600,
+            "maxMp": 200,
+            "externalAttack": 100,
+            "internalAttack": 50,
+            "externalDefense": 70,
+            "internalDefense": 70,
+            "hit": 100,
+            "dodge": 100,
+            "crit": 100,
+            "antiCrit": 100,
+            "parry": 100,
+            "attackSpeedBonus": 0,
+            "offhandDamageMultiplier": 0.5,
+            "energyReturnChanceBonus": 0,
+            "energyReturnRatioBonus": 0,
+            "outgoingDamageMultiplier": 1,
+            "incomingDamageMultiplier": 1,
+            "outgoingHealingMultiplier": 1,
+            "incomingHealingMultiplier": 1,
+            "targetPolicy": "frontline",
+            "lockedTargetId": "",
+            "stunned": false,
+            "silenced": false,
+            "basicBlocked": false,
+            "mainHand": {
+              "enabled": true,
+              "presetId": "",
+              "weaponType": "dart",
+              "name": "暗器",
+              "interval": 2.2,
+              "range": 5,
+              "breakLayers": 1,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "offHand": {
+              "enabled": false,
+              "presetId": "",
+              "weaponType": "sword",
+              "name": "剑",
+              "interval": 2.4,
+              "range": 2,
+              "breakLayers": 0,
+              "power": 1,
+              "externalPower": 0,
+              "internalPower": 0,
+              "externalRatio": 100,
+              "internalRatio": 0,
+              "area": "single",
+              "targetCount": 3,
+              "secondaryMultiplier": 0.7,
+              "canCrit": true,
+              "canParry": true
+            },
+            "actions": []
+          }
+        ]
+      }
+    ]
+  },
+  "updatedAt": "2026-08-25T02:33:30.974Z",
+  "exportedAt": "2026-08-25T02:33:31.678Z"
 }
