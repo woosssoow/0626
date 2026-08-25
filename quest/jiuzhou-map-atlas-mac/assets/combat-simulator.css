@@ -1,0 +1,1795 @@
+#jiuzhou-map-atlas .app-shell-nav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 88%, var(--background));
+  box-sizing: border-box;
+}
+
+#jiuzhou-map-atlas .app-shell-brand {
+  margin-right: 10px;
+  font-size: 14px;
+  font-weight: 760;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .app-page-button {
+  min-width: 88px;
+  padding: 7px 13px;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+#jiuzhou-map-atlas .app-page-button.active {
+  color: var(--foreground);
+  border-color: var(--viz-series-1);
+  background: color-mix(in srgb, var(--viz-series-1) 14%, var(--background));
+}
+
+#jiuzhou-map-atlas .app-shell-spacer { flex: 1 1 auto; }
+
+#jiuzhou-map-atlas .app-global-version {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .app-page {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+#jiuzhou-map-atlas .app-page.active {
+  display: flex;
+  flex-direction: column;
+}
+
+#jiuzhou-map-atlas #map-planning-page { padding: 10px; }
+#jiuzhou-map-atlas #combat-simulation-page { padding: 0; overflow: hidden; }
+
+#jiuzhou-map-atlas .combat-simulator {
+  --combat-self: #f59e0b;
+  --combat-ally: #3b82f6;
+  --combat-enemy: #ef4444;
+  --combat-silver: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+#jiuzhou-map-atlas .combat-toolbar,
+#jiuzhou-map-atlas .combat-controlbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 72%, var(--background));
+}
+
+#jiuzhou-map-atlas .combat-toolbar { flex-wrap: wrap; }
+#jiuzhou-map-atlas .combat-toolbar label,
+#jiuzhou-map-atlas .combat-controlbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .combat-toolbar select { min-width: 180px; font-size: 13px; }
+#jiuzhou-map-atlas .combat-toolbar input,
+#jiuzhou-map-atlas .combat-controlbar input,
+#jiuzhou-map-atlas .combat-controlbar select { width: auto; min-width: 68px; padding: 5px 7px; }
+
+#jiuzhou-map-atlas .combat-primary {
+  border-color: var(--viz-series-2);
+  color: var(--viz-series-2);
+  background: color-mix(in srgb, var(--viz-series-2) 12%, var(--background));
+}
+
+#jiuzhou-map-atlas .combat-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+#jiuzhou-map-atlas .combat-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+#jiuzhou-map-atlas .combat-status.running::before { background: var(--viz-series-2); box-shadow: 0 0 8px var(--viz-series-2); }
+#jiuzhou-map-atlas .combat-status.paused::before { background: var(--viz-series-3); }
+#jiuzhou-map-atlas .combat-status.finished::before { background: var(--viz-series-4); }
+
+#jiuzhou-map-atlas .combat-battlefield-tools button.active {
+  border-color: var(--viz-series-1);
+  color: var(--viz-series-1);
+  background: color-mix(in srgb, var(--viz-series-1) 12%, var(--background));
+}
+
+#jiuzhou-map-atlas .combat-formula-source {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .combat-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--combat-left-width, 300px) 8px minmax(420px, 1fr) 8px var(--combat-right-width, 350px);
+  gap: 0;
+  padding: 8px;
+  overflow: auto;
+}
+
+#jiuzhou-map-atlas .combat-column-resizer {
+  position: relative;
+  z-index: 8;
+  min-width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+#jiuzhou-map-atlas .combat-column-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+  transition: background .14s ease, box-shadow .14s ease;
+}
+#jiuzhou-map-atlas .combat-column-resizer::after {
+  content: '↔ 拖动';
+  position: absolute;
+  z-index: 12;
+  top: 50%;
+  left: 50%;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--foreground) 14%, transparent);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.94);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 9px;
+  transition: opacity .12s ease, transform .12s ease;
+}
+#jiuzhou-map-atlas .combat-column-resizer:hover::before,
+#jiuzhou-map-atlas .combat-resizing-columns .combat-column-resizer::before {
+  background: var(--viz-series-1);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--viz-series-1) 55%, transparent);
+}
+#jiuzhou-map-atlas .combat-column-resizer:hover::after { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#jiuzhou-map-atlas .combat-resizing-columns,
+#jiuzhou-map-atlas .combat-resizing-columns * { cursor: col-resize !important; user-select: none !important; }
+
+#jiuzhou-map-atlas .combat-side-panel,
+#jiuzhou-map-atlas .combat-arena-panel,
+#jiuzhou-map-atlas .combat-inspector-panel {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 55%, var(--background));
+}
+
+#jiuzhou-map-atlas .combat-side-panel,
+#jiuzhou-map-atlas .combat-inspector-panel { display: flex; flex-direction: column; }
+#jiuzhou-map-atlas .combat-side-scroll,
+#jiuzhou-map-atlas .combat-inspector-body { min-height: 0; overflow: auto; padding: 10px; }
+
+#jiuzhou-map-atlas .combat-panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+#jiuzhou-map-atlas .combat-panel-head h2,
+#jiuzhou-map-atlas .combat-panel-head h3 { margin: 0; font-size: 14px; }
+
+#jiuzhou-map-atlas .combat-empty-editor {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 20px;
+  color: var(--muted-foreground);
+  text-align: center;
+  line-height: 1.6;
+}
+
+#jiuzhou-map-atlas .combat-editor-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#jiuzhou-map-atlas .combat-team-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--combat-ally); }
+#jiuzhou-map-atlas .combat-team-dot.enemy { background: var(--combat-enemy); }
+#jiuzhou-map-atlas .combat-team-dot.self { background: var(--combat-self); }
+#jiuzhou-map-atlas .combat-editor-name { font-weight: 720; }
+#jiuzhou-map-atlas .combat-editor-position { color: var(--muted-foreground); font-size: 12px; }
+
+#jiuzhou-map-atlas .combat-editor details,
+#jiuzhou-map-atlas .formula-group,
+#jiuzhou-map-atlas .combat-action-card {
+  margin: 0 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+}
+
+#jiuzhou-map-atlas .combat-editor details > summary,
+#jiuzhou-map-atlas .formula-group > summary,
+#jiuzhou-map-atlas .combat-action-card > summary {
+  padding: 8px 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  user-select: none;
+}
+
+#jiuzhou-map-atlas .combat-hand-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#jiuzhou-map-atlas .combat-summary-switch { display: inline-flex; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 10px; font-weight: 600; }
+#jiuzhou-map-atlas .combat-summary-switch input { width: 15px; height: 15px; margin: 0; accent-color: var(--viz-series-1); cursor: pointer; }
+
+#jiuzhou-map-atlas .combat-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0 9px 9px;
+}
+
+#jiuzhou-map-atlas .combat-field-grid.one { grid-template-columns: minmax(0, 1fr); }
+#jiuzhou-map-atlas .combat-field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+#jiuzhou-map-atlas .combat-field {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+#jiuzhou-map-atlas .combat-field.wide { grid-column: 1 / -1; }
+#jiuzhou-map-atlas .combat-field input,
+#jiuzhou-map-atlas .combat-field select { width: 100%; min-width: 0; padding: 5px 6px; font-size: 12px; }
+#jiuzhou-map-atlas .combat-field input[type='checkbox'] { width: auto; }
+#jiuzhou-map-atlas .combat-number-stepper {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  align-items: stretch;
+  min-width: 0;
+}
+#jiuzhou-map-atlas .combat-number-stepper input[type='number'] {
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+  text-align: center;
+  appearance: textfield;
+}
+#jiuzhou-map-atlas .combat-number-stepper input[type='number']::-webkit-inner-spin-button,
+#jiuzhou-map-atlas .combat-number-stepper input[type='number']::-webkit-outer-spin-button { margin: 0; appearance: none; }
+#jiuzhou-map-atlas .combat-number-step {
+  position: relative;
+  z-index: 2;
+  min-width: 30px;
+  padding: 0;
+  border-radius: 4px 0 0 4px;
+  font-size: 16px;
+  line-height: 1;
+}
+#jiuzhou-map-atlas .combat-number-step:last-child { border-radius: 0 4px 4px 0; }
+
+#jiuzhou-map-atlas .combat-inline-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+#jiuzhou-map-atlas .combat-field-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+#jiuzhou-map-atlas .combat-editor-actions {
+  display: flex;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+#jiuzhou-map-atlas .combat-action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 9px 8px;
+}
+
+#jiuzhou-map-atlas .combat-arena-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+#jiuzhou-map-atlas .combat-battlefield-shell {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+#jiuzhou-map-atlas .combat-battlefield-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-height: 31px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--card) 68%, var(--background));
+  font-size: 10px;
+}
+
+#jiuzhou-map-atlas .combat-effect-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--foreground);
+}
+#jiuzhou-map-atlas .combat-effect-picker select {
+  min-width: 98px;
+  padding: 3px 24px 3px 7px;
+  font-size: 10px;
+}
+#jiuzhou-map-atlas .combat-effect-description {
+  max-width: min(260px, 26vw);
+  margin-right: auto;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .combat-battlefield-tools button { padding: 3px 7px; font-size: 10px; }
+#jiuzhou-map-atlas .combat-battlefield-tools .combat-zoom-button { width: 25px; padding-inline: 0; font-size: 15px; line-height: 1; }
+#jiuzhou-map-atlas .combat-battlefield-tools output { min-width: 35px; color: var(--foreground); text-align: center; font-variant-numeric: tabular-nums; }
+
+#jiuzhou-map-atlas .combat-scoreboard {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+#jiuzhou-map-atlas .combat-team-score { display: grid; gap: 3px; min-width: 0; }
+#jiuzhou-map-atlas .combat-team-score.enemy { text-align: right; }
+#jiuzhou-map-atlas .combat-team-score strong { font-size: 13px; }
+#jiuzhou-map-atlas .combat-team-score small { color: var(--muted-foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .combat-clock { font-size: 19px; font-weight: 780; font-variant-numeric: tabular-nums; }
+
+#jiuzhou-map-atlas .combat-battlefield {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--viz-series-3) 7%, transparent), transparent 50%),
+    linear-gradient(color-mix(in srgb, var(--border) 14%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 14%, transparent) 1px, transparent 1px);
+  background-size: auto, 28px 28px, 28px 28px;
+}
+
+#jiuzhou-map-atlas .combat-battlefield-center {
+  box-sizing: border-box;
+  width: max-content;
+  height: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+}
+
+#jiuzhou-map-atlas .combat-battlefield-stage {
+  position: relative;
+  min-width: 390px;
+  isolation: isolate;
+  zoom: var(--battlefield-zoom, 1);
+}
+
+#jiuzhou-map-atlas .combat-battlefield-content {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 14px;
+}
+
+#jiuzhou-map-atlas .combat-effect-surface {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+
+#jiuzhou-map-atlas .combat-effect-surface * { pointer-events: none; }
+#jiuzhou-map-atlas .combat-effect-entry.self,
+#jiuzhou-map-atlas .combat-effect-lock.self { color: #fbbf24; }
+#jiuzhou-map-atlas .combat-effect-entry.ally,
+#jiuzhou-map-atlas .combat-effect-lock.ally { color: #38bdf8; }
+#jiuzhou-map-atlas .combat-effect-entry.enemy,
+#jiuzhou-map-atlas .combat-effect-lock.enemy { color: #fb4b4b; }
+
+#jiuzhou-map-atlas .combat-effect-brush,
+#jiuzhou-map-atlas .combat-effect-line,
+#jiuzhou-map-atlas .combat-effect-lock-path,
+#jiuzhou-map-atlas .combat-resonance-whisper,
+#jiuzhou-map-atlas .combat-qi-channel-outer,
+#jiuzhou-map-atlas .combat-qi-channel-inner {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .combat-effect-brush { stroke-width: 3.2; opacity: .23; filter: blur(1.45px); }
+#jiuzhou-map-atlas .combat-effect-line { stroke-width: 1.05; opacity: .82; filter: drop-shadow(0 0 1.5px currentColor); }
+#jiuzhou-map-atlas .combat-effect-lock-path { stroke-width: 1; opacity: .72; }
+
+#jiuzhou-map-atlas .combat-effect-spark {
+  color: inherit;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+#jiuzhou-map-atlas .combat-effect-spark-halo {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: .7;
+  opacity: .54;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+#jiuzhou-map-atlas .combat-effect-spark-shape {
+  fill: currentColor;
+  stroke: #fff;
+  stroke-width: .48;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+#jiuzhou-map-atlas .combat-effect-spark-core { fill: #fff; stroke: none; filter: drop-shadow(0 0 3px #fff); }
+#jiuzhou-map-atlas .combat-effect-spark.weapon-whip .combat-effect-spark-shape {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+#jiuzhou-map-atlas .effect-flying-edge .edge-only .combat-effect-spark-halo { stroke-width: 1.2; opacity: .82; }
+
+#jiuzhou-map-atlas .combat-resonance-whisper { stroke-width: 1.2; opacity: .4; filter: blur(.35px); }
+#jiuzhou-map-atlas .combat-resonance-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+#jiuzhou-map-atlas .afterimage-lead,
+#jiuzhou-map-atlas .afterimage-echo {
+  color: inherit;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+#jiuzhou-map-atlas .afterimage-lead.body { filter: drop-shadow(0 0 6px currentColor); }
+#jiuzhou-map-atlas .afterimage-echo.body { filter: blur(.45px) drop-shadow(0 0 3px currentColor); }
+#jiuzhou-map-atlas .afterimage-head { fill: currentColor; stroke: #fff; stroke-width: .65; }
+#jiuzhou-map-atlas .afterimage-cloak {
+  fill: color-mix(in srgb, currentColor 74%, #020617);
+  stroke: color-mix(in srgb, currentColor 82%, #fff);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .afterimage-limbs,
+#jiuzhou-map-atlas .afterimage-held-weapon {
+  fill: none;
+  stroke: color-mix(in srgb, currentColor 72%, #fff);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .afterimage-held-weapon { stroke: currentColor; stroke-width: 3.1; filter: drop-shadow(0 0 4px currentColor); }
+#jiuzhou-map-atlas .afterimage-floor-shadow { fill: #020617; opacity: .6; filter: blur(1.3px); }
+#jiuzhou-map-atlas .afterimage-lead.weapon .combat-effect-spark-halo { r: 10; opacity: .9; stroke-width: 1.2; }
+#jiuzhou-map-atlas .afterimage-lead.weapon .combat-effect-spark-shape { stroke-width: .75; }
+#jiuzhou-map-atlas .afterimage-echo.weapon { filter: blur(.6px); }
+#jiuzhou-map-atlas .afterimage-echo.weapon .combat-effect-spark-halo { display: none; }
+#jiuzhou-map-atlas .afterimage-impact-ring,
+#jiuzhou-map-atlas .afterimage-impact-slash,
+#jiuzhou-map-atlas .afterimage-impact-mote {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .afterimage-impact-ring { stroke-width: 1.6; filter: drop-shadow(0 0 5px currentColor); }
+#jiuzhou-map-atlas .afterimage-impact-slash { stroke-width: 4.2; stroke-dasharray: 1 2; filter: blur(.2px) drop-shadow(0 0 7px currentColor); }
+#jiuzhou-map-atlas .afterimage-impact-mote { stroke-width: 2; }
+#jiuzhou-map-atlas .afterimage-impact.dodge { color: #34d399; }
+#jiuzhou-map-atlas .afterimage-impact.crit { color: #facc15; }
+
+#jiuzhou-map-atlas .combat-qi-channel-outer { stroke-width: 14; opacity: .18; filter: blur(4px); }
+#jiuzhou-map-atlas .combat-qi-channel-inner { stroke-width: 2; opacity: .62; filter: blur(.45px); }
+
+#jiuzhou-map-atlas .combat-impact-source-seal,
+#jiuzhou-map-atlas .combat-impact-dot,
+#jiuzhou-map-atlas .combat-impact-slash {
+  fill: none;
+  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .combat-impact-source-seal { stroke-width: 1.2; }
+#jiuzhou-map-atlas .combat-impact-dot { stroke-width: 1; opacity: .55; }
+#jiuzhou-map-atlas .combat-impact-slash {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+/* 07-10：面向最终客户端的差异化战斗演出 */
+#jiuzhou-map-atlas .cinematic-lock-ring,
+#jiuzhou-map-atlas .cinematic-lock-tick {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .cinematic-lock-ring { filter: drop-shadow(0 0 4px currentColor); }
+
+#jiuzhou-map-atlas .theater-silhouette {
+  color: inherit;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+#jiuzhou-map-atlas .theater-head { fill: color-mix(in srgb, currentColor 86%, #111827); }
+#jiuzhou-map-atlas .theater-body {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px currentColor);
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .theater-shadow { fill: #020617; opacity: .52; filter: blur(1.8px); }
+#jiuzhou-map-atlas .theater-weapon {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px currentColor);
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .theater-contact {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4.4;
+  stroke-linecap: round;
+  filter: blur(.35px) drop-shadow(0 0 7px currentColor);
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .theater-silhouette.defender { opacity: .48; }
+
+#jiuzhou-map-atlas .ink-weapon-mark {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: blur(.2px) drop-shadow(0 0 6px currentColor);
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .ink-impact.weapon-fist .ink-weapon-mark,
+#jiuzhou-map-atlas .ink-impact.weapon-dart .ink-weapon-mark { fill: color-mix(in srgb, currentColor 38%, transparent); }
+#jiuzhou-map-atlas .ink-wash { fill: currentColor; opacity: .1; filter: blur(7px); }
+#jiuzhou-map-atlas .ink-fleck { fill: currentColor; filter: blur(.35px); }
+
+#jiuzhou-map-atlas .rhythm-ray {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px currentColor);
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .rhythm-burst.dodge { color: #34d399; }
+#jiuzhou-map-atlas .rhythm-burst.crit { color: #facc15; }
+
+#jiuzhou-map-atlas .skill-story-banner {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  display: grid;
+  min-width: 190px;
+  padding: 10px 28px 9px;
+  color: #f8fafc;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, rgb(2 6 23 / 90%) 18%, rgb(2 6 23 / 90%) 82%, transparent);
+  border-block: 1px solid color-mix(in srgb, currentColor 60%, transparent);
+  transform: translate(-50%, -50%);
+  animation: client-story-banner 620ms cubic-bezier(.16, 1, .3, 1) both;
+}
+#jiuzhou-map-atlas .skill-story-banner.self { color: #fbbf24; }
+#jiuzhou-map-atlas .skill-story-banner.ally { color: #38bdf8; }
+#jiuzhou-map-atlas .skill-story-banner.enemy { color: #fb4b4b; }
+#jiuzhou-map-atlas .skill-story-banner strong { color: #fff; font-family: STKaiti, KaiTi, serif; font-size: 21px; letter-spacing: .18em; text-shadow: 0 0 9px currentColor; }
+#jiuzhou-map-atlas .skill-story-kicker { font-size: 8px; letter-spacing: .3em; opacity: .72; }
+#jiuzhou-map-atlas .skill-story-banner small { margin-top: 2px; font-size: 8px; opacity: .58; }
+#jiuzhou-map-atlas .story-seal,
+#jiuzhou-map-atlas .story-slash {
+  fill: none;
+  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
+}
+#jiuzhou-map-atlas .story-seal { stroke-width: 1.2; opacity: .62; }
+#jiuzhou-map-atlas .story-slash {
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  filter: blur(.25px) drop-shadow(0 0 6px currentColor);
+}
+
+#jiuzhou-map-atlas .combat-unit-card.client-lock-focus { animation: client-lock-focus 320ms ease-out; }
+#jiuzhou-map-atlas .combat-unit-card.client-afterimage-launch { animation: client-afterimage-launch 220ms cubic-bezier(.2, .8, .2, 1); }
+#jiuzhou-map-atlas .combat-unit-card.client-afterimage-hit { animation: client-afterimage-hit 250ms cubic-bezier(.18, .78, .2, 1); }
+#jiuzhou-map-atlas .combat-unit-card.client-afterimage-dodge { animation: client-afterimage-dodge 250ms cubic-bezier(.18, .78, .2, 1); }
+#jiuzhou-map-atlas .combat-unit-card.client-rhythm-source { animation: client-rhythm-source 190ms cubic-bezier(.2, .8, .2, 1); }
+#jiuzhou-map-atlas .combat-unit-card.client-rhythm-hit { animation: client-rhythm-hit 210ms cubic-bezier(.2, .8, .2, 1); }
+#jiuzhou-map-atlas .combat-unit-card.client-rhythm-crit { animation: client-rhythm-crit 290ms steps(5, end); }
+#jiuzhou-map-atlas .combat-unit-card.client-rhythm-dodge { animation: client-rhythm-dodge 210ms cubic-bezier(.2, .8, .2, 1); }
+#jiuzhou-map-atlas .combat-unit-card.client-story-source { animation: client-story-source 320ms ease-out; }
+#jiuzhou-map-atlas .combat-unit-card.client-story-target { animation: client-story-target 360ms ease-out; }
+
+@keyframes client-story-banner { 0% { opacity: 0; filter: blur(6px); transform: translate(-50%, -50%) scaleX(.4); } 22%, 70% { opacity: 1; filter: blur(0); transform: translate(-50%, -50%) scaleX(1); } 100% { opacity: 0; filter: blur(2px); transform: translate(-50%, -50%) scaleX(1.08); } }
+@keyframes client-lock-focus { 0% { box-shadow: inset 0 0 0 0 currentColor; } 38% { box-shadow: inset 0 0 0 2px currentColor, 0 0 9px currentColor; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+@keyframes client-afterimage-launch { 0% { transform: scale(1); } 40% { transform: scale(.96, .9); filter: brightness(1.35); } 100% { transform: scale(1); } }
+@keyframes client-afterimage-hit { 0% { transform: translateX(0); } 38% { transform: translateX(5px) scale(1.018); filter: brightness(1.75); } 62% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+@keyframes client-afterimage-dodge { 0% { transform: translateX(0); } 42% { transform: translateX(-8px); filter: brightness(1.25); } 100% { transform: translateX(0); } }
+@keyframes client-rhythm-source { 0% { transform: translateY(0) scale(1); } 36% { transform: translateY(2px) scale(.965); } 100% { transform: translateY(0) scale(1); } }
+@keyframes client-rhythm-hit { 0% { transform: translateX(0); } 35% { transform: translateX(4px); filter: brightness(1.6); } 62% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+@keyframes client-rhythm-crit { 0% { transform: translateX(0) scale(1); } 34% { transform: translateX(7px) scale(1.025); filter: brightness(2); } 56% { transform: translateX(-4px) scale(.99); } 100% { transform: translateX(0) scale(1); } }
+@keyframes client-rhythm-dodge { 0% { transform: translateX(0); } 42% { transform: translateX(-9px); filter: brightness(1.25); } 100% { transform: translateX(0); } }
+@keyframes client-story-source { 0% { box-shadow: 0 0 0 transparent; } 40% { box-shadow: 0 0 13px currentColor; } 100% { box-shadow: 0 0 0 transparent; } }
+@keyframes client-story-target { 0%, 30% { filter: brightness(1); } 42% { filter: brightness(1.9); } 100% { filter: brightness(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #jiuzhou-map-atlas .skill-story-banner,
+  #jiuzhou-map-atlas .combat-unit-card[class*="client-"] { animation-duration: 1ms !important; }
+}
+#jiuzhou-map-atlas .combat-float-layer {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+
+#jiuzhou-map-atlas .combat-float-layer * { pointer-events: none; }
+
+#jiuzhou-map-atlas .combat-float {
+  position: absolute;
+  display: block;
+  min-width: max-content;
+  color: #ef4444;
+  font-size: 15px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: .01em;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 88%);
+  transform: translate3d(-50%, -50%, 0);
+  backface-visibility: hidden;
+  contain: layout style;
+  user-select: none;
+}
+
+#jiuzhou-map-atlas .combat-float-motion {
+  display: inline-flex;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  animation: combat-float-rise 620ms linear forwards;
+  will-change: transform, opacity;
+}
+
+#jiuzhou-map-atlas .combat-float-pop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transform-origin: center;
+  backface-visibility: hidden;
+  animation: combat-float-pop 300ms cubic-bezier(.16, 1, .3, 1) forwards;
+  will-change: transform;
+}
+
+#jiuzhou-map-atlas .combat-float.ordinary,
+#jiuzhou-map-atlas .combat-float-damage,
+#jiuzhou-map-atlas .combat-float-ordinary { color: #ef4444; }
+
+#jiuzhou-map-atlas .combat-float.dodge,
+#jiuzhou-map-atlas .combat-float-dodge { color: #34d399; }
+
+#jiuzhou-map-atlas .combat-float.crit,
+#jiuzhou-map-atlas .combat-float-crit { color: #facc15; }
+
+#jiuzhou-map-atlas .combat-float.absorb,
+#jiuzhou-map-atlas .combat-float-absorb { color: #38bdf8; }
+
+#jiuzhou-map-atlas .combat-float.heal,
+#jiuzhou-map-atlas .combat-float-heal { color: #34d399; }
+
+#jiuzhou-map-atlas .combat-float.shield,
+#jiuzhou-map-atlas .combat-float-shield { color: #7dd3fc; }
+
+#jiuzhou-map-atlas .combat-crit-icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  background: currentColor;
+  clip-path: polygon(50% 0%, 61% 28%, 83% 8%, 77% 37%, 100% 40%, 78% 54%, 94% 78%, 66% 69%, 61% 100%, 46% 73%, 23% 95%, 30% 64%, 0% 61%, 28% 47%, 8% 22%, 39% 30%);
+}
+
+#jiuzhou-map-atlas .combat-heal-icon {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 5px color-mix(in srgb, currentColor 60%, transparent);
+}
+
+#jiuzhou-map-atlas .combat-heal-icon::before,
+#jiuzhou-map-atlas .combat-heal-icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+
+#jiuzhou-map-atlas .combat-heal-icon::before { width: 7px; height: 2px; }
+#jiuzhou-map-atlas .combat-heal-icon::after { width: 2px; height: 7px; }
+
+#jiuzhou-map-atlas .combat-shield-icon {
+  width: 12px;
+  height: 14px;
+  flex: 0 0 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 6px 6px 8px 8px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  box-shadow: 0 0 5px color-mix(in srgb, currentColor 58%, transparent);
+  clip-path: polygon(50% 0, 100% 17%, 92% 70%, 50% 100%, 8% 70%, 0 17%);
+}
+
+@keyframes combat-float-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  10% { opacity: 1; }
+  76% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--float-drift-x, 0px), -28px, 0);
+  }
+}
+
+@keyframes combat-float-pop {
+  0% { transform: translateZ(0) scale(.58); }
+  68% { transform: translateZ(0) scale(1.16); }
+  100% { transform: translateZ(0) scale(.97); }
+}
+
+#jiuzhou-map-atlas .combat-team-zone { display: grid; gap: 7px; }
+#jiuzhou-map-atlas .combat-team-heading { display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font-size: 11px; }
+#jiuzhou-map-atlas .combat-team-heading strong { color: var(--foreground); font-size: 12px; }
+#jiuzhou-map-atlas .combat-facing { text-align: center; color: var(--muted-foreground); font-size: 10px; letter-spacing: .15em; }
+
+#jiuzhou-map-atlas .combat-grid-wrap {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 5px;
+  align-items: stretch;
+}
+
+#jiuzhou-map-atlas .combat-row-labels {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(72px, 1fr));
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  text-align: center;
+}
+
+#jiuzhou-map-atlas .combat-row-labels span { display: grid; place-items: center; writing-mode: vertical-rl; letter-spacing: .15em; }
+#jiuzhou-map-atlas .combat-grid { display: grid; grid-template-columns: repeat(3, minmax(112px, 1fr)); grid-template-rows: repeat(3, minmax(72px, 1fr)); gap: 5px; }
+
+#jiuzhou-map-atlas .combat-slot {
+  position: relative;
+  min-width: 0;
+  min-height: 72px;
+  padding: 4px;
+  border: 1px dashed color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--background) 77%, transparent);
+  overflow: hidden;
+}
+
+#jiuzhou-map-atlas .combat-slot.empty {
+  border-color: color-mix(in srgb, var(--border) 42%, transparent);
+  background: color-mix(in srgb, var(--background) 38%, transparent);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+#jiuzhou-map-atlas .combat-slot.empty:hover,
+#jiuzhou-map-atlas .combat-slot.empty:focus-within,
+#jiuzhou-map-atlas .combat-slot.drag-over {
+  border-color: color-mix(in srgb, var(--viz-series-2) 76%, var(--border));
+  background: color-mix(in srgb, var(--viz-series-2) 10%, var(--background));
+}
+#jiuzhou-map-atlas .combat-slot-label { position: absolute; top: 3px; right: 5px; color: color-mix(in srgb, var(--muted-foreground) 60%, transparent); font-size: 9px; pointer-events: none; }
+#jiuzhou-map-atlas .combat-slot.empty .combat-slot-label { opacity: .5; transition: opacity 150ms ease; }
+#jiuzhou-map-atlas .combat-slot.empty:hover .combat-slot-label,
+#jiuzhou-map-atlas .combat-slot.empty:focus-within .combat-slot-label,
+#jiuzhou-map-atlas .combat-slot.empty.drag-over .combat-slot-label { opacity: 1; }
+
+#jiuzhou-map-atlas .combat-add-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 62px;
+  border: 0;
+  color: var(--muted-foreground);
+  background: transparent;
+  font-size: 11px;
+  opacity: .28;
+  transition: color 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+#jiuzhou-map-atlas .combat-slot.empty:hover .combat-add-slot,
+#jiuzhou-map-atlas .combat-slot.empty:focus-within .combat-add-slot,
+#jiuzhou-map-atlas .combat-slot.empty.drag-over .combat-add-slot {
+  color: var(--foreground);
+  opacity: .92;
+  transform: translateY(-1px);
+}
+
+#jiuzhou-map-atlas .combat-unit-card {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  min-height: 62px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--combat-ally) 55%, var(--border));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--combat-ally) 8%, var(--background));
+  box-sizing: border-box;
+  cursor: pointer;
+  text-align: left;
+}
+
+#jiuzhou-map-atlas .combat-unit-card.enemy {
+  border-color: color-mix(in srgb, var(--combat-enemy) 55%, var(--border));
+  background: color-mix(in srgb, var(--combat-enemy) 8%, var(--background));
+}
+
+#jiuzhou-map-atlas .combat-unit-card.self {
+  border-color: color-mix(in srgb, var(--combat-self) 72%, var(--border));
+  background: color-mix(in srgb, var(--combat-self) 9%, var(--background));
+}
+
+#jiuzhou-map-atlas .combat-unit-card.selected { outline: 2px solid var(--viz-series-3); outline-offset: -2px; }
+#jiuzhou-map-atlas .combat-unit-card.downed { filter: brightness(.55) saturate(.46); opacity: .9; }
+#jiuzhou-map-atlas .combat-unit-card.dead { filter: brightness(.38) grayscale(1); opacity: .66; }
+#jiuzhou-map-atlas .combat-unit-card.escaped { filter: brightness(.52) saturate(.25); opacity: .48; }
+#jiuzhou-map-atlas .combat-unit-card.dragging { opacity: .45; }
+
+#jiuzhou-map-atlas .combat-slot-menu {
+  position: fixed;
+  z-index: 1600;
+  display: grid;
+  min-width: 136px;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 18%, var(--border));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--background) 96%, var(--foreground));
+  box-shadow: 0 10px 28px rgb(0 0 0 / 34%);
+}
+
+#jiuzhou-map-atlas .combat-slot-menu button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--foreground);
+  background: transparent;
+  font-size: 11px;
+  text-align: left;
+}
+
+#jiuzhou-map-atlas .combat-slot-menu button:hover,
+#jiuzhou-map-atlas .combat-slot-menu button:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  outline: none;
+}
+
+#jiuzhou-map-atlas .combat-slot-menu button.danger { color: #f87171; }
+#jiuzhou-map-atlas .combat-slot-menu button:disabled { cursor: not-allowed; opacity: .38; }
+
+#jiuzhou-map-atlas .combat-unit-card.combat-impact::after {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: -3px;
+  border: 1.5px solid var(--impact-color, var(--combat-ally));
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  animation: combat-impact-wave 240ms cubic-bezier(.18, .72, .2, 1);
+}
+#jiuzhou-map-atlas .combat-unit-card.impact-self { --impact-color: var(--combat-self); }
+#jiuzhou-map-atlas .combat-unit-card.impact-ally { --impact-color: var(--combat-ally); }
+#jiuzhou-map-atlas .combat-unit-card.impact-enemy { --impact-color: var(--combat-enemy); }
+
+@keyframes combat-impact-wave {
+  0% { opacity: .95; transform: scale(.91); box-shadow: 0 0 0 0 color-mix(in srgb, var(--impact-color) 44%, transparent); }
+  58% { opacity: .62; }
+  100% { opacity: 0; transform: scale(1.08); box-shadow: 0 0 0 4px transparent; }
+}
+
+#jiuzhou-map-atlas .combat-card-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+#jiuzhou-map-atlas .combat-card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 720; }
+#jiuzhou-map-atlas .combat-card-level { margin-left: auto; color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .combat-card-state { flex: 0 1 auto; overflow: hidden; color: #f59e0b; font-size: 8px; font-weight: 720; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .combat-unit-card.dead .combat-card-state { color: #ef4444; }
+#jiuzhou-map-atlas .combat-unit-card.escaped .combat-card-state { color: var(--muted-foreground); }
+#jiuzhou-map-atlas .combat-card-state[hidden] { display: none; }
+
+#jiuzhou-map-atlas .combat-meter { position: relative; height: 7px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+#jiuzhou-map-atlas .combat-meter > i { position: absolute; inset: 0; display: block; height: 100%; width: 100%; background: var(--viz-series-2); transform: scaleX(var(--meter-ratio, 0)); transform-origin: left center; will-change: transform; }
+#jiuzhou-map-atlas .combat-meter.hp .combat-hp-trail {
+  z-index: 1;
+  background: #f8fafc;
+  transform: scaleX(var(--hp-trail-ratio, 0));
+  transition: transform 280ms cubic-bezier(.22, .75, .25, 1) 90ms;
+}
+#jiuzhou-map-atlas .combat-meter.hp.hp-trail-moving .combat-hp-trail { transition-delay: 0ms; }
+#jiuzhou-map-atlas .combat-meter.hp.hp-trail-snap .combat-hp-trail { transition: none; }
+#jiuzhou-map-atlas .combat-meter.hp .combat-hp-heal {
+  z-index: 2;
+  background: #22c55e;
+  transform: scaleX(var(--hp-heal-ratio, 0));
+  transition: none;
+}
+#jiuzhou-map-atlas .combat-meter.hp .combat-hp-current {
+  z-index: 3;
+  background: #ef4444;
+  transform: scaleX(var(--hp-current-ratio, 0));
+  transition: transform 120ms cubic-bezier(.2, .8, .25, 1);
+}
+#jiuzhou-map-atlas .combat-meter.hp.hp-healing .combat-hp-current {
+  transition: transform 260ms cubic-bezier(.22, .75, .25, 1) 90ms;
+}
+#jiuzhou-map-atlas .combat-meter.hp.hp-healing.hp-heal-moving .combat-hp-current { transition-delay: 0ms; }
+#jiuzhou-map-atlas .combat-meter.hp { height: 13px; }
+#jiuzhou-map-atlas .combat-hp-value {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 2px rgb(0 0 0 / .75);
+  font-size: 8px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+#jiuzhou-map-atlas .combat-meter.mp > i { background: var(--viz-series-1); }
+#jiuzhou-map-atlas .combat-attack-timers { display: grid; gap: 2px; min-width: 0; }
+#jiuzhou-map-atlas .combat-attack-timer { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(28px, 44px); align-items: center; gap: 3px; min-width: 0; }
+#jiuzhou-map-atlas .combat-attack-label { color: var(--muted-foreground); font-size: 8px; font-weight: 700; line-height: 1; text-align: center; }
+#jiuzhou-map-atlas .combat-attack-target { overflow: hidden; color: var(--muted-foreground); font-size: 8px; line-height: 1; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .combat-attack-target.locked { color: var(--viz-series-1); }
+#jiuzhou-map-atlas .combat-attack-target.last { color: var(--foreground); }
+#jiuzhou-map-atlas .combat-meter.attack { height: 5px; }
+#jiuzhou-map-atlas .combat-meter.attack > i { background: var(--combat-silver); }
+#jiuzhou-map-atlas .combat-meter.attack.no-target { animation: combat-no-target-shake 480ms cubic-bezier(.2, .72, .25, 1); }
+#jiuzhou-map-atlas .combat-meter.attack.no-target > i { animation: combat-no-target-fill 480ms ease-out; }
+
+@keyframes combat-no-target-shake {
+  0%, 100% { transform: translateX(0); box-shadow: none; }
+  16% { transform: translateX(-2px); box-shadow: 0 0 0 1px color-mix(in srgb, #ef4444 78%, transparent), 0 0 7px rgb(239 68 68 / .48); }
+  32% { transform: translateX(2px); }
+  48% { transform: translateX(-1.5px); }
+  64% { transform: translateX(1px); box-shadow: 0 0 0 1px color-mix(in srgb, #ef4444 42%, transparent), 0 0 4px rgb(239 68 68 / .25); }
+  82% { transform: translateX(-.5px); }
+}
+@keyframes combat-no-target-fill {
+  0%, 20% { background: #ef4444; }
+  100% { background: var(--combat-silver); }
+}
+
+#jiuzhou-map-atlas .combat-live-events {
+  min-height: 32px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+#jiuzhou-map-atlas .combat-inspector-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
+#jiuzhou-map-atlas .combat-inspector-tabs button { border: 0; border-right: 1px solid var(--border); border-radius: 0; padding: 8px 4px; font-size: 12px; }
+#jiuzhou-map-atlas .combat-inspector-tabs button:last-child { border-right: 0; }
+#jiuzhou-map-atlas .combat-inspector-tabs button.active { box-shadow: inset 0 -2px 0 var(--viz-series-1); color: var(--viz-series-1); }
+
+#jiuzhou-map-atlas .combat-log-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+#jiuzhou-map-atlas .combat-log-tools select { flex: 1 1 auto; font-size: 12px; }
+#jiuzhou-map-atlas .combat-log { display: grid; gap: 5px; }
+#jiuzhou-map-atlas .combat-log-item { padding: 6px 7px; border-left: 2px solid var(--border); background: color-mix(in srgb, var(--background) 76%, transparent); font-size: 11px; line-height: 1.45; }
+#jiuzhou-map-atlas .combat-log-item.damage { border-left-color: var(--viz-series-5); }
+#jiuzhou-map-atlas .combat-log-item.heal,
+#jiuzhou-map-atlas .combat-log-item.shield,
+#jiuzhou-map-atlas .combat-log-item.energy { border-left-color: var(--viz-series-2); }
+#jiuzhou-map-atlas .combat-log-item.system { border-left-color: var(--viz-series-3); }
+#jiuzhou-map-atlas .combat-log-time { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .combat-log-details { margin-top: 5px; color: var(--muted-foreground); font-size: 10px; white-space: pre-wrap; word-break: break-word; }
+
+#jiuzhou-map-atlas .combat-metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+#jiuzhou-map-atlas .combat-metric { padding: 7px; border: 1px solid var(--border); background: color-mix(in srgb, var(--background) 72%, transparent); }
+#jiuzhou-map-atlas .combat-metric small { display: block; color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .combat-metric strong { display: block; margin-top: 3px; font-size: 16px; font-variant-numeric: tabular-nums; }
+
+#jiuzhou-map-atlas .combat-stats-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+#jiuzhou-map-atlas .combat-stats-toolbar label { display: flex; align-items: center; gap: 6px; color: var(--foreground); font-size: 11px; font-weight: 700; }
+#jiuzhou-map-atlas .combat-stats-toolbar select { min-width: 104px; font-size: 11px; }
+#jiuzhou-map-atlas .combat-stats-toolbar > span { color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .combat-stats-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+#jiuzhou-map-atlas .combat-stat-team { min-width: 0; padding: 7px; border: 1px solid color-mix(in srgb, var(--combat-ally) 40%, var(--border)); border-radius: 6px; background: color-mix(in srgb, var(--combat-ally) 5%, var(--background)); }
+#jiuzhou-map-atlas .combat-stat-team.enemy { border-color: color-mix(in srgb, var(--combat-enemy) 40%, var(--border)); background: color-mix(in srgb, var(--combat-enemy) 5%, var(--background)); }
+#jiuzhou-map-atlas .combat-stat-team h3 { margin: 0 0 7px; color: var(--combat-ally); font-size: 11px; }
+#jiuzhou-map-atlas .combat-stat-team.enemy h3 { color: var(--combat-enemy); text-align: right; }
+#jiuzhou-map-atlas .combat-stat-ranking { display: grid; gap: 6px; }
+#jiuzhou-map-atlas .combat-stat-row { min-width: 0; }
+#jiuzhou-map-atlas .combat-stat-row-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 2px; font-size: 9px; }
+#jiuzhou-map-atlas .combat-stat-row-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .combat-stat-row-head span i { display: inline-block; min-width: 11px; margin-right: 2px; color: var(--muted-foreground); font-style: normal; }
+#jiuzhou-map-atlas .combat-stat-row-head strong { flex: 0 0 auto; font-size: 9px; font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .combat-stat-bar { position: relative; height: 7px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+#jiuzhou-map-atlas .combat-stat-bar i { display: block; width: 100%; height: 100%; background: var(--combat-ally); transform: scaleX(var(--stat-ratio, 0)); transform-origin: left center; transition: transform 180ms ease-out; }
+#jiuzhou-map-atlas .combat-stat-team.enemy .combat-stat-row-head { flex-direction: row-reverse; }
+#jiuzhou-map-atlas .combat-stat-team.enemy .combat-stat-row-head span i { margin-right: 2px; }
+#jiuzhou-map-atlas .combat-stat-team.enemy .combat-stat-bar i { background: var(--combat-enemy); transform-origin: right center; }
+#jiuzhou-map-atlas .combat-stats-note { margin: 9px 0; }
+
+#jiuzhou-map-atlas .combat-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+#jiuzhou-map-atlas .combat-table th,
+#jiuzhou-map-atlas .combat-table td { padding: 5px 4px; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .combat-table th:first-child,
+#jiuzhou-map-atlas .combat-table td:first-child { text-align: left; }
+
+#jiuzhou-map-atlas .batch-controls { display: flex; align-items: end; gap: 6px; margin-bottom: 10px; }
+#jiuzhou-map-atlas .batch-controls .combat-field { flex: 1 1 auto; }
+#jiuzhou-map-atlas .batch-progress { height: 5px; margin: 6px 0 10px; overflow: hidden; background: var(--muted); }
+#jiuzhou-map-atlas .batch-progress i { display: block; width: var(--batch-progress, 0%); height: 100%; background: var(--viz-series-2); transition: width .12s linear; }
+
+#jiuzhou-map-atlas .formula-mode-note,
+#jiuzhou-map-atlas .combat-warning {
+  margin: 0 0 9px;
+  padding: 7px 8px;
+  border-left: 3px solid var(--viz-series-3);
+  background: color-mix(in srgb, var(--viz-series-3) 8%, var(--background));
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+#jiuzhou-map-atlas .formula-reference { margin: 0 0 12px; }
+#jiuzhou-map-atlas .formula-reference-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--viz-series-2) 40%, var(--border));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--viz-series-2) 7%, var(--background));
+}
+#jiuzhou-map-atlas .formula-reference-head div { display: grid; gap: 3px; }
+#jiuzhou-map-atlas .formula-reference-head strong { font-size: 13px; }
+#jiuzhou-map-atlas .formula-reference-head span { color: var(--muted-foreground); font-size: 10px; line-height: 1.45; }
+#jiuzhou-map-atlas .formula-profile-badge {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--viz-series-2) !important;
+  font-size: 9px !important;
+  font-weight: 720;
+  white-space: nowrap;
+}
+#jiuzhou-map-atlas .formula-profile-badge.legacy { color: var(--viz-series-3) !important; }
+#jiuzhou-map-atlas .formula-tabs {
+  position: sticky;
+  z-index: 8;
+  top: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+#jiuzhou-map-atlas .formula-tabs button {
+  min-height: 34px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-weight: 700;
+}
+#jiuzhou-map-atlas .formula-tabs button.active {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--primary) 15%, var(--background));
+  color: var(--foreground);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+#jiuzhou-map-atlas .formula-panel[hidden] { display: none !important; }
+#jiuzhou-map-atlas .formula-debug { display: grid; gap: 10px; }
+#jiuzhou-map-atlas .formula-context,
+#jiuzhou-map-atlas .formula-pipeline,
+#jiuzhou-map-atlas .formula-probabilities,
+#jiuzhou-map-atlas .formula-waterfall,
+#jiuzhou-map-atlas .formula-stage-detail,
+#jiuzhou-map-atlas .formula-comparison {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--background) 91%, var(--foreground));
+}
+#jiuzhou-map-atlas .formula-context-copy,
+#jiuzhou-map-atlas .formula-section-title > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#jiuzhou-map-atlas .formula-context-copy strong,
+#jiuzhou-map-atlas .formula-section-title strong { color: var(--foreground); font-size: 12px; }
+#jiuzhou-map-atlas .formula-context-copy span,
+#jiuzhou-map-atlas .formula-section-title span { color: var(--muted-foreground); font-size: 10px; }
+#jiuzhou-map-atlas .formula-context-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+#jiuzhou-map-atlas .formula-context-controls label { display: grid; gap: 4px; min-width: 0; }
+#jiuzhou-map-atlas .formula-context-controls label > span { color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .formula-context-controls select { width: 100%; min-width: 0; }
+#jiuzhou-map-atlas .formula-context-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 9px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  color: var(--foreground);
+  font-size: 10px;
+}
+#jiuzhou-map-atlas .formula-context-summary b { color: var(--primary); }
+#jiuzhou-map-atlas .formula-context-summary em { margin-left: auto; color: var(--muted-foreground); font-style: normal; }
+#jiuzhou-map-atlas .formula-section-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+#jiuzhou-map-atlas .formula-pipeline-track {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(82px, 1fr));
+  gap: 5px;
+  overflow-x: auto;
+  padding: 1px 1px 4px;
+}
+#jiuzhou-map-atlas .formula-pipeline-step {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 65px;
+  padding: 7px;
+  border-color: color-mix(in srgb, var(--border) 86%, transparent);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  text-align: left;
+}
+#jiuzhou-map-atlas .formula-pipeline-step i {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted-foreground) 18%, transparent);
+  color: var(--muted-foreground);
+  font-size: 8px;
+  font-style: normal;
+}
+#jiuzhou-map-atlas .formula-pipeline-step span { color: var(--muted-foreground); font-size: 9px; white-space: nowrap; }
+#jiuzhou-map-atlas .formula-pipeline-step strong { color: var(--foreground); font-size: 10px; white-space: nowrap; }
+#jiuzhou-map-atlas .formula-pipeline-step.active {
+  border-color: color-mix(in srgb, var(--primary) 62%, var(--border));
+  background: color-mix(in srgb, var(--primary) 13%, var(--background));
+}
+#jiuzhou-map-atlas .formula-pipeline-step.active i { background: var(--primary); color: var(--primary-foreground); }
+#jiuzhou-map-atlas .formula-pipeline-step.invalid { border-color: color-mix(in srgb, var(--destructive) 55%, var(--border)); }
+#jiuzhou-map-atlas .formula-pipeline-step.invalid strong { color: var(--destructive); }
+#jiuzhou-map-atlas .formula-debug-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 10px; }
+#jiuzhou-map-atlas .formula-probability-row,
+#jiuzhou-map-atlas .formula-waterfall-row {
+  display: grid;
+  grid-template-columns: minmax(92px, 1fr) minmax(110px, 2fr) 55px;
+  align-items: center;
+  gap: 7px;
+  min-height: 27px;
+  color: var(--muted-foreground);
+  font-size: 9px;
+}
+#jiuzhou-map-atlas .formula-probability-row > div,
+#jiuzhou-map-atlas .formula-waterfall-row > div {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+#jiuzhou-map-atlas .formula-probability-row i,
+#jiuzhou-map-atlas .formula-waterfall-row i {
+  display: block;
+  width: calc(var(--formula-ratio) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+#jiuzhou-map-atlas .formula-probability-row.crit i { background: #eab308; }
+#jiuzhou-map-atlas .formula-probability-row.parry i { background: #a78bfa; }
+#jiuzhou-map-atlas .formula-probability-row strong,
+#jiuzhou-map-atlas .formula-waterfall-row strong { color: var(--foreground); text-align: right; font-size: 9px; }
+#jiuzhou-map-atlas .formula-waterfall-row i { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 58%, var(--viz-series-2)), var(--primary)); }
+#jiuzhou-map-atlas .formula-substitution { display: grid; gap: 5px; }
+#jiuzhou-map-atlas .formula-substitution code {
+  display: block;
+  padding: 7px 8px;
+  overflow-wrap: anywhere;
+  border-left: 2px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  color: var(--foreground);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: normal;
+}
+#jiuzhou-map-atlas .formula-substitution p,
+#jiuzhou-map-atlas .formula-stage-note { margin: 2px 0 0; color: var(--muted-foreground); font-size: 9px; line-height: 1.5; }
+#jiuzhou-map-atlas .formula-shortcut-fields { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); }
+#jiuzhou-map-atlas .formula-shortcut-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+#jiuzhou-map-atlas .formula-shortcut-head strong { color: var(--foreground); font-size: 10px; }
+#jiuzhou-map-atlas .formula-shortcut-head button { padding: 4px 7px; font-size: 9px; }
+#jiuzhou-map-atlas .formula-shortcut-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#jiuzhou-map-atlas .formula-shortcut-grid label { display: grid; gap: 4px; min-width: 0; padding: 7px; border-radius: 6px; background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+#jiuzhou-map-atlas .formula-shortcut-grid label > span { color: var(--foreground); font-size: 9px; }
+#jiuzhou-map-atlas .formula-shortcut-grid input { width: 100%; min-width: 0; }
+#jiuzhou-map-atlas .formula-shortcut-grid small { overflow: hidden; color: var(--muted-foreground); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .formula-comparison-table {
+  display: grid;
+  grid-template-columns: minmax(155px, 1.3fr) repeat(3, minmax(100px, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 9px;
+}
+#jiuzhou-map-atlas .formula-comparison-table > div { min-width: 0; padding: 6px 8px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+#jiuzhou-map-atlas .formula-comparison-table > div:nth-child(4n) { border-right: 0; }
+#jiuzhou-map-atlas .formula-comparison-table > div:nth-last-child(-n+4) { border-bottom: 0; }
+#jiuzhou-map-atlas .formula-comparison-table .head { background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--muted-foreground); font-weight: 700; }
+#jiuzhou-map-atlas .formula-comparison-table .label { color: var(--foreground); }
+#jiuzhou-map-atlas .formula-delta { font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .formula-delta.same { color: var(--muted-foreground); }
+#jiuzhou-map-atlas .formula-delta.up { color: #22c55e; }
+#jiuzhou-map-atlas .formula-delta.down { color: #ef4444; }
+#jiuzhou-map-atlas .formula-parameters > .formula-mode-note { margin-top: 0; }
+#jiuzhou-map-atlas .formula-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#jiuzhou-map-atlas .formula-card {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--background) 88%, var(--foreground));
+}
+#jiuzhou-map-atlas .formula-card.wide { grid-column: 1 / -1; }
+#jiuzhou-map-atlas .formula-card h4 { margin: 0 0 7px; color: var(--foreground); font-size: 12px; }
+#jiuzhou-map-atlas .formula-card code {
+  display: block;
+  margin: 0 0 5px;
+  padding: 6px 7px;
+  overflow-wrap: anywhere;
+  border-left: 2px solid color-mix(in srgb, var(--viz-series-2) 72%, var(--border));
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: color-mix(in srgb, var(--foreground) 92%, var(--viz-series-2));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: normal;
+}
+#jiuzhou-map-atlas .formula-card ul,
+#jiuzhou-map-atlas .formula-card ol { margin: 7px 0 0; padding-left: 19px; color: var(--muted-foreground); font-size: 10px; line-height: 1.55; }
+#jiuzhou-map-atlas .formula-group:first-of-type { margin-top: 12px; }
+
+#jiuzhou-map-atlas .combat-weapon-picker {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 7px 9px;
+  text-align: left;
+}
+#jiuzhou-map-atlas .combat-weapon-picker strong { color: var(--foreground); font-size: 12px; }
+#jiuzhou-map-atlas .combat-weapon-picker small { overflow: hidden; color: var(--muted-foreground); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+
+#jiuzhou-map-atlas .combat-formula-dialog { width: min(1120px, 96vw); max-height: 92vh; }
+#jiuzhou-map-atlas .combat-weapon-library-dialog,
+#jiuzhou-map-atlas .combat-martial-library-dialog { width: min(1220px, 96vw); max-height: 94vh; }
+#jiuzhou-map-atlas .combat-prompt-dialog { width: min(430px, 92vw); }
+#jiuzhou-map-atlas .combat-prompt-dialog p { color: var(--muted-foreground); line-height: 1.55; }
+#jiuzhou-map-atlas .combat-prompt-dialog .combat-field { margin-top: 10px; }
+#jiuzhou-map-atlas .combat-formula-dialog form { display: flex; flex-direction: column; max-height: calc(92vh - 24px); }
+#jiuzhou-map-atlas .combat-weapon-library-dialog form,
+#jiuzhou-map-atlas .combat-martial-library-dialog form { display: flex; flex-direction: column; min-height: min(720px, calc(94vh - 28px)); max-height: calc(94vh - 28px); }
+#jiuzhou-map-atlas .combat-formula-scroll { min-height: 0; overflow: auto; padding-right: 4px; }
+#jiuzhou-map-atlas .combat-dialog-actions { display: flex; justify-content: flex-end; gap: 6px; padding-top: 9px; }
+#jiuzhou-map-atlas .combat-dialog-spacer { flex: 1 1 auto; }
+
+#jiuzhou-map-atlas .weapon-library-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+#jiuzhou-map-atlas .weapon-library-heading h3 { margin: 0 0 3px; }
+#jiuzhou-map-atlas .weapon-library-heading p { margin: 0; color: var(--muted-foreground); font-size: 10px; }
+#jiuzhou-map-atlas .weapon-library-heading > span { padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--primary); font-size: 10px; white-space: nowrap; }
+#jiuzhou-map-atlas .combat-weapon-library-content,
+#jiuzhou-map-atlas .combat-martial-library-content { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+#jiuzhou-map-atlas .weapon-library-layout { display: grid; grid-template-columns: minmax(330px, .84fr) minmax(440px, 1.16fr); gap: 10px; min-height: 0; flex: 1 1 auto; }
+#jiuzhou-map-atlas .weapon-library-browser { display: flex; flex-direction: column; min-height: 0; }
+#jiuzhou-map-atlas .weapon-library-controls {
+  display: grid;
+  grid-template-columns: minmax(108px, 1fr) auto auto;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--card) 72%, var(--background));
+}
+#jiuzhou-map-atlas .weapon-library-controls > label { display: grid; gap: 4px; min-width: 0; color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .weapon-library-controls select { width: 100%; min-width: 0; }
+#jiuzhou-map-atlas .weapon-library-controls fieldset { display: flex; gap: 5px; margin: 0; padding: 0; border: 0; }
+#jiuzhou-map-atlas .weapon-library-controls legend { margin-bottom: 4px; color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .weapon-library-controls fieldset button { min-width: 58px; }
+#jiuzhou-map-atlas .weapon-library-controls .weapon-library-direction-buttons button { min-width: 30px; padding-inline: 7px; font-size: 10px; }
+#jiuzhou-map-atlas .weapon-library-controls fieldset button.active { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--background)); }
+#jiuzhou-map-atlas .martial-library-controls { grid-template-columns: minmax(96px, .9fr) auto minmax(96px, .9fr) auto; }
+#jiuzhou-map-atlas .weapon-library-list,
+#jiuzhou-map-atlas .weapon-library-detail-pane { min-height: 0; overflow: auto; padding: 8px; border: 1px solid var(--border); border-radius: 7px; background: color-mix(in srgb, var(--background) 84%, transparent); }
+#jiuzhou-map-atlas .weapon-library-list { flex: 1 1 auto; }
+#jiuzhou-map-atlas .weapon-library-order-note { margin: 0 0 7px; color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .weapon-distance-group + .weapon-distance-group { margin-top: 12px; }
+#jiuzhou-map-atlas .weapon-distance-group > summary { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; padding: 5px 6px; border-radius: 5px; color: var(--foreground); font-size: 11px; cursor: pointer; list-style: none; }
+#jiuzhou-map-atlas .weapon-distance-group > summary::-webkit-details-marker { display: none; }
+#jiuzhou-map-atlas .weapon-distance-group > summary::before { content: '▾'; width: 10px; color: var(--muted-foreground); font-size: 9px; transform-origin: center; transition: transform 120ms ease; }
+#jiuzhou-map-atlas .weapon-distance-group:not([open]) > summary::before { transform: rotate(-90deg); }
+#jiuzhou-map-atlas .weapon-distance-group > summary:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+#jiuzhou-map-atlas .weapon-distance-group > summary span { margin-left: auto; color: var(--muted-foreground); font-size: 9px; font-weight: 500; }
+#jiuzhou-map-atlas .weapon-distance-group:not([open]) > summary { margin-bottom: 0; }
+#jiuzhou-map-atlas .weapon-library-cards { display: grid; gap: 6px; }
+#jiuzhou-map-atlas .weapon-library-card {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 8px 9px;
+  border-color: color-mix(in srgb, var(--border) 84%, transparent);
+  text-align: left;
+}
+#jiuzhou-map-atlas .weapon-library-card:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); }
+#jiuzhou-map-atlas .weapon-library-card.selected { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--background)); box-shadow: inset 3px 0 0 var(--primary); }
+#jiuzhou-map-atlas .martial-card-school { overflow: hidden; color: color-mix(in srgb, var(--primary) 72%, var(--foreground)); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .weapon-card-head,
+#jiuzhou-map-atlas .weapon-card-stats { display: flex; align-items: center; gap: 7px; min-width: 0; }
+#jiuzhou-map-atlas .weapon-card-head strong { overflow: hidden; color: var(--foreground); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .weapon-card-head em { margin-left: auto; color: var(--primary); font-size: 9px; font-style: normal; }
+#jiuzhou-map-atlas .weapon-card-stats { color: var(--muted-foreground); font-size: 9px; }
+#jiuzhou-map-atlas .weapon-card-stats b { margin-left: auto; color: var(--foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .weapon-dps-bar { height: 3px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 9%, transparent); }
+#jiuzhou-map-atlas .weapon-dps-bar i { display: block; width: calc(var(--weapon-dps-ratio) * 100%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--viz-series-1), var(--primary)); }
+#jiuzhou-map-atlas .weapon-library-card small { overflow: hidden; color: var(--muted-foreground); font-size: 9px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .weapon-library-empty { display: grid; min-height: 180px; place-items: center; color: var(--muted-foreground); font-size: 11px; text-align: center; }
+#jiuzhou-map-atlas .weapon-library-detail { display: grid; gap: 10px; }
+#jiuzhou-map-atlas .weapon-library-detail > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 3px 2px 8px; border-bottom: 1px solid var(--border); }
+#jiuzhou-map-atlas .weapon-library-detail > header span { color: var(--primary); font-size: 9px; }
+#jiuzhou-map-atlas .weapon-library-detail > header h4 { margin: 2px 0 3px; font-size: 18px; }
+#jiuzhou-map-atlas .weapon-library-detail > header p { max-width: 580px; margin: 0; color: var(--muted-foreground); font-size: 10px; line-height: 1.5; }
+#jiuzhou-map-atlas .weapon-library-detail > header em { padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, var(--viz-series-2) 12%, transparent); color: var(--viz-series-2); font-size: 9px; font-style: normal; white-space: nowrap; }
+#jiuzhou-map-atlas .weapon-library-dps-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#jiuzhou-map-atlas .weapon-library-dps-summary > div { display: grid; gap: 2px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--card) 55%, transparent); }
+#jiuzhou-map-atlas .weapon-library-dps-summary span { color: var(--muted-foreground); font-size: 8px; }
+#jiuzhou-map-atlas .weapon-library-dps-summary strong { color: var(--foreground); font-size: 17px; font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .weapon-library-dps-summary small { color: var(--muted-foreground); font-size: 7px; line-height: 1.35; }
+#jiuzhou-map-atlas .weapon-library-detail h5 { margin: 0 0 7px; font-size: 11px; }
+#jiuzhou-map-atlas .weapon-library-parameters,
+#jiuzhou-map-atlas .weapon-library-comparison { padding: 9px; border: 1px solid var(--border); border-radius: 6px; }
+#jiuzhou-map-atlas .weapon-library-parameters dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; border-radius: 5px; background: var(--border); }
+#jiuzhou-map-atlas .weapon-library-parameters dl > div { min-width: 0; padding: 6px 7px; background: color-mix(in srgb, var(--background) 94%, var(--card)); }
+#jiuzhou-map-atlas .weapon-library-parameters dt { color: var(--muted-foreground); font-size: 8px; }
+#jiuzhou-map-atlas .weapon-library-parameters dd { margin: 2px 0 0; color: var(--foreground); font-size: 10px; font-weight: 650; }
+#jiuzhou-map-atlas .weapon-library-comparison > div { display: grid; grid-template-columns: minmax(90px, 1.3fr) minmax(55px, .8fr) 18px minmax(55px, .8fr); align-items: center; gap: 5px; padding: 5px 2px; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); font-size: 9px; }
+#jiuzhou-map-atlas .weapon-library-comparison > div:first-of-type { border-top: 0; }
+#jiuzhou-map-atlas .weapon-library-comparison span { color: var(--muted-foreground); }
+#jiuzhou-map-atlas .weapon-library-comparison b,
+#jiuzhou-map-atlas .weapon-library-comparison strong { text-align: right; font-variant-numeric: tabular-nums; }
+#jiuzhou-map-atlas .weapon-library-comparison i { color: var(--muted-foreground); text-align: center; font-style: normal; }
+#jiuzhou-map-atlas .weapon-library-comparison strong.changed { color: var(--viz-series-2); }
+#jiuzhou-map-atlas .weapon-library-formula-note { margin: 0; padding: 8px; border-left: 3px solid var(--viz-series-1); background: color-mix(in srgb, var(--viz-series-1) 7%, transparent); color: var(--muted-foreground); font-size: 9px; line-height: 1.55; }
+#jiuzhou-map-atlas .martial-presentation-preview { display: grid; grid-template-columns: minmax(130px, .65fr) minmax(220px, 1.35fr); gap: 6px; }
+#jiuzhou-map-atlas .martial-presentation-preview > div { display: grid; gap: 3px; padding: 9px; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); border-radius: 6px; background: color-mix(in srgb, var(--primary) 7%, transparent); }
+#jiuzhou-map-atlas .martial-presentation-preview span { color: var(--muted-foreground); font-size: 8px; }
+#jiuzhou-map-atlas .martial-presentation-preview strong { color: var(--foreground); font-size: 11px; line-height: 1.45; }
+#jiuzhou-map-atlas .martial-role-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+#jiuzhou-map-atlas .martial-role-tags span { padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--border)); border-radius: 999px; color: var(--primary); font-size: 8px; }
+#jiuzhou-map-atlas .combat-action-buttons { display: flex; gap: 5px; }
+
+#jiuzhou-map-atlas .combat-toast {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 22px;
+  max-width: min(520px, calc(100vw - 40px));
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--foreground) 18%, transparent);
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+  transition: opacity .16s ease, transform .16s ease;
+  font-size: 12px;
+}
+#jiuzhou-map-atlas .combat-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 760px) {
+  #jiuzhou-map-atlas .formula-context-controls,
+  #jiuzhou-map-atlas .formula-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #jiuzhou-map-atlas .formula-debug-grid { grid-template-columns: 1fr; }
+  #jiuzhou-map-atlas .formula-comparison-table { grid-template-columns: minmax(125px, 1.2fr) repeat(3, minmax(84px, 1fr)); overflow-x: auto; }
+  #jiuzhou-map-atlas .formula-card-grid { grid-template-columns: 1fr; }
+  #jiuzhou-map-atlas .formula-card.wide { grid-column: auto; }
+  #jiuzhou-map-atlas .formula-reference-head { align-items: flex-start; flex-direction: column; }
+  #jiuzhou-map-atlas .combat-weapon-library-dialog form,
+  #jiuzhou-map-atlas .combat-martial-library-dialog form { min-height: calc(94vh - 28px); }
+  #jiuzhou-map-atlas .weapon-library-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #jiuzhou-map-atlas .weapon-library-controls fieldset { align-self: stretch; }
+  #jiuzhou-map-atlas .weapon-library-layout { grid-template-columns: 1fr; overflow: auto; }
+  #jiuzhou-map-atlas .weapon-library-list,
+  #jiuzhou-map-atlas .weapon-library-detail-pane { min-height: 360px; overflow: visible; }
+  #jiuzhou-map-atlas .weapon-library-dps-summary,
+  #jiuzhou-map-atlas .weapon-library-parameters dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#jiuzhou-map-atlas .combat-toast.error { border-color: var(--destructive); }
+
+@media (max-width: 1260px) {
+  #jiuzhou-map-atlas .combat-grid { grid-template-columns: repeat(3, minmax(98px, 1fr)); }
+}
+
+@media (max-width: 1040px) {
+  #jiuzhou-map-atlas .combat-formula-source { display: none; }
+}
+
+@media (max-width: 760px) {
+  #jiuzhou-map-atlas .app-shell-brand { display: none; }
+  #jiuzhou-map-atlas .combat-layout { grid-template-columns: 1fr; overflow: auto; }
+  #jiuzhou-map-atlas .combat-column-resizer { display: none; }
+  #jiuzhou-map-atlas .combat-side-panel { min-height: 360px; }
+  #jiuzhou-map-atlas .combat-arena-panel { min-height: 620px; }
+  #jiuzhou-map-atlas .combat-inspector-panel { display: flex; min-height: 420px; }
+  #jiuzhou-map-atlas .combat-grid { grid-template-columns: repeat(3, minmax(86px, 1fr)); }
+  #jiuzhou-map-atlas .combat-field-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 招式库专属武学演出：每门招式拥有固定表现，不受普攻方案切换影响。 */
+#jiuzhou-map-atlas .combat-martial-surface { contain: layout style paint; }
+#jiuzhou-map-atlas .combat-martial-dom-surface { overflow: visible; }
+#jiuzhou-map-atlas .martial-performance { color: #38bdf8; }
+#jiuzhou-map-atlas .martial-performance.self { color: #fbbf24; }
+#jiuzhou-map-atlas .martial-performance.enemy { color: #fb5b5b; }
+#jiuzhou-map-atlas .martial-performance.kind-heal { color: #34d399; }
+#jiuzhou-map-atlas .martial-performance.kind-shield { color: #7dd3fc; }
+#jiuzhou-map-atlas .martial-performance path,
+#jiuzhou-map-atlas .martial-performance circle,
+#jiuzhou-map-atlas .martial-performance line,
+#jiuzhou-map-atlas .martial-performance polygon {
+  transform-box: fill-box;
+  transform-origin: center;
+  vector-effect: non-scaling-stroke;
+  will-change: transform, opacity;
+}
+
+#jiuzhou-map-atlas .martial-action-title {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  min-width: 132px;
+  color: #38bdf8;
+  font-family: STKaiti, KaiTi, serif;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 5px rgb(2 6 23 / 88%));
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+#jiuzhou-map-atlas .martial-action-title.self { color: #fbbf24; }
+#jiuzhou-map-atlas .martial-action-title.enemy { color: #fb5b5b; }
+#jiuzhou-map-atlas .martial-action-title small {
+  margin-bottom: 3px;
+  color: color-mix(in srgb, currentColor 65%, #fff);
+  font-family: system-ui, sans-serif;
+  font-size: 7px;
+  letter-spacing: .18em;
+}
+#jiuzhou-map-atlas .martial-action-title strong {
+  padding: 3px 13px 4px;
+  border-block: 1px solid color-mix(in srgb, currentColor 65%, transparent);
+  background: linear-gradient(90deg, transparent, rgb(2 6 23 / 75%) 22%, rgb(2 6 23 / 75%) 78%, transparent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-shadow: 0 0 8px currentColor;
+}
+
+#jiuzhou-map-atlas .martial-source-pulse,
+#jiuzhou-map-atlas .martial-cast-ring,
+#jiuzhou-map-atlas .martial-cast-seal {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  opacity: .8;
+}
+#jiuzhou-map-atlas .martial-cast-seal { stroke-dasharray: .08 .06; stroke-width: 1; }
+
+#jiuzhou-map-atlas .martial-dash-wake,
+#jiuzhou-map-atlas .martial-piercing-beam,
+#jiuzhou-map-atlas .martial-return-path,
+#jiuzhou-map-atlas .martial-waterline-cut,
+#jiuzhou-map-atlas .martial-heavy-cleave,
+#jiuzhou-map-atlas .martial-row-moon,
+#jiuzhou-map-atlas .martial-sand-slash,
+#jiuzhou-map-atlas .martial-staff-drop,
+#jiuzhou-map-atlas .martial-ground-crack,
+#jiuzhou-map-atlas .martial-dragon-spoke,
+#jiuzhou-map-atlas .martial-rising-staff,
+#jiuzhou-map-atlas .martial-whip-coil,
+#jiuzhou-map-atlas .martial-whip-tension,
+#jiuzhou-map-atlas .martial-whip-return-tail,
+#jiuzhou-map-atlas .martial-dart-thread,
+#jiuzhou-map-atlas .martial-homing-thread,
+#jiuzhou-map-atlas .martial-kick-arc,
+#jiuzhou-map-atlas .martial-frost-line,
+#jiuzhou-map-atlas .martial-frost-crystal,
+#jiuzhou-map-atlas .martial-moon-crescent,
+#jiuzhou-map-atlas .martial-star-route,
+#jiuzhou-map-atlas .martial-star-strike,
+#jiuzhou-map-atlas .martial-heal-thread,
+#jiuzhou-map-atlas .martial-meridian-link,
+#jiuzhou-map-atlas .martial-heartline,
+#jiuzhou-map-atlas .martial-yang-meridian,
+#jiuzhou-map-atlas .martial-golden-dome,
+#jiuzhou-map-atlas .martial-dome-base,
+#jiuzhou-map-atlas .martial-gate-wall,
+#jiuzhou-map-atlas .martial-cloud-ribbon,
+#jiuzhou-map-atlas .martial-network-link,
+#jiuzhou-map-atlas .martial-custom-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.1;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+#jiuzhou-map-atlas .martial-dash-wake { stroke-width: 5; opacity: .28; filter: blur(1.1px); }
+#jiuzhou-map-atlas .martial-body-ghost { fill: color-mix(in srgb, currentColor 55%, #020617); stroke: currentColor; stroke-width: .75; filter: blur(.25px) drop-shadow(0 0 4px currentColor); }
+#jiuzhou-map-atlas .martial-delayed-scar { fill: none; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 0 7px currentColor); }
+#jiuzhou-map-atlas .martial-piercing-beam { stroke-width: 1.35; }
+#jiuzhou-map-atlas .martial-pierce-node,
+#jiuzhou-map-atlas .martial-row-hit,
+#jiuzhou-map-atlas .martial-heavy-impact,
+#jiuzhou-map-atlas .martial-quake-ring,
+#jiuzhou-map-atlas .martial-dart-impact,
+#jiuzhou-map-atlas .martial-palm-wave,
+#jiuzhou-map-atlas .martial-kick-impact,
+#jiuzhou-map-atlas .martial-thunder-wave,
+#jiuzhou-map-atlas .martial-meteor-step,
+#jiuzhou-map-atlas .martial-star-node,
+#jiuzhou-map-atlas .martial-heal-ring,
+#jiuzhou-map-atlas .martial-jade-ring,
+#jiuzhou-map-atlas .martial-jade-heart,
+#jiuzhou-map-atlas .martial-revive-heart,
+#jiuzhou-map-atlas .martial-yang-pulse,
+#jiuzhou-map-atlas .martial-bell-wave,
+#jiuzhou-map-atlas .martial-cloud-shield,
+#jiuzhou-map-atlas .martial-network-core,
+#jiuzhou-map-atlas .martial-network-shield,
+#jiuzhou-map-atlas .martial-custom-impact {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.45;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+#jiuzhou-map-atlas .martial-flying-blade,
+#jiuzhou-map-atlas .martial-rain-dart,
+#jiuzhou-map-atlas .martial-homing-dart,
+#jiuzhou-map-atlas .martial-custom-core {
+  fill: currentColor;
+  stroke: #fff;
+  stroke-width: .7;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+#jiuzhou-map-atlas .martial-return-path { stroke-dasharray: 5 8; opacity: .55; }
+#jiuzhou-map-atlas .martial-waterline-wide { fill: none; stroke: color-mix(in srgb, currentColor 38%, transparent); stroke-width: 13; filter: blur(3px); }
+#jiuzhou-map-atlas .martial-heavy-cleave { stroke-width: 7; opacity: .72; filter: blur(.35px) drop-shadow(0 0 8px currentColor); }
+#jiuzhou-map-atlas .martial-dust-wedge,
+#jiuzhou-map-atlas .martial-sand-fan { fill: color-mix(in srgb, #c49a6c 28%, transparent); stroke: color-mix(in srgb, #d6b27a 55%, transparent); stroke-width: 1; filter: blur(3px); }
+#jiuzhou-map-atlas .martial-row-moon { stroke-width: 6.5; opacity: .66; filter: blur(.3px) drop-shadow(0 0 7px currentColor); }
+#jiuzhou-map-atlas .martial-ground-crack { stroke: #d6b27a; stroke-width: 2.5; }
+#jiuzhou-map-atlas .martial-dragon-ring,
+#jiuzhou-map-atlas .martial-whip-return-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-dasharray: 11 7 3 6;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+#jiuzhou-map-atlas .martial-rising-staff { stroke-width: 6; }
+#jiuzhou-map-atlas .martial-rising-wind { fill: none; stroke: color-mix(in srgb, currentColor 60%, transparent); stroke-width: 1.2; }
+#jiuzhou-map-atlas .martial-whip-coil { stroke-width: 3.2; }
+#jiuzhou-map-atlas .martial-whip-tension { stroke-width: 1.1; opacity: .7; }
+#jiuzhou-map-atlas .martial-dart-thread,
+#jiuzhou-map-atlas .martial-homing-thread { stroke-width: .8; opacity: .38; }
+#jiuzhou-map-atlas .martial-palm-glyph,
+#jiuzhou-map-atlas .martial-thunder-glyph,
+#jiuzhou-map-atlas .martial-gate-seal {
+  fill: currentColor;
+  font-family: STKaiti, KaiTi, serif;
+  text-anchor: middle;
+  filter: drop-shadow(0 0 6px currentColor);
+  transform-origin: center;
+}
+#jiuzhou-map-atlas .martial-palm-glyph { font-size: 36px; }
+#jiuzhou-map-atlas .martial-thunder-glyph { font-size: 28px; }
+#jiuzhou-map-atlas .martial-kick-arc { stroke-width: 4.5; stroke-dasharray: 1; }
+#jiuzhou-map-atlas .martial-thunder-wave { stroke-width: 2.2; opacity: .62; }
+#jiuzhou-map-atlas .martial-frost-line,
+#jiuzhou-map-atlas .martial-frost-crystal { color: #a5f3fc; stroke: #a5f3fc; }
+#jiuzhou-map-atlas .martial-moon-crescent { stroke-width: 5.2; }
+#jiuzhou-map-atlas .martial-star-route { stroke-dasharray: 3 5; opacity: .55; }
+#jiuzhou-map-atlas .martial-star-node { fill: #fff; stroke-width: 1; }
+#jiuzhou-map-atlas .martial-heal-thread,
+#jiuzhou-map-atlas .martial-heartline,
+#jiuzhou-map-atlas .martial-yang-meridian { stroke: #34d399; }
+#jiuzhou-map-atlas .martial-rain-leaf { fill: #6ee7b7; stroke: #ecfdf5; stroke-width: .5; filter: drop-shadow(0 0 4px #34d399); }
+#jiuzhou-map-atlas .martial-jade-ring { stroke: #6ee7b7; stroke-width: 2; }
+#jiuzhou-map-atlas .martial-golden-needle { stroke: #fde68a; stroke-width: 1.5; filter: drop-shadow(0 0 3px #fbbf24); }
+#jiuzhou-map-atlas .martial-meridian-link { stroke: #34d399; stroke-dasharray: 3 4; opacity: .7; }
+#jiuzhou-map-atlas .martial-heartline { stroke-width: 2.4; }
+#jiuzhou-map-atlas .martial-revive-heart { fill: #ecfdf5; stroke: #34d399; }
+#jiuzhou-map-atlas .martial-yang-meridian,
+#jiuzhou-map-atlas .martial-yang-pulse { color: #fb923c; stroke: #fb923c; }
+#jiuzhou-map-atlas .martial-bell { fill: color-mix(in srgb, #fbbf24 32%, transparent); stroke: #fde68a; stroke-width: 1.5; filter: drop-shadow(0 0 6px #fbbf24); }
+#jiuzhou-map-atlas .martial-bell-wave { color: #7dd3fc; stroke: #7dd3fc; }
+#jiuzhou-map-atlas .martial-golden-dome,
+#jiuzhou-map-atlas .martial-dome-base { color: #fde68a; stroke: #fde68a; stroke-width: 3.2; }
+#jiuzhou-map-atlas .martial-iron-armor { fill: color-mix(in srgb, #94a3b8 18%, transparent); stroke: #cbd5e1; stroke-width: 2.1; stroke-dasharray: 1; filter: drop-shadow(0 0 5px #94a3b8); }
+#jiuzhou-map-atlas .martial-iron-spark { fill: none; stroke: #fde68a; stroke-width: 1.5; }
+#jiuzhou-map-atlas .martial-gate-seal { fill: #fde68a; font-size: 11px; }
+#jiuzhou-map-atlas .martial-gate-wall { stroke: #fbbf24; stroke-width: 2.5; }
+#jiuzhou-map-atlas .martial-cloud-ribbon { stroke: #bae6fd; stroke-width: 7; opacity: .32; filter: blur(2px); }
+#jiuzhou-map-atlas .martial-cloud-shield,
+#jiuzhou-map-atlas .martial-network-core,
+#jiuzhou-map-atlas .martial-network-shield { color: #7dd3fc; stroke: #7dd3fc; }
+#jiuzhou-map-atlas .martial-network-link { stroke: #a5f3fc; stroke-dasharray: 2 3; }
+
+#jiuzhou-map-atlas .combat-unit-card.martial-card-hit,
+#jiuzhou-map-atlas .combat-unit-card.martial-card-heavy-hit { animation: martial-card-hit 230ms cubic-bezier(.2,.75,.2,1) both; }
+#jiuzhou-map-atlas .combat-unit-card.martial-card-heavy-hit { animation-duration: 320ms; }
+#jiuzhou-map-atlas .combat-unit-card.martial-card-crit { box-shadow: 0 0 0 2px rgb(250 204 21 / 72%), 0 0 18px rgb(250 204 21 / 52%); }
+#jiuzhou-map-atlas .combat-unit-card.martial-card-parry { box-shadow: 0 0 0 2px rgb(203 213 225 / 68%), 0 0 14px rgb(226 232 240 / 44%); }
+#jiuzhou-map-atlas .combat-unit-card.martial-card-dodge { box-shadow: 0 0 0 2px rgb(52 211 153 / 62%), 0 0 14px rgb(52 211 153 / 36%); }
+#jiuzhou-map-atlas .combat-unit-card.martial-card-heal { box-shadow: 0 0 0 2px rgb(52 211 153 / 72%), inset 0 0 18px rgb(52 211 153 / 22%); }
+#jiuzhou-map-atlas .combat-unit-card.martial-card-shield { box-shadow: 0 0 0 2px rgb(125 211 252 / 72%), inset 0 0 18px rgb(125 211 252 / 22%); }
+@keyframes martial-card-hit {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  30% { transform: translate3d(-3px, 1px, 0) rotate(-.5deg); }
+  62% { transform: translate3d(2px, -1px, 0) rotate(.35deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #jiuzhou-map-atlas .martial-performance .martial-body-ghost,
+  #jiuzhou-map-atlas .martial-performance .martial-rain-leaf,
+  #jiuzhou-map-atlas .martial-performance .martial-dust-wedge,
+  #jiuzhou-map-atlas .martial-performance .martial-sand-fan { display: none; }
+}

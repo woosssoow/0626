@@ -17,3 +17,7 @@
 __pycache__/
 *.pyc
 node_modules/
+dist/
+
+# 策划工具本机自动存档与历史应用备份
+quest/策划编辑器存档/

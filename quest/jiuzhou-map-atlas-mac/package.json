@@ -1,0 +1,74 @@
+{
+  "name": "jiuzhou-map-atlas",
+  "version": "4.6.0",
+  "description": "MUD 策划工具（Mac 版）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --mac dmg --arm64"
+  },
+  "build": {
+    "appId": "com.jiuzhoujianghu.mapatlas",
+    "productName": "MUD 策划工具",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "AI_COLLABORATION.md"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/jiuzhou-map-atlas.html",
+        "to": "jiuzhou-map-atlas.html"
+      },
+      {
+        "from": "assets/combat-engine.js",
+        "to": "combat-engine.js"
+      },
+      {
+        "from": "assets/combat-effects.js",
+        "to": "combat-effects.js"
+      },
+      {
+        "from": "assets/combat-effect-presets.js",
+        "to": "combat-effect-presets.js"
+      },
+      {
+        "from": "assets/combat-effect-cinematics.js",
+        "to": "combat-effect-cinematics.js"
+      },
+      {
+        "from": "assets/combat-martial-effects.js",
+        "to": "combat-martial-effects.js"
+      },
+      {
+        "from": "assets/combat-simulator.js",
+        "to": "combat-simulator.js"
+      },
+      {
+        "from": "assets/combat-simulator.css",
+        "to": "combat-simulator.css"
+      },
+      {
+        "from": "COMBAT_EFFECTS_SDK.md",
+        "to": "COMBAT_EFFECTS_SDK.md"
+      },
+      {
+        "from": "AI_COLLABORATION.md",
+        "to": "AI_COLLABORATION.md"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "MUD 策划工具-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^39.2.6",
+    "electron-builder": "^26.0.12"
+  }
+}

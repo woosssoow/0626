@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>九州江湖地图策划工具</title>
+<title>MUD 策划工具</title>
+<link rel="stylesheet" href="combat-simulator.css">
 <style>:root {
   color-scheme: dark;
   --background: #181818;
@@ -38,6 +39,7 @@ body { box-sizing: border-box; }</style>
       flex-direction: column;
       overflow: hidden;
     }
+    #jiuzhou-map-atlas [hidden] { display: none !important; }
     #jiuzhou-map-atlas .map-head {
       display: flex;
       flex: 0 0 auto;
@@ -45,6 +47,8 @@ body { box-sizing: border-box; }</style>
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 18px;
+      position: relative;
+      padding-right: 90px;
       margin: 0 0 10px;
     }
     #jiuzhou-map-atlas .map-title {
@@ -58,6 +62,8 @@ body { box-sizing: border-box; }</style>
       font-weight: 700;
     }
     #jiuzhou-map-atlas .map-title label { font-size: 13px; font-weight: 600; }
+    #jiuzhou-map-atlas .header-meta { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+    #jiuzhou-map-atlas .app-version { position: absolute; top: 0; right: 0; padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-foreground); font-size: 11px; font-weight: 600; white-space: nowrap; }
     #jiuzhou-map-atlas .planning-data-bar {
       display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: 8px;
       font-size: 12px; font-weight: 400;
@@ -73,6 +79,10 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .backup-state-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-foreground); }
     #jiuzhou-map-atlas .backup-state-dot.dirty { background: var(--viz-series-3); }
     #jiuzhou-map-atlas .backup-state-dot.saved { background: var(--viz-series-2); }
+    #jiuzhou-map-atlas .planning-save-notice { position: fixed; z-index: 30; right: 20px; bottom: 20px; max-width: min(420px,calc(100vw - 40px)); padding: 10px 13px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); box-shadow: 0 8px 24px color-mix(in srgb,var(--foreground) 18%,transparent); font-size: 13px; line-height: 1.45; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .18s ease,transform .18s ease; }
+    #jiuzhou-map-atlas .planning-save-notice.show { opacity: 1; transform: translateY(0); }
+    #jiuzhou-map-atlas .planning-save-notice.success { border-color: var(--viz-series-2); }
+    #jiuzhou-map-atlas .planning-save-notice.error { border-color: var(--destructive); }
     #jiuzhou-map-atlas select {
       appearance: auto;
       color: var(--foreground);
@@ -97,6 +107,10 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .sample.spawn { border: 3px double var(--viz-series-2); }
     #jiuzhou-map-atlas .sample.hidden { border-style: dashed; }
     #jiuzhou-map-atlas .sample.external { border-color: var(--viz-series-3); border-style: dashed; }
+    #jiuzhou-map-atlas .sample.world-region { border-radius: 45% 55% 48% 52%; border-color: var(--viz-series-2); background: color-mix(in srgb,var(--viz-series-2) 18%,var(--background)); }
+    #jiuzhou-map-atlas .sample.world-current { border: 3px solid var(--viz-series-1); border-radius: 45% 55% 48% 52%; }
+    #jiuzhou-map-atlas .sample.world-link { position: relative; border: 0; background: transparent; }
+    #jiuzhou-map-atlas .sample.world-link::after { content: ''; position: absolute; left: 0; right: 0; top: 5px; border-top: 2px solid var(--muted-foreground); }
     #jiuzhou-map-atlas .pair-samples { display: inline-flex; align-items: center; gap: 3px; }
     #jiuzhou-map-atlas .pair-samples i {
       width: 8px; height: 8px; border: 1.5px solid var(--background); border-radius: 50%;
@@ -189,6 +203,33 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .special-dot.auto4 { fill: var(--viz-series-4); }
     #jiuzhou-map-atlas .special-dot.auto5 { fill: var(--viz-series-5); }
     #jiuzhou-map-atlas .special-dot.auto6 { fill: var(--viz-series-6); }
+    #jiuzhou-map-atlas .world-connection {
+      fill: none; stroke: color-mix(in srgb,var(--foreground) 48%,transparent); stroke-width: 3;
+      stroke-linecap: round; vector-effect: non-scaling-stroke;
+    }
+    #jiuzhou-map-atlas .world-region { cursor: pointer; outline: none; }
+    #jiuzhou-map-atlas .world-region-hit { fill: transparent; pointer-events: all; }
+    #jiuzhou-map-atlas .world-region-shape {
+      fill: color-mix(in srgb,var(--viz-series-2) 14%,var(--background));
+      stroke: color-mix(in srgb,var(--viz-series-2) 72%,var(--foreground)); stroke-width: 2.2;
+      transition: fill .14s ease,stroke-width .14s ease,filter .14s ease;
+      vector-effect: non-scaling-stroke;
+    }
+    #jiuzhou-map-atlas .world-region.city .world-region-shape { fill: color-mix(in srgb,var(--viz-series-3) 18%,var(--background)); stroke: var(--viz-series-3); }
+    #jiuzhou-map-atlas .world-region.mountain .world-region-shape { fill: color-mix(in srgb,var(--viz-series-4) 13%,var(--background)); stroke: color-mix(in srgb,var(--viz-series-4) 70%,var(--foreground)); }
+    #jiuzhou-map-atlas .world-region.water .world-region-shape { fill: color-mix(in srgb,var(--viz-series-1) 14%,var(--background)); stroke: color-mix(in srgb,var(--viz-series-1) 75%,var(--foreground)); }
+    #jiuzhou-map-atlas .world-region.special .world-region-shape { fill: color-mix(in srgb,var(--muted-foreground) 12%,var(--background)); stroke: var(--muted-foreground); stroke-dasharray: 8 6; }
+    #jiuzhou-map-atlas .world-region:hover .world-region-shape,
+    #jiuzhou-map-atlas .world-region:focus .world-region-shape { stroke-width: 4; filter: brightness(1.2); }
+    #jiuzhou-map-atlas .world-region.current .world-region-shape { stroke: var(--viz-series-1); stroke-width: 5; }
+    #jiuzhou-map-atlas .world-region-name { fill: var(--foreground); font-size: 18px; font-weight: 750; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+    #jiuzhou-map-atlas .world-region-meta { fill: var(--muted-foreground); font-size: 11px; font-weight: 550; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+    #jiuzhou-map-atlas .world-guide-title { fill: var(--foreground); font-size: 26px; font-weight: 800; }
+    #jiuzhou-map-atlas .world-guide-note { fill: var(--muted-foreground); font-size: 13px; }
+    #jiuzhou-map-atlas.world-mode .planner { display: none; }
+    #jiuzhou-map-atlas.world-mode .room-only { display: none !important; }
+    #jiuzhou-map-atlas.world-mode .viewport-shell { flex: 1 1 auto; }
+    #jiuzhou-map-atlas.world-mode .viewport svg { margin-inline: auto; }
     #jiuzhou-map-atlas .inset-frame {
       fill: color-mix(in srgb, var(--background) 94%, transparent);
       stroke: color-mix(in srgb, var(--foreground) 42%, transparent); stroke-width: 1.3; stroke-dasharray: 7 5; rx: 8;
@@ -236,13 +277,20 @@ body { box-sizing: border-box; }</style>
       flex: 0 0 340px; min-width: 280px; min-height: 0; display: flex; flex-direction: column;
       border: 1px solid var(--border); background: var(--background);
     }
-    #jiuzhou-map-atlas .planner-tabs { display: grid; grid-template-columns: repeat(4,1fr); border-bottom: 1px solid var(--border); }
+    #jiuzhou-map-atlas .planner-tabs { display: grid; grid-template-columns: repeat(5,1fr); border-bottom: 1px solid var(--border); }
     #jiuzhou-map-atlas .planner-tabs button { border: 0; border-right: 1px solid var(--border); border-radius: 0; padding: 8px 3px; }
     #jiuzhou-map-atlas .planner-tabs button:last-child { border-right: 0; }
     #jiuzhou-map-atlas .planner-tabs button.active { box-shadow: inset 0 -2px 0 var(--viz-series-1); }
     #jiuzhou-map-atlas .planner-body { min-height: 0; overflow: auto; padding: 12px; }
     #jiuzhou-map-atlas .panel { display: none; }
     #jiuzhou-map-atlas .panel.active { display: block; }
+    #jiuzhou-map-atlas .task-act { margin: 0 0 12px; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    #jiuzhou-map-atlas .task-act summary { padding: 8px 10px; cursor: pointer; font-weight: 700; background: color-mix(in srgb, var(--background) 86%, var(--viz-series-1)); }
+    #jiuzhou-map-atlas .task-card { display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; }
+    #jiuzhou-map-atlas .task-card.active { background:color-mix(in srgb, var(--background) 80%, var(--viz-series-1)); box-shadow:inset 3px 0 0 var(--viz-series-1); }
+    #jiuzhou-map-atlas .task-card small { display:block; margin-top:3px; color:var(--muted-foreground); }
+    #jiuzhou-map-atlas .task-route { display:grid; gap:5px; margin:9px 0; }
+    #jiuzhou-map-atlas .task-route button { text-align:left; padding:6px 8px; font-size:12px; }
     #jiuzhou-map-atlas .panel h3 { margin: 0 0 9px; font-size: 15px; }
     #jiuzhou-map-atlas .panel h4 { margin: 14px 0 7px; font-size: 13px; }
     #jiuzhou-map-atlas .muted { color: var(--muted-foreground); font-size: 12px; }
@@ -274,6 +322,9 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .drop-zone { border: 1px dashed var(--border); padding: 9px; margin: 8px 0; text-align: center; color: var(--muted-foreground); }
     #jiuzhou-map-atlas .drop-zone.over { border-color: var(--viz-series-1); color: var(--viz-series-1); }
     #jiuzhou-map-atlas .field { display: grid; gap: 4px; margin: 8px 0; font-size: 12px; }
+    #jiuzhou-map-atlas .checkbox-field { display: flex; align-items: center; gap: 7px; margin: 10px 0 3px; font-size: 13px; }
+    #jiuzhou-map-atlas .checkbox-field input { width: auto; }
+    #jiuzhou-map-atlas .field-hint { margin: 0 0 8px 22px; color: var(--muted-foreground); font-size: 11px; }
     #jiuzhou-map-atlas .node.room-node { cursor: pointer; }
     #jiuzhou-map-atlas .node.selected-room rect { stroke: var(--viz-series-1); stroke-width: 3px; }
     #jiuzhou-map-atlas .node.drop-target rect { stroke: var(--viz-series-2); stroke-width: 4px; }
@@ -314,7 +365,10 @@ body { box-sizing: border-box; }</style>
     #jiuzhou-map-atlas .route-item.current { border-color: var(--viz-series-1); }
     @media (max-width: 740px) {
       #jiuzhou-map-atlas .map-head { align-items: flex-start; flex-direction: column; gap: 7px; }
+      #jiuzhou-map-atlas .map-head { padding-right: 0; }
+      #jiuzhou-map-atlas .app-version { position: static; }
       #jiuzhou-map-atlas .legend { justify-content: flex-start; gap: 5px 11px; }
+      #jiuzhou-map-atlas .header-meta { justify-content: flex-start; flex-wrap: wrap; }
       #jiuzhou-map-atlas .map-title { font-size: 16px; }
       #jiuzhou-map-atlas .planning-data-bar { margin-left: 0; flex-basis: 100%; }
       #jiuzhou-map-atlas .planning-save-status { flex-basis: 100%; min-width: 0; }
@@ -323,31 +377,50 @@ body { box-sizing: border-box; }</style>
       #jiuzhou-map-atlas .planner { flex: 0 0 42%; width: auto; }
       #jiuzhou-map-atlas .search-wrap { width: 100%; }
     }
-  </style>
+	  </style>
 
-  <div class="map-head">
+  <nav class="app-shell-nav" aria-label="策划工具页面">
+    <span class="app-shell-brand">MUD 策划工具</span>
+    <button type="button" class="app-page-button active" data-app-page="map" aria-pressed="true">地图策划</button>
+    <button type="button" class="app-page-button" data-app-page="combat" aria-pressed="false">战斗模拟</button>
+    <span class="app-shell-spacer"></span>
+    <span class="app-global-version" aria-label="应用版本">版本 4.6</span>
+  </nav>
+
+  <section id="map-planning-page" class="app-page active" aria-label="地图策划页面">
+
+	  <div class="map-head">
     <div class="map-title">
+      <button type="button" id="world-map-button" aria-pressed="false">世界地图</button>
       <label for="atlas-map-select">地图</label>
       <select id="atlas-map-select" aria-label="选择地图">
         <option value="daohua">稻花村</option>
         <option value="woniu">卧牛岭</option>
         <option value="litian">犁田渡</option>
       </select>
-      <span>房间连接图</span>
+      <span id="atlas-view-title">房间连接图</span>
       <div class="planning-data-bar" aria-label="策划数据管理">
         <button type="button" id="export-planning">保存策划数据</button>
         <button type="button" id="import-planning">导入策划数据</button>
         <span id="planning-save-status" class="planning-save-status" aria-live="polite"></span>
+        <div id="planning-save-notice" class="planning-save-notice" role="status" aria-live="polite"></div>
       </div>
     </div>
-    <div class="legend" aria-label="图例">
-      <span class="key"><i class="sample spawn"></i>玩家出生点</span>
-      <span class="key"><i class="sample"></i>普通房间</span>
-      <span class="key"><span class="pair-samples"><i class="inn"></i><i class="temple"></i><i class="stockade"></i><i class="tianfeng"></i></span>同色圆点互相对应</span>
-      <span class="key"><i class="sample external"></i>跨区域出口</span>
-      <span class="key"><i class="sample hidden"></i>独立区域</span>
+    <div class="header-meta">
+      <div id="room-legend" class="legend" aria-label="房间地图图例">
+        <span class="key"><i class="sample spawn"></i>玩家出生点</span>
+        <span class="key"><i class="sample"></i>普通房间</span>
+        <span class="key"><span class="pair-samples"><i class="inn"></i><i class="temple"></i><i class="stockade"></i><i class="tianfeng"></i></span>同色圆点互相对应</span>
+        <span class="key"><i class="sample external"></i>跨区域出口</span>
+        <span class="key"><i class="sample hidden"></i>独立区域</span>
+      </div>
+      <div id="world-legend" class="legend" aria-label="世界地图图例" hidden>
+        <span class="key"><i class="sample world-region"></i>区域轮廓</span>
+        <span class="key"><i class="sample world-link"></i>区域连接</span>
+        <span class="key"><i class="sample world-current"></i>当前区域</span>
+      </div>
     </div>
-  </div>
+	  </div>
   <div class="tool-row" aria-label="地图工具">
     <div class="search-wrap">
       <input id="atlas-search" type="search" placeholder="搜索房间、房间ID或NPC" autocomplete="off">
@@ -361,9 +434,9 @@ body { box-sizing: border-box; }</style>
       <button type="button" id="zoom-in" title="放大">＋</button>
     </span>
     <span class="tool-spacer"></span>
-    <label class="layer-toggle"><input id="layer-npc" type="checkbox" checked>NPC</label>
-    <label class="layer-toggle"><input id="layer-mark" type="checkbox" checked>策划标记</label>
-    <label class="layer-toggle"><input id="layer-route" type="checkbox" checked>路线</label>
+    <label class="layer-toggle room-only"><input id="layer-npc" type="checkbox" checked>NPC</label>
+    <label class="layer-toggle room-only"><input id="layer-mark" type="checkbox" checked>策划标记</label>
+    <label class="layer-toggle room-only"><input id="layer-route" type="checkbox" checked>路线</label>
   </div>
   <div class="workspace">
     <div class="viewport-shell">
@@ -396,15 +469,22 @@ body { box-sizing: border-box; }</style>
         <button type="button" data-tab="npc">NPC</button>
         <button type="button" data-tab="mark">标记</button>
         <button type="button" data-tab="route">路线</button>
+        <button type="button" data-tab="task">任务</button>
       </div>
       <div class="planner-body">
         <section id="panel-room" class="panel active"></section>
         <section id="panel-npc" class="panel"></section>
         <section id="panel-mark" class="panel"></section>
         <section id="panel-route" class="panel"></section>
+        <section id="panel-task" class="panel"></section>
       </div>
-    </aside>
-  </div>
+	    </aside>
+	  </div>
+  </section>
+
+  <section id="combat-simulation-page" class="app-page" aria-label="战斗模拟页面">
+    <div id="combat-simulator-root" class="combat-simulator"></div>
+  </section>
 
   <dialog id="npc-dialog">
     <form id="npc-form">
@@ -418,6 +498,8 @@ body { box-sizing: border-box; }</style>
       <label class="field">状态
         <select id="npc-status" required><option value="">必须选择</option><option value="planning">策划中</option><option value="implemented">已实装</option></select>
       </label>
+      <label class="checkbox-field"><input id="npc-allow-multiple" type="checkbox">允许多个放置</label>
+      <p class="field-hint">开启后，同一个 NPC 可同时添加到多个不同房间；默认关闭。</p>
       <div class="button-row">
         <button type="button" id="npc-save">保存</button>
         <button type="button" id="npc-cancel">取消</button>
@@ -434,11 +516,16 @@ body { box-sizing: border-box; }</style>
     </div>
   </dialog>
   <input id="planning-import" type="file" accept="application/json,.json" hidden>
+  <script id="bundled-planning-data" type="application/json">{"version":3,"npcs":[{"id":"npc_msr4vxua_1mcyp","name":"护院","desc":"一名二十余岁的壮汉，穿靛青短打，腰束牛皮带，脚下是沾着尘土的厚底快靴。国字脸晒得黝黑，眉骨高起，双臂结实，右手始终搭在齐眉棍旁。","gender":"男","status":"planning","roomKey":"daohua::zhengting","allowMultiple":false,"roomKeys":["daohua::zhengting"]},{"id":"npc_msr4wq8s_04dmk","name":"陆正阳","desc":"山庄庄主","gender":"男","status":"planning","roomKey":"daohua::shanzhuang","allowMultiple":false,"roomKeys":["daohua::shanzhuang"]},{"id":"npc_msr5pagz_0nm7k","name":"樵夫","desc":"中年汉子身穿粗布短褂，衣角沾满木屑与松针，背上斜挂着旧柴绳。脸颊被山风吹得发红，手掌粗大开裂，一柄缺了口的柴刀别在腰后。","gender":"男","status":"planning","roomKey":"daohua::tupo2","allowMultiple":false,"roomKeys":["daohua::tupo2"]},{"id":"npc_msr5q224_u1hp1","name":"田师傅","desc":"他穿一身洗得发白的练功褂，袖口利落地束在手腕，腰间系着褪色布带。面容方正，鬓边微霜，双目沉静，掌心与指节尽是多年练拳磨出的厚茧。","gender":"男","status":"planning","roomKey":"daohua::liangongfang","allowMultiple":false,"roomKeys":["daohua::liangongfang"]},{"id":"npc_msr5q9aj_0vrpo","name":"秦师傅","desc":"这人约莫五旬，身材清瘦，穿一件青布长衫，衣襟收拾得十分齐整。下颌留着短须，眉眼细长，手里常捻着一串旧木珠，站姿却稳得像钉在地上。","gender":"男","status":"planning","roomKey":"daohua::liangting","allowMultiple":false,"roomKeys":["daohua::liangting"]},{"id":"npc_msr5qi26_6hsal","name":"山庄管事","desc":"一名精瘦的中年人，头戴方巾，身穿深褐色长褂，衣摆不见半点褶皱。颧骨略高，双眼明亮，左手握着账簿，右手拇指上套着一枚暗色扳指。","gender":"男","status":"planning","roomKey":"daohua::xiangfang","allowMultiple":false,"roomKeys":["daohua::xiangfang"]},{"id":"npc_msr5ra72_zysfh","name":"店小二","desc":"一个眉眼机灵的年轻伙计，穿着灰白短褂，肩头搭着半旧的白布巾。脸上常带笑意，额前碎发被热气打湿，跑动时腰间的铜钱串会轻轻作响。","gender":"男","status":"planning","roomKey":"daohua::daohuakezhan","allowMultiple":false,"roomKeys":["daohua::daohuakezhan"]},{"id":"npc_msr5rmjw_qdfd4","name":"老村长","desc":"老人穿一件浆洗干净的深青布袍，拄着磨得光滑的枣木杖。须发已白，脸上沟壑纵横，眼神却很清亮；左手腕上套着一只旧银镯，衣襟扣得严整。","gender":"男","status":"planning","roomKey":"daohua::cunzhangjia","allowMultiple":false,"roomKeys":["daohua::cunzhangjia"]},{"id":"npc_msr5tjcc_z4abx","name":"茶博士","desc":"他身形微胖，穿褐色对襟短褂，胸前围着被茶渍染黄的围布。圆脸总是红润润的，眼角带笑，右手提着长嘴铜壶，指间留着淡淡的茶香。","gender":"男","status":"planning","roomKey":"daohua::chatan","allowMultiple":false,"roomKeys":["daohua::chatan"]},{"id":"npc_msr5ts9f_l7bc2","name":"野狗","desc":"一条瘦长的黄毛野狗，背毛杂乱，肋骨隐约可见，左耳还缺了一个小角。它湿亮的鼻头不住嗅着地面，浑浊的眼珠来回张望；一旦受惊，颈后的硬毛便会根根竖起。","gender":"男","status":"planning","roomKey":"daohua::guanmucong","allowMultiple":true,"roomKeys":["daohua::guanmucong","daohua::shanjianxiaolu3"]},{"id":"npc_msr5x3ic_231jn","name":"二蛋","desc":"小孩","gender":"男","status":"planning","roomKey":"daohua::shaiguchang","allowMultiple":false,"roomKeys":["daohua::shaiguchang"]},{"id":"npc_msr5xysw_f2387","name":"夫子","desc":"夫子身穿青色长衫，衣领熨得平直，鼻梁上架着一副细框木镜。面容清癯，短须修剪整齐，左手捧着书卷，右手握着戒尺，指节修长而略显苍白。","gender":"男","status":"planning","roomKey":"daohua::sishu","allowMultiple":false,"roomKeys":["daohua::sishu"]},{"id":"npc_msr5zdqs_lgj8w","name":"杏儿","desc":"一个梳着双鬟的小姑娘，穿浅杏色短袄和青布裙，裙摆沾着几粒湿泥。圆圆的脸颊冻得微红，眼睛又大又亮，手里提着一只缺口的木桶，腕上系着红线。","gender":"女","status":"planning","roomKey":"daohua::gujing","allowMultiple":false,"roomKeys":["daohua::gujing"]},{"id":"npc_msr607x8_aeg6s","name":"李满仓","desc":"杂货铺老板","gender":"男","status":"planning","roomKey":"daohua::tiejiangpu","allowMultiple":false,"roomKeys":["daohua::tiejiangpu"]},{"id":"npc_msr625l5_0mn0e","name":"李狗蛋","desc":"黑风寨副本接引 npc","gender":"男","status":"planning","roomKey":"daohua::tupo","allowMultiple":false,"roomKeys":["daohua::tupo"]},{"id":"npc_msr62km9_wd7ge","name":"二虎子","desc":"小孩子","gender":"男","status":"planning","roomKey":"daohua::darongshu","allowMultiple":false,"roomKeys":["daohua::darongshu"]},{"id":"npc_msr639qm_7dhyh","name":"车夫","desc":"车夫穿着厚实的褐色棉袄，头上裹一方旧布巾，肩背宽厚。脸被风霜磨得粗糙黝黑，胡茬青硬，手里攥着发亮的马鞭，靴面上还沾着新鲜的马粪泥。","gender":"男","status":"planning","roomKey":"daohua::dhc_yizhan","allowMultiple":false,"roomKeys":["daohua::dhc_yizhan"]},{"id":"npc_msr63xu4_9grxp","name":"张阿婆","desc":"张阿婆头发花白，整齐地挽在脑后，穿一件深蓝碎花棉袄，袖口缝着细密补丁。她面颊清瘦，眼角满是笑纹，手腕上挎着竹篮，篮里露出几把新鲜青菜。","gender":"女","status":"planning","roomKey":"daohua::mingfang3","allowMultiple":false,"roomKeys":["daohua::mingfang3"]},{"id":"npc_msr652wa_zmtjh","name":"胡老樵","desc":"猎户","gender":"男","status":"planning","roomKey":"daohua::liehujia","allowMultiple":false,"roomKeys":["daohua::liehujia"]},{"id":"npc_msr66qho_taddk","name":"陈大牛","desc":"陈大牛生得高大结实，穿一件褪色的麻布短褂，胸口半敞着，露出晒得发黑的皮肤。浓眉大眼，鼻梁宽直，肩上扛着锄头，裤脚卷起，露出沾泥的小腿。","gender":"男","status":"planning","roomKey":"daohua::darongshu","allowMultiple":false,"roomKeys":["daohua::darongshu"]},{"id":"npc_msr6eui9_dp3k8","name":"野猪","desc":"一头灰黑色的野猪拱在路旁，鬃毛粗硬如针，宽厚的脊背上覆着干泥。它小眼泛红，鼻端湿亮，两根短獠牙从唇边斜挑出来，蹄子不断刨动松软的土。","gender":"男","status":"planning","roomKey":"daohua::shanjianxiaolu2","allowMultiple":false,"roomKeys":["daohua::shanjianxiaolu2"]},{"id":"npc_msr6ftxa_iuonu","name":"行脚商贩","desc":"商贩穿一身洗旧的青布长褂，头戴斗笠，肩上挑着褪漆的木担。面容瘦削，嘴边留着两撇短须，眼珠转得很快；担子两端挂着包袱与小铜铃，走动时叮当作响。","gender":"男","status":"planning","roomKey":"daohua::xiaojiedao2","allowMultiple":false,"roomKeys":["daohua::xiaojiedao2"]},{"id":"npc_msr6ghr2_xcu3x","name":"何氏","desc":"何氏穿着藕荷色布衫，外罩一件青灰半臂，发髻用木簪挽得一丝不乱。她眉眼温和，面色略白，指尖因常年操持家务微微发红，袖口还沾着几粒未拂去的米糠。","gender":"女","status":"planning","roomKey":"daohua::mingfang2","allowMultiple":false,"roomKeys":["daohua::mingfang2"]},{"id":"npc_msr6iaep_t88ay","name":"学童","desc":"一个七八岁的男童，穿着略大的青布小褂，领口露出一截红绳。额前头发剪得齐整，脸颊圆润，怀里抱着用麻线捆起的书册，手指上还沾着未干的墨迹。","gender":"男","status":"planning","roomKey":"daohua::sishu","allowMultiple":false,"roomKeys":["daohua::sishu"]},{"id":"npc_woniu_tusk_boar","name":"獠牙野猪","desc":"一头壮实的野猪伏在乱石旁，背上黑褐鬃毛根根竖起，浑身沾着湿泥。它鼻端粗短，獠牙微微外翻，眼珠发红，正不安地刨着脚下的土。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":[],"roomKey":""},{"id":"npc_woniu_mountain_wolf","name":"山狼","desc":"一匹灰褐色的山狼立在松影里，腰身瘦长，肋骨在皮毛下隐约可见。它尖耳直竖，嘴角露出半截黄牙，尾巴低垂，却始终紧盯着来人的动静。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":[],"roomKey":""},{"id":"npc_woniu_rogue","name":"流寇","desc":"一个面色蜡黄的流寇斜倚在石边，头发油腻地束在脑后，身上穿着打满补丁的短褂。他腰间挂着一把窄刃短刀，鞋底沾满山路泥灰，眼神游移不定。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":[],"roomKey":""},{"id":"npc_woniu_bandit","name":"土匪","desc":"一个身材敦实的土匪挡在山道旁，粗布外衣敞着领口，露出颈下横肉。他手里拄着一根包铁木棍，脸上留着未刮净的胡茬，鼻翼旁还有一道旧疤。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":[],"roomKey":""},{"id":"npc_woniu_mountain_bandit","name":"山匪","desc":"一个蒙着旧黑布的山匪蹲在坡石后，身上披着褪色短袄，袖口磨得发白。他背负一把缺口单刀，手指粗糙，露在布外的双眼又细又冷，时不时望向山道。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":[],"roomKey":""},{"id":"npc_woniu_bandit_leader","name":"匪首","desc":"一个肩宽背阔的匪首坐在树根旁，头上缠着旧巾，脸膛晒得黝黑。他穿一件暗色皮袄，腰间系着宽皮带，手边横放一把厚背刀，眉骨旁留着一道刀疤。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":[],"roomKey":""},{"id":"npc_litian_field_rat","name":"田鼠","desc":"一只灰褐色的田鼠伏在湿田边，身子滚圆，短耳贴着脑袋，胡须上还沾着泥水。它两颗门牙微微外露，细小的黑眼睛正警惕地转动。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["litian::shuitian1","litian::shuitian2"],"roomKey":"litian::shuitian1"},{"id":"npc_litian_green_snake","name":"青蛇","desc":"一条细长的青蛇盘在田埂草根间，鳞片泛着湿亮的青光。它三角形的头微微抬起，吐出的红信忽伸忽缩，蛇尾在泥水里留下浅浅痕迹。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["litian::shuitian3","litian::shuitian4"],"roomKey":"litian::shuitian3"},{"id":"npc_litian_field_bandit","name":"田匪","desc":"一个衣衫污旧的田匪藏在水田旁，裤脚卷到膝头，露出满是泥点的小腿。他头戴破斗笠，手里攥着一把生锈短刀，瘦削的脸上带着戒备神色。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["litian::shuitian2","litian::shuitian3"],"roomKey":"litian::shuitian2"},{"id":"npc_litian_wild_dog","name":"野狗","desc":"一条黄黑相间的野狗趴在古榕树根旁，皮毛打着结，左耳缺了一角。它肚腹瘪瘪，四爪沾满尘土，听见脚步便露出尖牙，喉中发出低低的呜声。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::gurongshu"],"roomKey":"litian::gurongshu"},{"id":"npc_litian_innkeeper","name":"田掌柜","desc":"一个圆脸微胖的中年掌柜站在柜台后，头戴青布方巾，身穿洗得发白的长衫。他手指拨着算盘珠，唇边留着两撇短须，笑时眼角挤出细纹。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::tianfengkezhan"],"roomKey":"litian::tianfengkezhan"},{"id":"npc_litian_waiter","name":"店小二","desc":"一个身形瘦小的店小二穿着褐色短褂，肩上搭着半旧白巾，脚下布鞋磨得发亮。他额前碎发被汗水黏住，端盘时步子很快，眼神却十分机灵。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["litian::tianfengkezhan","litian::kezhan2"],"roomKey":"litian::tianfengkezhan"},{"id":"npc_litian_winekeeper","name":"酒肆掌柜","desc":"一个脸色红润的酒肆掌柜倚着酒坛，头发梳得油亮，外罩深蓝短褂。他腰间挂着一串钥匙，手掌厚实，鼻尖和两颊都被酒气熏得微微发红。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::litianjiusi"],"roomKey":"litian::litianjiusi"},{"id":"npc_litian_herbalist","name":"药铺掌柜","desc":"一个清瘦的药铺掌柜坐在药柜前，鬓角已经花白，身穿干净的灰布长衫。他指甲缝里留着淡淡药渍，鼻梁上架着一副小圆眼镜，神情沉静。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::litianyaopu"],"roomKey":"litian::litianyaopu"},{"id":"npc_litian_smith","name":"铁匠","desc":"一个赤着上臂的铁匠守在炉边，肩背宽阔，胸前覆着一层煤灰。他围着厚皮围裙，双手布满烫痕与老茧，浓眉下的眼睛被炉火映得发亮。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::datiepu"],"roomKey":"litian::datiepu"},{"id":"npc_litian_fishmonger","name":"鱼贩","desc":"一个皮肤黝黑的鱼贩蹲在竹篓旁，头上戴着旧斗笠，短褂下摆还滴着水。他手臂结实，掌心沾着鱼鳞，脚边摆着几尾刚从河里捞起的鲜鱼。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::maiyutan"],"roomKey":"litian::maiyutan"},{"id":"npc_litian_boatman","name":"船夫","desc":"一个腰背微驼的船夫站在渡口边，头戴宽沿斗笠，脸上刻着深深的风纹。他穿着褪色蓑衣，赤脚踩在湿木板上，手中长篙磨得光滑发亮。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::litiandukou"],"roomKey":"litian::litiandukou"},{"id":"npc_litian_groom","name":"马夫","desc":"一个高鼻阔口的马夫守在马厩前，粗布短衫的袖子挽到手肘。他头发乱蓬蓬地束着，裤腿沾满干草，掌中握着一把刷马用的硬鬃刷。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::majiu"],"roomKey":"litian::majiu"},{"id":"npc_litian_hunter","name":"猎户","desc":"一个肩背弓箭的猎户立在木屋门边，脸色被日头晒得发黑，颌下胡茬粗硬。他穿着打补丁的皮坎肩，腰间挂着猎刀，靴面上还沾着新鲜泥土。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::liehumuwu"],"roomKey":"litian::liehumuwu"},{"id":"npc_litian_wuguan_instructor","name":"武馆教头","desc":"此人年近四旬，肩背宽阔，穿一件洗得发白的短褂，腰间束着旧皮带。浓眉下双目沉稳，鬓角略见霜色，右掌满是厚茧，立在场边时自有一股练家子的扎实劲。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::tieniuwuguan"],"roomKey":"litian::tieniuwuguan"},{"id":"npc_litian_wuguan_disciple","name":"武馆弟子","desc":"一个十六七岁的少年，穿着青灰练功褂，袖口卷到手肘，露出尚未褪尽稚气的脸。额上挂着汗珠，双手紧握木刀，虎口微红，脚下马步却已站得颇为认真。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["litian::tieniuwuguan"],"roomKey":"litian::tieniuwuguan"},{"id":"npc_daohua_field_rat","name":"田鼠","desc":"灰褐田鼠伏在稻根间，尖牙微露，黑眼警惕。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["daohua::daotian","daohua::daotian2"],"roomKey":"daohua::daotian"},{"id":"npc_daohua_small_green_snake","name":"小青蛇","desc":"青绿小蛇藏在稻叶下，细信吞吐，颇有凶性。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["daohua::daotian2","daohua::daotian3"],"roomKey":"daohua::daotian2"},{"id":"npc_taoxi_wild_rabbit","name":"野兔","desc":"灰褐野兔伏在落叶间，长耳竖起，红眼警惕。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_liushu1","taoxishan::taoxishan_liushu2","taoxishan::taoxishan_liushu3","taoxishan::taoxishan_liushu4","taoxishan::taoxishan_liushu5"],"roomKey":"taoxishan::taoxishan_liushu1"},{"id":"npc_taoxi_field_mouse","name":"山鼠","desc":"褐毛山鼠钻在草根下，尖嘴微动，拖着细尾。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_huangcaojing","taoxishan::taoxishan_huangtupo"],"roomKey":"taoxishan::taoxishan_huangcaojing"},{"id":"npc_taoxi_mountain_wolf","name":"山狼","desc":"灰狼伏在乱石旁，黄眼冷亮，獠牙半露。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_qiqu1","taoxishan::taoxishan_qiqu2","taoxishan::taoxishan_qiqu3"],"roomKey":"taoxishan::taoxishan_qiqu1"},{"id":"npc_taoxi_wild_monkey","name":"野猴","desc":"瘦小野猴蹲在柳枝间，圆眼乱转，利爪扣紧树皮。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_taoshu1","taoxishan::taoxishan_taoshu2","taoxishan::taoxishan_taoshu3","taoxishan::taoxishan_taoshu4","taoxishan::taoxishan_taoshu5","taoxishan::taoxishan_lzkongdi"],"roomKey":"taoxishan::taoxishan_taoshu1"},{"id":"npc_taoxi_mountain_bandit","name":"山匪","desc":"短褂山匪斜背柴刀，面色凶横，袖口沾满尘土。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_suishigudao1","taoxishan::taoxishan_shitaijie2"],"roomKey":"taoxishan::taoxishan_suishigudao1"},{"id":"npc_taoxi_rogue","name":"流寇","desc":"破衣流寇手持旧刀，面带横肉，目光躲闪。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_suishigudao2"],"roomKey":"taoxishan::taoxishan_suishigudao2"},{"id":"npc_taoxi_hunter","name":"猎户","desc":"中年猎户穿褐色短褂，肩背宽阔，腰间挂着猎刀与皮囊。脸庞被山风吹得黝黑，掌心布满厚茧，背后斜挎一张旧弓，箭囊里露出几根白羽。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_blmuwu"],"roomKey":"taoxishan::taoxishan_blmuwu"},{"id":"npc_taoxi_herbalist","name":"采药人","desc":"一名清瘦的采药人，头戴竹笠，穿着打满补丁的青布衣。腰间系着药锄和草绳，背篓里露出新采的草叶，指甲缝中还留着湿润的山泥。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_caiyaowu"],"roomKey":"taoxishan::taoxishan_caiyaowu"},{"id":"npc_taoxi_miner","name":"矿工","desc":"矿工身穿发黑的粗布短褂，脸上沾着煤灰，眉目间尽是疲色。腰间别着短锤与油灯，手掌粗糙开裂，靴底带着矿道里特有的湿泥。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["taoxishan::taoxishan_mkdongkou"],"roomKey":"taoxishan::taoxishan_mkdongkou"},{"id":"npc_xiangma_scout","name":"响马斥候","desc":"灰短褂响马伏在路边，腰悬短刀，眼神凶滑。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_nibalu1","xiangmazhai::xiangmazhai_qianxi","xiangmazhai::xiangmazhai_suishilu1","xiangmazhai::xiangmazhai_suishilu3","xiangmazhai::xiangmazhai_suishilu4","xiangmazhai::xiangmazhai_nibalu2"],"roomKey":"xiangmazhai::xiangmazhai_nibalu1"},{"id":"npc_xiangma_gate_guard","name":"寨门守卫","desc":"守卫穿旧皮甲，手持长枪，面色冷硬。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_zhaimen","xiangmazhai::xiangmazhai_jianlou"],"roomKey":"xiangmazhai::xiangmazhai_zhaimen"},{"id":"npc_xiangma_lackey","name":"响马喽啰","desc":"粗布喽啰斜挎弯刀，满脸横肉，步子轻浮。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_lianwuping","xiangmazhai::xiangmazhai_shuangmaping","xiangmazhai::xiangmazhai_suishilu2"],"roomKey":"xiangmazhai::xiangmazhai_lianwuping"},{"id":"npc_xiangma_cook","name":"伙头匪","desc":"胖壮匪徒围着油污围裙，腰后别着剔骨刀。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_huotoupeng"],"roomKey":"xiangmazhai::xiangmazhai_huotoupeng"},{"id":"npc_xiangma_gambler","name":"赌徒","desc":"瘦脸赌徒攥着骰子，眼圈发黑，衣襟凌乱。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_dufang"],"roomKey":"xiangmazhai::xiangmazhai_dufang"},{"id":"npc_xiangma_store_guard","name":"库房守卫","desc":"皮甲守卫抱着短刀，脸色阴沉，寸步不离。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_zawucang","xiangmazhai::xiangmazhai_bingjiaku"],"roomKey":"xiangmazhai::xiangmazhai_zawucang"},{"id":"npc_xiangma_hall_guard","name":"堂前护卫","desc":"高个护卫按着刀柄，胡茬浓重，目光森然。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_zhengshan"],"roomKey":"xiangmazhai::xiangmazhai_zhengshan"},{"id":"npc_xiangma_chief","name":"响马寨主","desc":"锦缎短袍裹着壮实身躯，腰悬雁翎刀，眉眼狠厉。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_zhaizhuwu"],"roomKey":"xiangmazhai::xiangmazhai_zhaizhuwu"},{"id":"npc_xiangma_rogue","name":"草屋流寇","desc":"破袄流寇握着旧棍，头发蓬乱，满身尘土。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_maocaowu","xiangmazhai::xiangmazhai_shuangguang1","xiangmazhai::xiangmazhai_shuangguang2"],"roomKey":"xiangmazhai::xiangmazhai_maocaowu"},{"id":"npc_xiangma_stable_guard","name":"马厩看守","desc":"褐衣匪徒拎着马鞭，靴上沾泥，神情警惕。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["xiangmazhai::xiangmazhai_xpmj"],"roomKey":"xiangmazhai::xiangmazhai_xpmj"},{"id":"npc_shuangxi_fishmonger","name":"鱼贩","desc":"鱼贩穿着半旧的蓝布短褂，裤脚高高卷起，赤脚踩在潮湿石板上。面色被水汽熏得发红，肩头挑着木担，担上铺着湿草，几尾鲜鱼还在篓里摆尾。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_yushi"],"roomKey":"shuangxicun::shuangxicun_yushi"},{"id":"npc_shuangxi_fisherman","name":"老渔夫","desc":"老人头戴斗笠，披一件打满补丁的蓑衣，胡须被溪风吹得凌乱。脸庞黝黑，眼角布满细纹，手边搁着旧竹篓和补到一半的渔网，掌心粗糙如树皮。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_yurenxiaowu"],"roomKey":"shuangxicun::shuangxicun_yurenxiaowu"},{"id":"npc_shuangxi_miller","name":"磨坊伙计","desc":"一个健壮的年轻人穿着白麻短褂，袖口和衣襟都沾满细碎的面粉。额角沁着汗，双臂结实，正扶着木斗往石磨里添粮，脚边散着几粒新碾出的谷米。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_mofang"],"roomKey":"shuangxicun::shuangxicun_mofang"},{"id":"npc_shuangxi_winekeeper","name":"酒坊掌柜","desc":"掌柜身穿酱色布袍，腰间系着洗白的围布，指间染着淡淡酒渍。圆脸微红，鼻头油亮，手里提着长柄酒勺，衣襟上还别着一枚小小的黄铜酒匙。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_niangjiu"],"roomKey":"shuangxicun::shuangxicun_niangjiu"},{"id":"npc_shuangxi_herbalist","name":"药铺掌柜","desc":"一名清瘦的中年人，穿青灰长衫，衣袖上沾着几缕晒干的草叶。面色微黄，双目却很有神，腰间挂着小药囊，手指修长，指甲边缘染着浅褐色药汁。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_yaopu"],"roomKey":"shuangxicun::shuangxicun_yaopu"},{"id":"npc_shuangxi_housewife","name":"村妇","desc":"村妇穿着洗得发白的浅蓝布衫，发髻用木簪绾得利落，围裙上留着灶灰。她脸颊丰润，眼角有淡淡笑纹，手里端着竹筛，筛中晾着刚洗净的青菜。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_minju"],"roomKey":"shuangxicun::shuangxicun_minju"},{"id":"npc_shuangxi_boatman","name":"渔夫","desc":"渔夫穿着蓑衣，斗笠压得很低，脚边搁着一只旧竹篓。脸色被日头晒得黝黑，手背青筋凸起，腰间挂着小鱼叉与湿漉漉的渔线，裤腿上还沾着溪泥。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["shuangxicun::shuangxicun_shuangxikou"],"roomKey":"shuangxicun::shuangxicun_shuangxikou"},{"id":"npc_shuangxi_villager","name":"溪边村民","desc":"一名朴实的村民穿着粗布褂子，肩上搭着湿毛巾，草鞋边缘沾满泥点。眉眼温厚，颈后晒得黝黑，怀里抱着一捆新劈的柴枝，走路时带着淡淡的水草气。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["shuangxicun::shuangxicun_xbshijie2","shuangxicun::shuangxicun_xbshijie3"],"roomKey":"shuangxicun::shuangxicun_xbshijie2"},{"id":"npc_luoyang_west_field_rat","name":"偷粮贼","desc":"瘦高汉子穿着沾泥的灰布短褂，背着鼓囊囊的麻袋，眼神四下游移。腰间别着短镰，裤脚上还粘着新折下的稻秆。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_west::luoyang_west_titian1","luoyang_west::luoyang_west_titian2","luoyang_west::luoyang_west_titian3","luoyang_west::luoyang_west_titian4","luoyang_west::luoyang_west_titian5"],"roomKey":"luoyang_west::luoyang_west_titian1"},{"id":"npc_luoyang_west_water_snake","name":"水蛇","desc":"青灰水蛇伏在渠边湿草中，细信吞吐，鳞片发亮。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_west::luoyang_west_shuiqu"],"roomKey":"luoyang_west::luoyang_west_shuiqu"},{"id":"npc_luoyang_west_wild_dog","name":"流氓","desc":"年轻汉子穿着皱巴巴的青布短褂，头发散乱，嘴角带着轻蔑笑意。手里拎着半截木棍，靴尖沾满干泥，站着时总爱歪肩斜背。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_west::luoyang_west_caopeng","luoyang_west::luoyang_west_tbxiaolu","luoyang_west::luoyang_west_shanjiao"],"roomKey":"luoyang_west::luoyang_west_caopeng"},{"id":"npc_luoyang_west_mountain_bandit","name":"地痞","desc":"矮壮汉子披着发旧的褐布短褂，敞着衣襟，腰间悬着钝头短刀。脸上横肉微颤，手指不停揉捏着一串铜钱，神情十分不善。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_west::luoyang_west_titian6","luoyang_west::luoyang_west_titian7","luoyang_west::luoyang_west_titian8","luoyang_west::luoyang_west_titian9","luoyang_west::luoyang_west_tiangeng","luoyang_west::luoyang_west_kuangeng","luoyang_west::luoyang_west_chageng"],"roomKey":"luoyang_west::luoyang_west_titian6"},{"id":"npc_luoyang_west_farmer","name":"农夫","desc":"农夫穿着褪色的粗布短褂，裤腿卷到膝下，露出晒得发黑的小腿。脸上布满风霜，肩头扛着磨旧的锄头，手背青筋分明，指甲缝里塞着未洗净的泥土。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_west::luoyang_west_mingju","luoyang_west::luoyang_west_mingfang"],"roomKey":"luoyang_west::luoyang_west_mingju"},{"id":"npc_luoyang_west_cowherd","name":"牛倌","desc":"牛倌是个结实的青年，穿着半旧的褐布褂，腰间缠着草绳。头发被汗水打湿贴在额前，手里攥着一根细竹鞭，草鞋边缘沾满干草和牛棚里的泥。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_west::luoyang_west_niupeng"],"roomKey":"luoyang_west::luoyang_west_niupeng"},{"id":"npc_luoyang_west_temple_keeper","name":"庙祝","desc":"庙祝穿着洗得发白的青色道袍，发髻用木簪束起，衣袖沾着香灰。面容清瘦，短须微白，左手拈着旧念珠，右手提着一盏小小的油灯。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_west::luoyang_west_chenghuangmiao"],"roomKey":"luoyang_west::luoyang_west_chenghuangmiao"},{"id":"npc_luoyang_west_traveler","name":"歇脚商人","desc":"商人戴着旧斗笠，青布长衫外罩一件沾灰的短褂，脚边放着木箱。脸色略显疲惫，嘴边留着短须，腰间挂着钱袋，箱角还系着两串褪色的铜铃。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_west::luoyang_west_wangduting"],"roomKey":"luoyang_west::luoyang_west_wangduting"},{"id":"npc_luoyang_west_grain_keeper","name":"看粮人","desc":"看粮人身材壮实，穿一件土黄短褂，腰间别着木尺与麻绳。两颊晒得通红，眼角有深深纹路，手掌厚实粗糙，衣襟上粘着几粒未拍掉的谷壳。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_west::luoyang_west_gudui"],"roomKey":"luoyang_west::luoyang_west_gudui"},{"id":"npc_luoyang_gate_guard","name":"城门守卫","desc":"守卫身穿半旧札甲，腰悬横刀，长枪笔直立在身旁。面容严肃，靴面擦得发亮，目光始终扫着来往行人。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang::luoyang_luoyang_dongchengmen","luoyang::luoyang_luoyang_xichengmen","luoyang::luoyang_luoyang_nanchengmen","luoyang::luoyang_luoyang_beichengmen"],"roomKey":"luoyang::luoyang_luoyang_dongchengmen"},{"id":"npc_luoyang_constable","name":"巡城捕快","desc":"捕快穿着皂色短褂，腰系革带，佩刀的鲨鱼皮鞘磨得发白。眉眼锐利，步子沉稳，手中还攥着一根乌木火签。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang::luoyang_qingshi_dongjie_2","luoyang::luoyang_qingshi_xijie_2","luoyang::luoyang_qingshi_nanjie_2","luoyang::luoyang_qingshi_beijie_2"],"roomKey":"luoyang::luoyang_qingshi_dongjie_2"},{"id":"npc_luoyang_vegetable_vendor","name":"菜贩","desc":"菜贩裹着靛蓝头巾，粗布围裙上沾着水珠和菜叶。面庞圆润，手指粗短，正把青菜平码在竹筐里，嗓门十分响亮。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_shucaitan"],"roomKey":"luoyang::luoyang_shucaitan"},{"id":"npc_luoyang_butcher","name":"肉铺掌柜","desc":"肉铺掌柜穿着油渍斑斑的白麻短褂，袖口卷到手肘，露出粗壮手臂。脸色红润，腰间挂着磨刀石，砧板边摆着一把宽背剔骨刀。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_roupu"],"roomKey":"luoyang::luoyang_roupu"},{"id":"npc_luoyang_bun_seller","name":"包子铺老板","desc":"老板身形微胖，穿着被蒸气熏得发白的褐布褂，额上总挂着汗珠。圆脸带笑，双手戴着厚布套，正掀开冒着热气的蒸笼。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_baozipu"],"roomKey":"luoyang::luoyang_baozipu"},{"id":"npc_luoyang_general_storekeeper","name":"周万福","desc":"周万福经营杂货铺，戴着方巾，身穿深褐长衫，衣襟上一粒算盘珠也不见。瘦脸留着短须，手里拨着小算盘，指甲修得整整齐齐。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_zahuopu"],"roomKey":"luoyang::luoyang_zahuopu"},{"id":"npc_luoyang_stallholder","name":"杂货摊贩","desc":"摊贩穿灰布短褂，肩上搭着旧毛巾，脚边堆着零碎货包。鼻梁高挺，眼神灵活，腰间挂着一串铜钱，开口前总先露出三分笑。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_zahuotan"],"roomKey":"luoyang::luoyang_zahuotan"},{"id":"npc_luoyang_pawnbroker","name":"金不换","desc":"金不换经营洛阳典当行，穿一袭藏青长衫，指上戴着乌木扳指，面色白净而少有表情。鼻梁上架着细框木镜，身前摆着账簿，抬眼时透出精明。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_diandanghang"],"roomKey":"luoyang::luoyang_diandanghang"},{"id":"npc_luoyang_bank_clerk","name":"钱万贯","desc":"钱万贯在洛阳钱庄管账，穿深青长衫，衣领扣得严实，腰间垂着钥匙串。面容清瘦，手指修长，指腹因常年拨算盘而微微发硬。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_qianzhuang"],"roomKey":"luoyang::luoyang_luoyang_qianzhuang"},{"id":"npc_luoyang_jeweler","name":"聚宝阁掌柜","desc":"掌柜衣着华贵却不张扬，墨色长袍的袖口绣着暗纹。下颌修着短须，目光温和而细，手上戴着一枚碧玉戒指，指间带着淡淡檀香。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_jubao_ge"],"roomKey":"luoyang::luoyang_jubao_ge"},{"id":"npc_luoyang_embroiderer","name":"绣庄掌柜","desc":"绣庄掌柜穿一件藕荷色长衫，衣角绣着细密云纹，发髻用银簪固定。面容秀气，指尖套着铜制顶针，案上摊着尚未收线的锦帕。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_zhuanghuaxiu_zhuang"],"roomKey":"luoyang::luoyang_zhuanghuaxiu_zhuang"},{"id":"npc_luoyang_rouge_vendor","name":"胭脂铺掌柜","desc":"掌柜穿浅绯色布衫，鬓边收拾得一丝不乱，袖中飘出淡淡花香。眉眼细长，嘴角总含着笑，手里捧着几只描金的小瓷盒。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_yanzhi_pu"],"roomKey":"luoyang::luoyang_yanzhi_pu"},{"id":"npc_luoyang_bookseller","name":"方敬之","desc":"方敬之经营洛阳书肆，穿月白长衫，须发修剪得齐整，袖口染着些许墨色。面容清癯，鼻梁上架着木镜，手中正用软布轻拂一册线装书。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_shusi"],"roomKey":"luoyang::luoyang_luoyang_shusi"},{"id":"npc_luoyang_tea_master","name":"许三娘","desc":"许三娘是洛阳茶馆的掌柜，穿着深青色对襟衫，外罩一件干净的棉布围裙。她三十来岁，眉眼利落，鬓边别着一支银簪，手腕上戴着旧银镯；说话不高，却能把满堂客人的动静都听进耳里。","gender":"女","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_chaguan"],"roomKey":"luoyang::luoyang_luoyang_chaguan"},{"id":"npc_luoyang_restaurant_keeper","name":"酒楼掌柜","desc":"掌柜穿墨绿长袍，腰间系着雪白围布，发髻梳得整齐。面容富态，手指戴着银戒，举手投足间带着生意人的圆融和从容。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_zuiyue_jiulou"],"roomKey":"luoyang::luoyang_zuiyue_jiulou"},{"id":"npc_luoyang_waiter","name":"店小二","desc":"年轻伙计穿灰白短褂，肩头搭着半旧白布巾，跑动时衣摆轻快。眉眼机灵，额前碎发被热气打湿，腰间的铜钱串不时作响。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang::luoyang_zuiyue_jiulou","luoyang::luoyang_zuiyue_jiulou2","luoyang::luoyang_baima_kezhan"],"roomKey":"luoyang::luoyang_zuiyue_jiulou"},{"id":"npc_luoyang_innkeeper","name":"客栈掌柜","desc":"客栈掌柜身穿青布长衫，腰佩一串房牌钥匙，胡须打理得很利落。面容和气，眼神却总在客人的行囊与脚步间不着痕迹地打量。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_baima_kezhan"],"roomKey":"luoyang::luoyang_baima_kezhan"},{"id":"npc_luoyang_blacksmith","name":"铁匠","desc":"铁匠赤着粗壮的手臂，黑布围裙上布满焦痕，额前汗水混着炭灰。方脸浓眉，掌中握着铁钳，臂膀与虎口满是常年打铁留下的硬茧。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_minfang5"],"roomKey":"luoyang::luoyang_minfang5"},{"id":"npc_luoyang_carpenter","name":"木匠","desc":"木匠穿着被木屑染浅的褐布短褂，耳后夹着一支短铅笔。面色温厚，手掌宽大，腰间的木尺与刨刀碰撞时发出轻微声响。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_mugongpu"],"roomKey":"luoyang::luoyang_mugongpu"},{"id":"npc_luoyang_dyer","name":"染坊掌柜","desc":"染坊掌柜穿深蓝短褂，袖口与指尖都染着洗不掉的靛色。颧骨微高，目光专注，腰间挂着剪刀，身后晾着一排仍滴水的布匹。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_minfang7"],"roomKey":"luoyang::luoyang_minfang7"},{"id":"npc_luoyang_pharmacist","name":"孙伯年","desc":"孙伯年是洛阳药堂的主人，穿青灰长衫，发间插着木簪，衣袖沾着几片干枯草叶。面色略黄，双目有神，腰间挂着小药囊，指甲边缘染着浅褐药汁。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_yaotang"],"roomKey":"luoyang::luoyang_luoyang_yaotang"},{"id":"npc_luoyang_medicine_apprentice","name":"药童","desc":"药童穿着略大的青布小褂，袖子挽到手肘，怀里抱着药包。脸颊稚嫩，额上有汗，手指上沾着药末，走动时总格外小心。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_yaotang2"],"roomKey":"luoyang::luoyang_luoyang_yaotang2"},{"id":"npc_luoyang_instructor","name":"武馆教头","desc":"教头年近四旬，穿洗得发白的练功褂，腰束旧皮带，肩背宽阔。浓眉下双目沉稳，右掌满是厚茧，立着时自有练家子的扎实劲。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_wuguan"],"roomKey":"luoyang::luoyang_luoyang_wuguan"},{"id":"npc_luoyang_disciple","name":"武馆弟子","desc":"少年穿青灰练功褂，袖口卷到手肘，额上挂着汗珠。脸上尚有稚气，双手却牢牢握着木刀，脚下马步站得十分认真。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang::luoyang_lianggongfang","luoyang::luoyang_leitai"],"roomKey":"luoyang::luoyang_lianggongfang"},{"id":"npc_luoyang_escort_chief","name":"韩大成","desc":"韩大成是洛阳镖局的总镖头，穿一身黑色劲装，外罩半旧皮甲，背脊挺直如枪。面容刚毅，鬓边微霜，腰悬厚背刀，手背上留着一道褪白的旧伤。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luoyang_biaoju"],"roomKey":"luoyang::luoyang_luoyang_biaoju"},{"id":"npc_luoyang_escort","name":"赵三河","desc":"赵三河是镖局里常走近路的镖师，穿青色劲装，腰系宽皮带，脚踏厚底快靴。肩头搭着护镖用的皮绳，目光警醒，手一直不离腰间短刀。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_biaoju_damen"],"roomKey":"luoyang::luoyang_biaoju_damen"},{"id":"npc_luoyang_station_master","name":"驿丞","desc":"驿丞穿着深色公服，衣襟系得端正，腰间挂着小印囊。面容清瘦，眼下略有青影，手中握着一册行程簿，靴面上还沾着马厩的干草。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_minfang2"],"roomKey":"luoyang::luoyang_minfang2"},{"id":"npc_luoyang_groom","name":"马夫","desc":"马夫穿褐色棉袄，头上裹着旧布巾，肩背宽厚。脸被风霜磨得粗糙，手里攥着发亮的马刷，靴面上还沾着新鲜的马粪泥。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_majiuc"],"roomKey":"luoyang::luoyang_majiuc"},{"id":"npc_luoyang_captain","name":"捕头","desc":"捕头身着整洁皂服，腰间佩刀，胸前别着铜制腰牌。鹰钩鼻下留着短须，双目锐利，站在堂前时神情不怒自威。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_fuya_datang"],"roomKey":"luoyang::luoyang_fuya_datang"},{"id":"npc_luoyang_clerk","name":"书吏","desc":"书吏穿着洗旧的青色长衫，头发束得整整齐齐，袖口常沾着墨迹。脸色白净，手指细长，怀里夹着几卷文书，走路时脚步轻而急。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_fuya_qianting"],"roomKey":"luoyang::luoyang_fuya_qianting"},{"id":"npc_luoyang_jailer","name":"狱卒","desc":"狱卒穿黑色短褂，腰间挂着一串铁钥匙，靴底沉重。面色阴沉，颧骨突出，手中拎着木棍，衣袖上带着一股潮湿陈旧的气味。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_jail"],"roomKey":"luoyang::luoyang_jail"},{"id":"npc_luoyang_gang_leader","name":"范七爷","desc":"范七爷是洛帮帮主，穿暗红劲装，外罩黑缎马甲，指上戴着乌木扳指。面容方正，目光沉静，腰间悬着短刀，衣角却不染半点尘土。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_luobang"],"roomKey":"luoyang::luoyang_luobang"},{"id":"npc_luoyang_gang_member","name":"洛帮弟子","desc":"帮众穿深灰短褂，腰间扎着黑布带，背脊挺得笔直。年轻脸上带着几分桀骜，靴筒里藏着短匕，见人时目光先扫过对方双手。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang::luoyang_luobang","luoyang::luoyang_yuanmen"],"roomKey":"luoyang::luoyang_luobang"},{"id":"npc_luoyang_house_guard","name":"王宅护院","desc":"护院穿靛青短打，腰束牛皮带，脚下是厚底快靴。国字脸晒得黝黑，眉骨高起，双臂结实，右手始终搭在齐眉棍旁。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_wangzhai_damen"],"roomKey":"luoyang::luoyang_wangzhai_damen"},{"id":"npc_luoyang_lady_manager","name":"杜四娘","desc":"杜四娘主持暖春楼的事务，穿一身裁剪合体的墨紫长衫，发髻收得妥帖，衣襟上佩着小巧银牌。面容温和，眼底却十分清明，腕间玉镯随步子轻轻相碰。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang::luoyang_nuanchunlou","luoyang::luoyang_nuanchunlou2"],"roomKey":"luoyang::luoyang_nuanchunlou"},{"id":"npc_luoyang_gambling_keeper","name":"摇金楼掌柜","desc":"掌柜穿金线滚边的深褐长袍，拇指上套着一只白玉扳指。圆脸带笑，眼神却不轻易停留，身前摆着一副磨得温润的象牙骰子。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_yaojinlou"],"roomKey":"luoyang::luoyang_yaojinlou"},{"id":"npc_luoyang_prefect_shen_weqing","name":"王守正","desc":"洛阳知府王守正年逾五旬，身着绯色官袍，腰悬白玉带钩，乌纱帽下鬓发已见银丝。他面容清癯，眉眼沉静，案前摆着朱笔与卷宗；说话不疾不徐，目光却能将堂下众人的神色看得分明。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_fuya_datang"],"roomKey":"luoyang::luoyang_fuya_datang"},{"id":"npc_luoyang_adviser","name":"师爷","desc":"师爷穿一身洗得发白的青色长衫，头发梳得一丝不乱，鼻梁上架着细框木镜。面容清瘦，指甲修得整齐，指间常夹着一支细毫笔；案上堆着分类齐整的案卷与便笺。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_juanzongshi"],"roomKey":"luoyang::luoyang_juanzongshi"},{"id":"npc_luoyang_master_wang","name":"王老爷","desc":"王老爷身材肥硕，穿一件暗纹绸缎长袍，腰间束着宽宽的玉带，十根手指上戴着两枚金戒。圆脸油润，双下颌随着说话微微颤动，手中常捏着一把紫檀折扇，身上带着浓重的熏香。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_qiantang"],"roomKey":"luoyang::luoyang_qiantang"},{"id":"npc_luoyang_guild_registrar","name":"何长庚","desc":"何长庚掌管聚义厅的帮会文牒，穿一身浆洗干净的青布长衫，腰间挂着一串印钥。面容端正，短须修得整齐，左手总按着登记簿，右手握着朱笔；他专司新帮派的登记、审核与立约。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang::luoyang_juyiting"],"roomKey":"luoyang::luoyang_juyiting"},{"id":"npc_luoyang_east_peach_thief","name":"采桃贼","desc":"灰衣小贼背着布袋，腰插短镰，脸上带着慌张神色。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_east::luoyang_east_taoshu1","luoyang_east::luoyang_east_taoshu2","luoyang_east::luoyang_east_taoshu3","luoyang_east::luoyang_east_taoshu4","luoyang_east::luoyang_east_ljxiaojing"],"roomKey":"luoyang_east::luoyang_east_taoshu1"},{"id":"npc_luoyang_east_poacher","name":"盗猎贼","desc":"褐衣盗猎贼背着兽夹，手提短弓，靴上沾满湿草。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_east::luoyang_east_meihua1","luoyang_east::luoyang_east_meihua2","luoyang_east::luoyang_east_meihua3","luoyang_east::luoyang_east_meihua4","luoyang_east::luoyang_east_meihuahu","luoyang_east::luoyang_east_meihualing"],"roomKey":"luoyang_east::luoyang_east_meihua1"},{"id":"npc_luoyang_east_fugitive","name":"逃犯","desc":"破衣逃犯握着缺口短刀，眼神凶狠，脸颊带着旧伤。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_east::luoyang_east_caodi","luoyang_east::luoyang_east_plmuwu","luoyang_east::luoyang_east_kujing"],"roomKey":"luoyang_east::luoyang_east_caodi"},{"id":"npc_luoyang_east_road_robber","name":"截道贼","desc":"黑巾贼人横握短棍，守在路旁，目光专盯往来香客。","gender":"男","status":"planning","allowMultiple":true,"roomKeys":["luoyang_east::luoyang_east_yanshipo","luoyang_east::luoyang_east_jueanting"],"roomKey":"luoyang_east::luoyang_east_yanshipo"},{"id":"npc_luoyang_east_sauce_owner","name":"唐二娘","desc":"唐二娘经营东郊酱园，穿靛蓝布衫，袖口系得紧紧的，指尖染着深褐酱色。她身材结实，眉眼爽利，腰间挂着一串坛盖钥匙，衣襟上带着黄豆发酵后的咸香。","gender":"女","status":"planning","allowMultiple":false,"roomKeys":["luoyang_east::luoyang_east_jiangyuan"],"roomKey":"luoyang_east::luoyang_east_jiangyuan"},{"id":"npc_luoyang_east_tea_vendor","name":"罗老倌","desc":"罗老倌守着路边茶摊，穿洗旧的褐布短褂，肩上搭着白布巾。脸庞被风吹得通红，手提长嘴铜壶，脚边摆着几张低矮木凳，眼角总带着和气的笑纹。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_east::luoyang_east_chatan"],"roomKey":"luoyang_east::luoyang_east_chatan"},{"id":"npc_luoyang_east_shrine_keeper","name":"梁成礼","desc":"梁成礼是忠义祠的祠祝，穿一身半旧青衫，衣襟上沾着香灰。面容清瘦，短须微白，左手拈着旧念珠，右手提着一盏小油灯，话语不多却记得每一位来客。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_east::luoyang_east_zhongyici"],"roomKey":"luoyang_east::luoyang_east_zhongyici"},{"id":"npc_luoyang_east_troupe_leader","name":"焦满堂","desc":"焦满堂带着一班散戏子走江湖，穿绛色短褂，腰间系着布带，脸上还残着淡淡油彩。身形瘦削，嗓音洪亮，手里拿着一面小铜锣，笑起来露出两颗黄牙。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_east::luoyang_east_xitai"],"roomKey":"luoyang_east::luoyang_east_xitai"},{"id":"npc_luoyang_east_tower_keeper","name":"守塔老人","desc":"老人穿一件浆洗得发白的灰布长衫，头发花白，背脊微驼，手中拄着枣木杖。脸上皱纹很深，双眼却依旧清亮，腰间挂着一串通往凌云塔的旧铜钥匙。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":["luoyang_east::luoyang_east_lingyun1"],"roomKey":"luoyang_east::luoyang_east_lingyun1"},{"id":"npc_training_dummy","name":"练功木人","desc":"一具木制人形靶，关节装有铜制机括。","gender":"不详","status":"planning","allowMultiple":false,"roomKeys":["daohua::liangongfang"],"roomKey":"daohua::liangongfang"},{"id":"npc_stray_dog_field_a","name":"流浪野犬","desc":"一条黄毛野犬，肋骨外露，左耳缺角。","gender":"不详","status":"planning","allowMultiple":false,"roomKeys":["daohua::daotian2"],"roomKey":"daohua::daotian2"},{"id":"npc_stray_dog_field_b","name":"流浪野犬","desc":"一条黑背野犬，皮毛结块，右眼带疤。","gender":"不详","status":"planning","allowMultiple":false,"roomKeys":["daohua::daotian2"],"roomKey":"daohua::daotian2"},{"id":"npc_blackwind_searcher_tunnel","name":"黑风寨搜山匪","desc":"黑巾蒙面的山匪，提刀沿暗道搜寻血迹。","gender":"男","status":"planning","allowMultiple":false,"roomKeys":[],"roomKey":""}],"marks":[{"id":"mark_msr5ojk8_c6bo3","roomKey":"daohua::daotian2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msr5ontr_5wbei","roomKey":"daohua::daotian","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msr5otb3_usb43","roomKey":"daohua::daotian3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msr5qtiv_caiof","roomKey":"daohua::tupo","type":"副本点","status":"待处理","note":"无"},{"id":"mark_msr6e7ug_oah9f","roomKey":"daohua::guanmucong","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msr6ecy6_5kpfc","roomKey":"daohua::shanjianxiaolu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msr6ega0_432t1","roomKey":"daohua::shanjianxiaolu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrditc4_ne5az","roomKey":"woniu::niujiaofeng","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdiumd_cw8t7","roomKey":"woniu::songguo2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdiwjj_o0cuo","roomKey":"woniu::songguo1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdq9yn_jkzbv","roomKey":"woniu::yingzuiyan","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqbb6_acrro","roomKey":"woniu::yunshanlin1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqcok_vj9vw","roomKey":"woniu::yunshanlin2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqdtl_mmg1v","roomKey":"woniu::niujiling","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqfja_t8bot","roomKey":"woniu::woniuling","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqi7b_1wye5","roomKey":"woniu::shitouping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqkwm_9jee2","roomKey":"woniu::shandao2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqonl_xcgfq","roomKey":"woniu::yunshanlin4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdqpta_5d5fh","roomKey":"woniu::yunshanlin3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr1qc_5r3oa","roomKey":"taoxishan::taoxishan_taoshu5","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr2u1_reb94","roomKey":"taoxishan::taoxishan_taoshu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr41g_90qte","roomKey":"taoxishan::taoxishan_taoshu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr55r_h8by3","roomKey":"taoxishan::taoxishan_taoshu4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr6l1_nx2mn","roomKey":"taoxishan::taoxishan_taoshu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr7vp_wwkcn","roomKey":"taoxishan::taoxishan_huangcaojing","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdr95b_15ef7","roomKey":"taoxishan::taoxishan_huangtupo","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdra8p_8gojd","roomKey":"taoxishan::taoxishan_qiqu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrc0v_pcm78","roomKey":"taoxishan::taoxishan_qiqu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrde8_lifhf","roomKey":"taoxishan::taoxishan_qiqu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrip2_t3pyh","roomKey":"taoxishan::taoxishan_suishigudao1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrjvl_5zsvy","roomKey":"taoxishan::taoxishan_shitaijie2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrkwn_esvru","roomKey":"taoxishan::taoxishan_liushu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrlum_cwktd","roomKey":"taoxishan::taoxishan_liushu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrmom_3jvua","roomKey":"taoxishan::taoxishan_liushu5","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrnka_4eyc1","roomKey":"taoxishan::taoxishan_liushu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdroow_xenyw","roomKey":"taoxishan::taoxishan_liushu4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrqdr_b9cw7","roomKey":"taoxishan::taoxishan_lzkongdi","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrrfv_rbjup","roomKey":"taoxishan::taoxishan_suishigudao2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrvij_k467t","roomKey":"xiangmazhai::xiangmazhai_nibalu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrwp9_u9dl1","roomKey":"xiangmazhai::xiangmazhai_zhaimen","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrxo1_lz3h5","roomKey":"xiangmazhai::xiangmazhai_lianwuping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdrz60_0zyos","roomKey":"xiangmazhai::xiangmazhai_shuangmaping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds0nq_duqk6","roomKey":"xiangmazhai::xiangmazhai_qianxi","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds1ns_8w9ud","roomKey":"xiangmazhai::xiangmazhai_shuangguang2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds2pa_iocz4","roomKey":"xiangmazhai::xiangmazhai_suishilu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds40k_2l1qn","roomKey":"xiangmazhai::xiangmazhai_huotoupeng","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds5lg_oxd7h","roomKey":"xiangmazhai::xiangmazhai_dufang","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds6p8_vrksm","roomKey":"xiangmazhai::xiangmazhai_suishilu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds8io_hne9x","roomKey":"xiangmazhai::xiangmazhai_zawucang","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrds9x3_fvowt","roomKey":"xiangmazhai::xiangmazhai_bingjiaku","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdsaxc_abw4u","roomKey":"xiangmazhai::xiangmazhai_zhengshan","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdsbzo_hwubb","roomKey":"xiangmazhai::xiangmazhai_suishilu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdsczp_17jlu","roomKey":"xiangmazhai::xiangmazhai_suishilu4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdse55_5r67u","roomKey":"xiangmazhai::xiangmazhai_zhaizhuwu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdsfbg_wxlz7","roomKey":"xiangmazhai::xiangmazhai_maocaowu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdshuw_jho95","roomKey":"xiangmazhai::xiangmazhai_shuangguang1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdsjeq_h60bi","roomKey":"xiangmazhai::xiangmazhai_nibalu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdskwx_ei4g8","roomKey":"xiangmazhai::xiangmazhai_jianlou","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdsm9w_qbb8p","roomKey":"xiangmazhai::xiangmazhai_xpmj","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdtfan_k0zlp","roomKey":"sanqingshan::sanqingshan_linjiancaoping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdtgj2_sfdiz","roomKey":"sanqingshan::sanqingshan_luanshidui","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdthm0_vlg8w","roomKey":"sanqingshan::sanqingshan_shanmulin3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdtikn_d4fms","roomKey":"sanqingshan::sanqingshan_taijitan","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdtjtl_549j1","roomKey":"sanqingshan::sanqingshan_shanmulin2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdtl0b_uf2mw","roomKey":"sanqingshan::sanqingshan_shanmulin1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdtlyh_6u5xz","roomKey":"sanqingshan::sanqingshan_shitai","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdu1pe_8wso8","roomKey":"xuanyi::xuanyi_xy_zhulin4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdu2sc_lk0na","roomKey":"xuanyi::xuanyi_xy_zhulin2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdu3un_s6xi7","roomKey":"xuanyi::xuanyi_xy_zhulin1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdu4xe_ymv0m","roomKey":"xuanyi::xuanyi_xy_zhulin3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdu6kz_wblz6","roomKey":"xuanyi::xuanyi_xy_shanlu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduc3i_odvov","roomKey":"sanqingshan::sanqingshan_ybzhandao2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdud7x_9cpyd","roomKey":"sanqingshan::sanqingshan_ybzhandao1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduedg_ujvsn","roomKey":"sanqingshan::sanqingshan_ziweiya","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdufj3_ian5m","roomKey":"sanqingshan::sanqingshan_tongyou1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduh5t_29vee","roomKey":"sanqingshan::sanqingshan_tongyou2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdunzg_5pwg9","roomKey":"luoyang_west::luoyang_west_shanjiao","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdup8g_e9gkc","roomKey":"luoyang_west::luoyang_west_shuiqu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduqbm_ss3z0","roomKey":"luoyang_west::luoyang_west_titian2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdurmh_eqpq4","roomKey":"luoyang_west::luoyang_west_tiangeng","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdusje_4dfat","roomKey":"luoyang_west::luoyang_west_kuangeng","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdutlq_g0l0g","roomKey":"luoyang_west::luoyang_west_chageng","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduull_s4c5f","roomKey":"luoyang_west::luoyang_west_titian6","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduvl6_i68dq","roomKey":"luoyang_west::luoyang_west_titian4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduwq8_jiv41","roomKey":"luoyang_west::luoyang_west_titian7","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduxpv_5k4x4","roomKey":"luoyang_west::luoyang_west_caopeng","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduyqq_chk9d","roomKey":"luoyang_west::luoyang_west_titian9","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrduzx1_5e4t1","roomKey":"luoyang_west::luoyang_west_tbxiaolu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdv10e_3r8gc","roomKey":"luoyang_west::luoyang_west_titian8","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdv2ag_dqpui","roomKey":"luoyang_west::luoyang_west_titian3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdv3e1_2836n","roomKey":"luoyang_west::luoyang_west_titian5","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdv4sg_vel9y","roomKey":"luoyang_west::luoyang_west_titian1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvb2p_mxlyy","roomKey":"luoyang_south::luoyang_south_songshu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvc7q_ps3g5","roomKey":"luoyang_south::luoyang_south_songshu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvedv_xfrjy","roomKey":"luoyang_south::luoyang_south_songshu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdviux_q94d3","roomKey":"luoyicun::luoyicun_caodi","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvjur_wxsit","roomKey":"luoyicun::luoyicun_weicaoze4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvky4_e617u","roomKey":"luoyicun::luoyicun_weicaoze2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvobs_2nr04","roomKey":"luoyicun::luoyicun_weicaoze1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvpdx_dzwao","roomKey":"luoyicun::luoyicun_weicaoze3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvsyo_3o73g","roomKey":"shanmianya::shanmianya_zhandao3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvtzc_ejim6","roomKey":"shanmianya::shanmianya_zhandao2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvv8y_eiex0","roomKey":"shanmianya::shanmianya_zhandao1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvwgq_nfouv","roomKey":"shanmianya::shanmianya_shiku","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvxf3_o9n94","roomKey":"shanmianya::shanmianya_dongnei","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdvyio_6au9s","roomKey":"shanmianya::shanmianya_yabianlu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdw0au_23avr","roomKey":"shanmianya::shanmianya_tiaoshilu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdw1cy_p42mz","roomKey":"shanmianya::shanmianya_shanbi","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdw2cl_7dgwd","roomKey":"shanmianya::shanmianya_shiji","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdw3py_l736w","roomKey":"shanmianya::shanmianya_yading","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdw843_wo31q","roomKey":"shanmianya::shanmianya_caodian1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdw98q_4vrdz","roomKey":"shanmianya::shanmianya_caodian2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwa7x_t584b","roomKey":"shanmianya::shanmianya_caodian4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwbdl_at8kj","roomKey":"shanmianya::shanmianya_caodian6","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwcq4_xzhtc","roomKey":"shanmianya::shanmianya_caodian3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwdvl_jrvl9","roomKey":"shanmianya::shanmianya_caodian5","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwfau_0wxe1","roomKey":"shanmianya::shanmianya_caodian7","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwggi_yt2hz","roomKey":"shanmianya::shanmianya_caowu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwkdj_p2k2g","roomKey":"shanmianya::shanmianya_muyangpo","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwlgd_qmlix","roomKey":"shanmianya::shanmianya_caodi1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwp9s_v6c5i","roomKey":"shanmianya::shanmianya_tiaoshilu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdwrwt_p37u6","roomKey":"shanmianya::shanmianya_polu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx1nn_6o86a","roomKey":"chatianao::chatianao_xiaojing4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx2tc_59gra","roomKey":"chatianao::chatianao_chatian5","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx3u6_da1c1","roomKey":"chatianao::chatianao_xiaojing3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx4x5_zn9ri","roomKey":"chatianao::chatianao_chatian4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx6ai_622ky","roomKey":"chatianao::chatianao_xiaojing6","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx883_quza4","roomKey":"chatianao::chatianao_xiaojing5","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdx9ga_45wf3","roomKey":"chatianao::chatianao_chatian6","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxalj_k8j8u","roomKey":"chatianao::chatianao_chatian3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxbps_dhios","roomKey":"chatianao::chatianao_nonghu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxu5h_wbead","roomKey":"luoyang_east::luoyang_east_taoshu4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxvd9_yejug","roomKey":"luoyang_east::luoyang_east_taoshu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxwjb_ymhc3","roomKey":"luoyang_east::luoyang_east_ljxiaojing","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxxma_qkxpv","roomKey":"luoyang_east::luoyang_east_taoshu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdxyk9_cy3ec","roomKey":"luoyang_east::luoyang_east_taoshu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy1c8_534ck","roomKey":"luoyang_east::luoyang_east_meihua1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy2a7_t90kd","roomKey":"luoyang_east::luoyang_east_meihuahu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy38l_2ld5w","roomKey":"luoyang_east::luoyang_east_meihua2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy46q_iioyq","roomKey":"luoyang_east::luoyang_east_meihualing","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy59a_9fvit","roomKey":"luoyang_east::luoyang_east_meihua4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy65s_463gf","roomKey":"luoyang_east::luoyang_east_meihua3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy73y_taseu","roomKey":"luoyang_east::luoyang_east_caodi","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdy9by_vkv98","roomKey":"luoyang_east::luoyang_east_plmuwu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyaiv_79bq8","roomKey":"luoyang_east::luoyang_east_kujing","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyiry_0zzby","roomKey":"luoyang_east::luoyang_east_yanshipo","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyjpx_k71up","roomKey":"luoyang_east::luoyang_east_jueanting","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyu4p_nyuwk","roomKey":"luoyang_north::luoyang_north_sangye1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyv0z_db7qn","roomKey":"luoyang_north::luoyang_north_sangye3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyvxx_fzz6e","roomKey":"luoyang_north::luoyang_north_sangye4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdywzn_y5mno","roomKey":"luoyang_north::luoyang_north_sangye2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdyy1c_ujcb4","roomKey":"luoyang_north::luoyang_north_tupo","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdz37l_hc4pu","roomKey":"luoyang_north::luoyang_north_ycxiaodao3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdz49p_oycuo","roomKey":"luoyang_north::luoyang_north_ycxiaodao2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdz567_vul7a","roomKey":"luoyang_north::luoyang_north_ycxiaodao4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdz673_a7ab6","roomKey":"luoyang_north::luoyang_north_ycxiaodao1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzbo5_wof0w","roomKey":"hongfenggu::hongfenggu_hfjing3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzcqi_4suks","roomKey":"hongfenggu::hongfenggu_hfjing2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzdqy_ilz6o","roomKey":"hongfenggu::hongfenggu_yingfenghu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzeud_qlm8q","roomKey":"hongfenggu::hongfenggu_fengyuting","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzfvt_zu6ai","roomKey":"hongfenggu::hongfenggu_luofengping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzgyd_idcbp","roomKey":"hongfenggu::hongfenggu_hfjing1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzi54_c47lo","roomKey":"hongfenggu::hongfenggu_fengyelin","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msrdzjwu_ththv","roomKey":"hongfenggu::hongfenggu_fengzhenping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre5lwz_puobg","roomKey":"litian::shuitian4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre5n1d_kaj15","roomKey":"litian::shuitian3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre5o45_1lgjz","roomKey":"litian::shuitian2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre5q6q_1x6ec","roomKey":"litian::shuitian1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre5rbc_y3kss","roomKey":"litian::gurongshu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre6451_qblmp","roomKey":"wuyue::wuyue_wy_jianxinhu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre658e_sfogw","roomKey":"wuyue::wuyue_wy_songshu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre668n_ynbaq","roomKey":"wuyue::wuyue_wy_songshu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre66yh_fd8cb","roomKey":"wuyue::wuyue_wy_songshu4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre682a_15g18","roomKey":"wuyue::wuyue_wy_mxquan","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre69cb_ba7pq","roomKey":"wuyue::wuyue_wy_qiqulu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre6ah5_u0o9w","roomKey":"wuyue::wuyue_wy_qiqulu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre6dqn_h81qh","roomKey":"wuyue::wuyue_wy_songshu3","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre71gl_c3z7t","roomKey":"luoyang_south::luoyang_south_shibanlu2","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre76s2_j3ih8","roomKey":"luoyang_south::luoyang_south_suishilu1","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre77um_fwbfp","roomKey":"luoyang_south::luoyang_south_songshu4","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre7i5g_kz62t","roomKey":"luoyinsi::luoyinsi_shijie","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre7jeg_cyr5g","roomKey":"luoyinsi::luoyinsi_darongshu","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre7khm_ndubt","roomKey":"luoyinsi::luoyinsi_kongping","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre7ljy_ph2hs","roomKey":"luoyinsi::luoyinsi_gujing","type":"战斗点","status":"待处理","note":"无"},{"id":"mark_msre7mxk_ia2zt","roomKey":"luoyinsi::luoyinsi_tujie","type":"战斗点","status":"待处理","note":"无"}],"routes":[],"tasks":[{"id":"dh_m01","title":"荒坡初醒","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第一幕·荒坡来客","summary":"出生后与樵夫交谈，学习查看房间、移动与交谈。","routeRooms":["daohua::tupo2"],"npcs":["樵夫"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m02","title":"山庄投帖","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第一幕·荒坡来客","summary":"前往灵溪山庄，与陆正阳交谈并学习任务追踪。","routeRooms":["daohua::tupo2","daohua::zashulin3","daohua::zashulin1","daohua::zashulin2","daohua::qingcaopin","daohua::shanzhuang"],"npcs":["陆正阳"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m03","title":"一纸引荐","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第一幕·荒坡来客","summary":"由陆正阳引荐，前往练功房拜见田师傅。","routeRooms":["daohua::shanzhuang","daohua::zhengting","daohua::houyuan","daohua::liangongfang"],"npcs":["陆正阳","田师傅"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m04","title":"一壶稻花烧","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"向李满仓购买稻花烧，再交给田师傅。","routeRooms":["daohua::liangongfang","daohua::houyuan","daohua::zhengting","daohua::shanzhuang","daohua::qingcaopin","daohua::xiaojiedao","daohua::tiejiangpu","daohua::xiaojiedao","daohua::qingcaopin","daohua::shanzhuang","daohua::zhengting","daohua::houyuan","daohua::liangongfang"],"npcs":["田师傅","李满仓"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m05","title":"九门有别","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"学习九门根基武学至一级。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅"],"changes":"基础奇门完成首次学习，但不参与本章套路主修六选一。","category":"主线","repeat":"一次性"},{"id":"dh_m06","title":"择一而精","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"选择一项主修，并将对应套路根基练至十级。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m07","title":"一息一步","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"将基础内功与基础轻功提升至十级。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m08","title":"根骨由心","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"完成一次四维分配，累计投入三点自由点。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m09","title":"有招方成武","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"将入门套路、养元诀与燕行步练至十级。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m10","title":"招随意动","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"激发三门普通武学并装备对应练习装备。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m11","title":"木人试招","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第二幕·先立根基","summary":"挑战并战胜练功木人一次。","routeRooms":["daohua::liangongfang"],"npcs":["田师傅","练功木人"],"changes":"练功木人为练功房常驻安全教学对象，不产生普通击杀奖励。","category":"主线","repeat":"一次性"},{"id":"dh_m12","title":"管事有托","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"与山庄管事交谈，取得山庄药包。","routeRooms":["daohua::xiangfang"],"npcs":["山庄管事"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m13","title":"药到村中","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"将山庄药包交给老村长。","routeRooms":["daohua::xiangfang","daohua::houyuan","daohua::zhengting","daohua::shanzhuang","daohua::qingcaopin","daohua::xiaojiedao","daohua::xiaojiedao2","daohua::xiaolu4","daohua::xiaolu5","daohua::cunzhangjia"],"npcs":["山庄管事","老村长"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m14","title":"稻田犬患","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"在稻田②击败两只流浪野犬，再向老村长复命。","routeRooms":["daohua::cunzhangjia","daohua::xiaolu5","daohua::xiaolu4","daohua::xiaojiedao2","daohua::xiaojiedao","daohua::qingcaopin","daohua::daotian","daohua::daotian2","daohua::daotian","daohua::qingcaopin","daohua::xiaojiedao","daohua::xiaojiedao2","daohua::xiaolu4","daohua::xiaolu5","daohua::cunzhangjia"],"npcs":["老村长","流浪野犬"],"changes":"两只流浪野犬为稻田②常驻刷新。","category":"主线","repeat":"一次性"},{"id":"dh_m15","title":"旧物换钱","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"向李满仓回收破损犬牙。","routeRooms":["daohua::daotian2","daohua::daotian","daohua::qingcaopin","daohua::xiaojiedao","daohua::tiejiangpu"],"npcs":["李满仓"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m16","title":"庄主问学","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"回到灵溪山庄，向陆正阳复述田师傅所教。","routeRooms":["daohua::tiejiangpu","daohua::xiaojiedao","daohua::qingcaopin","daohua::shanzhuang"],"npcs":["陆正阳"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m17","title":"亭中一课","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"听取讲课与托管说明并解锁挂机活动，可当场查看或以后再听。","routeRooms":["daohua::liangting"],"npcs":["秦师傅"],"changes":"两种选择均可完成教学，不要求等待挂机周期。","category":"主线","repeat":"一次性"},{"id":"dh_m18","title":"山庄常差","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第三幕·初试身手","summary":"向山庄管事了解稻花村重复差事。","routeRooms":["daohua::xiangfang"],"npcs":["山庄管事"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m19","title":"村中生事","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第四幕·村中生事","summary":"前往矮屋，向张阿婆询问村中异状。","routeRooms":["daohua::shanzhuang","daohua::qingcaopin","daohua::xiaojiedao","daohua::xiaojiedao2","daohua::xiaojiedao3","daohua::shaiguchang","daohua::cunkou","daohua::mingfang3"],"npcs":["陆正阳","张阿婆"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m20","title":"村口搜寻","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第四幕·村中生事","summary":"循线索从村口进入山间，抵达破庙。","routeRooms":["daohua::mingfang3","daohua::cunkou","daohua::tulu","daohua::shanjianxiaolu5","daohua::shanjianxiaolu4","daohua::guanmucong","daohua::shanjianxiaolu3","daohua::shanjianxiaolu2","daohua::shanjianxiaolu","daohua::pomiao"],"npcs":["张阿婆"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m21","title":"破庙血迹","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第四幕·村中生事","summary":"在破庙完成三处环境线索调查。","routeRooms":["daohua::pomiao"],"npcs":[],"changes":"三处调查完成后自动完成。","category":"主线","repeat":"一次性"},{"id":"dh_m22","title":"回报异状","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第四幕·村中生事","summary":"先向张阿婆出示染血断箭，再将破庙异状回报陆正阳。","routeRooms":["daohua::pomiao","daohua::shanjianxiaolu","daohua::shanjianxiaolu2","daohua::shanjianxiaolu3","daohua::guanmucong","daohua::shanjianxiaolu4","daohua::shanjianxiaolu5","daohua::tulu","daohua::cunkou","daohua::mingfang3","daohua::cunkou","daohua::shaiguchang","daohua::xiaojiedao3","daohua::xiaojiedao2","daohua::xiaojiedao","daohua::qingcaopin","daohua::shanzhuang"],"npcs":["张阿婆","陆正阳"],"changes":"染血断箭只向张阿婆出示，任务完成时移除。","category":"主线","repeat":"一次性"},{"id":"dh_m23","title":"佛后有风","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第五幕·暗道救人","summary":"返回破庙开启暗道，并在暗道⑩找到负伤的胡老樵。","routeRooms":["daohua::shanzhuang","daohua::qingcaopin","daohua::xiaojiedao","daohua::xiaojiedao2","daohua::xiaojiedao3","daohua::shaiguchang","daohua::cunkou","daohua::tulu","daohua::shanjianxiaolu5","daohua::shanjianxiaolu4","daohua::guanmucong","daohua::shanjianxiaolu3","daohua::shanjianxiaolu2","daohua::shanjianxiaolu","daohua::pomiao","daohua::andao1","daohua::andao2","daohua::andao3","daohua::andao4","daohua::andao10"],"npcs":["陆正阳","胡老樵"],"changes":"破庙至暗道①为条件出口；发现后写入永久剧情标记。","category":"主线","repeat":"一次性"},{"id":"dh_m24","title":"偏房寻药","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第五幕·暗道救人","summary":"击败搜山匪，取得伤药与换防木牌，并检查暗锁木门。","routeRooms":["daohua::andao10","daohua::andao4","daohua::andao5","daohua::andao6","daohua::pianfang"],"npcs":["黑风寨搜山匪"],"changes":"搜山匪为任务专属生成；暗锁只能检查，不能从偏房进入操练场。","category":"主线","repeat":"一次性"},{"id":"dh_m25","title":"人在眼前","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第五幕·暗道救人","summary":"返回暗道⑩救治胡老樵，脱险后回报陆正阳。","routeRooms":["daohua::pianfang","daohua::andao6","daohua::andao5","daohua::andao4","daohua::andao10","daohua::andao4","daohua::andao3","daohua::andao2","daohua::andao1","daohua::pomiao","daohua::shanjianxiaolu","daohua::shanjianxiaolu2","daohua::shanjianxiaolu3","daohua::guanmucong","daohua::shanjianxiaolu4","daohua::shanjianxiaolu5","daohua::tulu","daohua::cunkou","daohua::shaiguchang","daohua::xiaojiedao3","daohua::xiaojiedao2","daohua::xiaojiedao","daohua::qingcaopin","daohua::shanzhuang"],"npcs":["胡老樵","陆正阳"],"changes":"胡老樵常驻体隐藏，暗道内生成受伤剧情体；救回后恢复常驻体。","category":"主线","repeat":"一次性"},{"id":"dh_m26","title":"旧寨余人","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第五幕·暗道救人","summary":"回到土坡①，向李狗蛋出示换防木牌。","routeRooms":["daohua::shanzhuang","daohua::qingcaopin","daohua::daotian","daohua::daotian3","daohua::xibianxiaolu1","daohua::aishiqiao","daohua::tupo"],"npcs":["李狗蛋"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m27","title":"寨门之外","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第五幕·暗道救人","summary":"登记黑风寨副本入口，解锁组队任务。","routeRooms":["daohua::tupo","daohua::heilinzhaimen"],"npcs":["李狗蛋"],"changes":"开放区域重要组队任务 dh_g01。","category":"主线","repeat":"一次性"},{"id":"dh_m28","title":"渡口来信","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第六幕·渡口来信","summary":"向陆正阳交回换防木牌，完成黑风寨与犁田渡话题。","routeRooms":["daohua::heilinzhaimen","daohua::tupo","daohua::aishiqiao","daohua::xibianxiaolu1","daohua::daotian3","daohua::daotian","daohua::qingcaopin","daohua::shanzhuang"],"npcs":["陆正阳"],"changes":"","category":"主线","repeat":"一次性"},{"id":"dh_m29","title":"江湖路远","chapterId":"main_daohua_chapter_01","chapter":"稻花风起","act":"第六幕·渡口来信","summary":"前往稻花村驿站乘车，携引荐信抵达犁田渡。","routeRooms":["daohua::shanzhuang","daohua::qingcaopin","daohua::xiaojiedao","daohua::xiaojiedao2","daohua::xiaojiedao3","daohua::dhc_yizhan","litian::qingshilu8"],"npcs":["陆正阳","车夫"],"changes":"经驿站车夫触发区域转移；引荐信不消耗，抵达后完成并切换章节。","category":"主线","repeat":"一次性"}],"combatSimulation":{"schemaVersion":1,"activeScenarioId":"scenario_default_duel","scenarios":[{"schemaVersion":1,"id":"scenario_default_duel","name":"同级基础对战","seed":"jiuzhou-2026","allowAllyOverflow":true,"formula":{"profile":"current_safe","hitLevelRate":0.007,"hitOffset":0.1,"hitMin":0.05,"hitMax":0.95,"critLevelRate":0.001,"critOffset":0.4,"critMin":0.05,"critMax":0.75,"critMultiplier":2,"parryLevelRate":0.05,"parryScale":0.2,"parryMin":0,"parryMax":0.5,"parryDamageMultiplier":0.2,"baseDamage":30,"baseDamagePerLevel":0.3,"externalDefenseConstant":80,"internalDefenseConstant":70,"fixedDamageMultiplier":1.5,"levelPositiveDivisor":200,"levelNegativeDivisor":250,"levelFactorMin":0.1,"levelFactorMax":3,"varianceMin":0.95,"varianceMax":1.05,"varianceSteps":11,"protectionMultipliers":[1,0.75,0.5],"minDamage":1,"attackIntervalMin":0.4,"attackIntervalMax":8,"offhandMultiplierMax":0.75,"shieldMaxHpMultiplier":2,"energyReturnChance":0.05,"energyReturnRatio":0.02,"gcd":1,"tickSeconds":0.05,"maxDuration":180,"maxEvents":100000},"units":[{"id":"ally_swordsman","name":"自己","team":"ally","isSelf":true,"position":"front_center","type":"player","level":10,"maxHp":1100,"maxMp":330,"externalAttack":180,"internalAttack":110,"externalDefense":95,"internalDefense":95,"hit":135,"dodge":120,"crit":150,"antiCrit":115,"parry":105,"attackSpeedBonus":0.08,"offhandDamageMultiplier":0.48,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1.05,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"sword_seven","weaponType":"sword","name":"七星剑","interval":2.2,"range":2,"breakLayers":0,"power":1.15,"externalPower":5,"internalPower":5,"externalRatio":70,"internalRatio":30,"area":"single","targetCount":1,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":true,"presetId":"sword_short","weaponType":"sword","name":"鱼肠短剑","interval":1.6,"range":2,"breakLayers":0,"power":0.72,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":1,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[{"id":"action_ally_swordsman_1_jinghong_sword","presetId":"jinghong_sword","presetRevision":1,"presentationId":"martial-jinghong-sword","martialArtId":"sim_liuyun_sword","martialArtName":"流云剑法","martialType":"routine","rootType":"sword","roleTags":["攻击","单体","突进"],"weaponUsage":"main","name":"惊鸿一剑","enabled":true,"auto":true,"priority":20,"kind":"damage","releaseType":"instant","castTime":0,"recovery":0.35,"cooldown":5.5,"mpCost":16,"power":1.42,"externalPower":0,"internalPower":0,"fixedValue":0,"percentMax":0,"externalRatio":100,"internalRatio":0,"minRange":1,"maxRange":3,"ignoreDistance":false,"breakLayers":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true,"rescue":false,"targetPolicy":""},{"id":"action_ally_swordsman_2_cloud_piercing_sword","presetId":"cloud_piercing_sword","presetRevision":1,"presentationId":"martial-cloud-piercing-sword","martialArtId":"sim_liuyun_sword","martialArtName":"流云剑法","martialType":"routine","rootType":"sword","roleTags":["攻击","群体","直列"],"weaponUsage":"main","name":"穿云剑","enabled":true,"auto":true,"priority":25,"kind":"damage","releaseType":"instant","castTime":0,"recovery":0.55,"cooldown":8,"mpCost":28,"power":1.12,"externalPower":0,"internalPower":0,"fixedValue":0,"percentMax":0,"externalRatio":100,"internalRatio":0,"minRange":1,"maxRange":4,"ignoreDistance":false,"breakLayers":1,"area":"column","targetCount":3,"secondaryMultiplier":0.72,"canCrit":true,"canParry":true,"rescue":false,"targetPolicy":""},{"id":"action_ally_swordsman_3_meteor_chasing_moon","presetId":"meteor_chasing_moon","presetRevision":1,"presentationId":"martial-meteor-chasing-moon","martialArtId":"sim_fleeting_step","martialArtName":"飞星步","martialType":"lightness","rootType":"lightness","roleTags":["攻击","单体","轻功"],"weaponUsage":"none","name":"流星赶月","enabled":true,"auto":true,"priority":19,"kind":"damage","releaseType":"instant","castTime":0,"recovery":0.4,"cooldown":8,"mpCost":28,"power":1.45,"externalPower":0,"internalPower":0,"fixedValue":0,"percentMax":0,"externalRatio":100,"internalRatio":0,"minRange":1,"maxRange":5,"ignoreDistance":true,"breakLayers":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true,"rescue":false,"targetPolicy":""}]},{"id":"enemy_e0fdbf20","name":"黑衣人（主输出）","team":"enemy","isSelf":false,"position":"middle_center","type":"npc","level":10,"maxHp":1030,"maxMp":340,"externalAttack":218,"internalAttack":76,"externalDefense":75,"internalDefense":80,"hit":150,"dodge":120,"crit":180,"antiCrit":102,"parry":85,"attackSpeedBonus":0.1,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1.195,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"blade_ghost","weaponType":"blade","name":"鬼头刀","interval":3.2,"range":2,"breakLayers":0,"power":1.55,"externalPower":14,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":1,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"blade_willow","weaponType":"blade","name":"柳叶刀","interval":2.05,"range":2,"breakLayers":0,"power":0.9,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":1,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[{"id":"action_enemy_e0fdbf20_1_overlord_cleave","presetId":"overlord_cleave","presetRevision":1,"presentationId":"martial-overlord-cleave","martialArtId":"sim_baisheng_blade","martialArtName":"百胜刀法","martialType":"routine","rootType":"blade","roleTags":["攻击","单体","重击"],"weaponUsage":"main","name":"霸王斩","enabled":true,"auto":true,"priority":16,"kind":"damage","releaseType":"cast","castTime":0.7,"recovery":0.9,"cooldown":10,"mpCost":32,"power":2.08,"externalPower":16,"internalPower":0,"fixedValue":0,"percentMax":0,"externalRatio":100,"internalRatio":0,"minRange":1,"maxRange":2,"ignoreDistance":false,"breakLayers":1,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true,"rescue":false,"targetPolicy":""},{"id":"action_enemy_e0fdbf20_2_gale_blade_sweep","presetId":"gale_blade_sweep","presetRevision":1,"presentationId":"martial-gale-blade-sweep","martialArtId":"sim_baisheng_blade","martialArtName":"百胜刀法","martialType":"routine","rootType":"blade","roleTags":["攻击","群体","横排"],"weaponUsage":"main","name":"狂风横斩","enabled":true,"auto":true,"priority":24,"kind":"damage","releaseType":"instant","castTime":0,"recovery":0.7,"cooldown":8.5,"mpCost":30,"power":1.18,"externalPower":0,"internalPower":0,"fixedValue":0,"percentMax":0,"externalRatio":100,"internalRatio":0,"minRange":1,"maxRange":3,"ignoreDistance":false,"breakLayers":0,"area":"row","targetCount":3,"secondaryMultiplier":0.72,"canCrit":true,"canParry":true,"rescue":false,"targetPolicy":""},{"id":"action_enemy_e0fdbf20_3_falling_sun_blade","presetId":"falling_sun_blade","presetRevision":1,"presentationId":"martial-falling-sun-blade","martialArtId":"sim_sand_blade","martialArtName":"朔风刀法","martialType":"routine","rootType":"blade","roleTags":["攻击","群体","前阵"],"weaponUsage":"main","name":"落日沉沙","enabled":true,"auto":true,"priority":28,"kind":"damage","releaseType":"instant","castTime":0,"recovery":0.85,"cooldown":11,"mpCost":38,"power":1.32,"externalPower":0,"internalPower":0,"fixedValue":0,"percentMax":0,"externalRatio":100,"internalRatio":0,"minRange":1,"maxRange":3,"ignoreDistance":false,"breakLayers":1,"area":"frontline","targetCount":3,"secondaryMultiplier":0.78,"canCrit":true,"canParry":true,"rescue":false,"targetPolicy":""}]},{"id":"enemy_88a47420","name":"亡命剑徒","team":"enemy","isSelf":false,"position":"middle_left","type":"npc","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"enemy_09e53b4d","name":"绿林刀匪","team":"enemy","isSelf":false,"position":"front_left","type":"npc","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"blade","name":"刀","interval":2.6,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"enemy_b34803ee","name":"响马鞭手","team":"enemy","isSelf":false,"position":"front_right","type":"npc","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"whip","name":"鞭","interval":2.8,"range":3,"breakLayers":1,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"enemy_170be360","name":"叛门剑徒","team":"enemy","isSelf":false,"position":"middle_right","type":"npc","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"ally_49bee632","name":"飞蝗石客","team":"ally","isSelf":false,"position":"middle_right","type":"player","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"dart","name":"暗器","interval":2.2,"range":5,"breakLayers":1,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"ally_cd889348","name":"红衣鞭客","team":"ally","isSelf":false,"position":"back_right","type":"player","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"whip","name":"鞭","interval":2.8,"range":3,"breakLayers":1,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"ally_e162361f","name":"青索鞭客","team":"ally","isSelf":false,"position":"back_center","type":"player","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"whip","name":"鞭","interval":2.8,"range":3,"breakLayers":1,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"ally_4e1522d7","name":"行脚剑师","team":"ally","isSelf":false,"position":"back_left","type":"player","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]},{"id":"ally_68a9099b","name":"银针侠士","team":"ally","isSelf":false,"position":"middle_left","type":"player","level":10,"maxHp":600,"maxMp":200,"externalAttack":100,"internalAttack":50,"externalDefense":70,"internalDefense":70,"hit":100,"dodge":100,"crit":100,"antiCrit":100,"parry":100,"attackSpeedBonus":0,"offhandDamageMultiplier":0.5,"energyReturnChanceBonus":0,"energyReturnRatioBonus":0,"outgoingDamageMultiplier":1,"incomingDamageMultiplier":1,"outgoingHealingMultiplier":1,"incomingHealingMultiplier":1,"targetPolicy":"frontline","lockedTargetId":"","stunned":false,"silenced":false,"basicBlocked":false,"mainHand":{"enabled":true,"presetId":"","weaponType":"dart","name":"暗器","interval":2.2,"range":5,"breakLayers":1,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"offHand":{"enabled":false,"presetId":"","weaponType":"sword","name":"剑","interval":2.4,"range":2,"breakLayers":0,"power":1,"externalPower":0,"internalPower":0,"externalRatio":100,"internalRatio":0,"area":"single","targetCount":3,"secondaryMultiplier":0.7,"canCrit":true,"canParry":true},"actions":[]}]}]},"updatedAt":"2026-08-25T02:33:30.974Z","exportedAt":"2026-08-25T02:33:31.678Z"}</script>
 
   <script>
     (() => {
       const root = document.getElementById('jiuzhou-map-atlas');
       const select = root.querySelector('#atlas-map-select');
+      const worldMapButton = root.querySelector('#world-map-button');
+      const viewTitle = root.querySelector('#atlas-view-title');
+      const roomLegend = root.querySelector('#room-legend');
+      const worldLegend = root.querySelector('#world-legend');
       const viewport = root.querySelector('.viewport');
       const roomLocator = root.querySelector('#room-locator');
       const svg = root.querySelector('#atlas-svg');
@@ -453,6 +540,7 @@ body { box-sizing: border-box; }</style>
       const exportPlanningButton = root.querySelector('#export-planning');
       const importPlanningButton = root.querySelector('#import-planning');
       const planningSaveStatus = root.querySelector('#planning-save-status');
+      const planningSaveNotice = root.querySelector('#planning-save-notice');
       const panels = Object.fromEntries([...root.querySelectorAll('.panel')].map(p=>[p.id.replace('panel-',''),p]));
       const layerInputs = {
         npc:root.querySelector('#layer-npc'), mark:root.querySelector('#layer-mark'), route:root.querySelector('#layer-route')
@@ -472,6 +560,15 @@ body { box-sizing: border-box; }</style>
       const FILE_HANDLE_DB = 'jiuzhou-map-planning-files-v1';
       const FILE_HANDLE_KEY = 'planning-file';
       const MARK_LABELS_PINNED_KEY = 'jiuzhou-map-mark-labels-pinned-v1';
+      const COMBAT_SCHEMA_VERSION = 1;
+      const PLANNING_LOADED_EVENT = 'mud:planning-loaded';
+      const COMBAT_STORE_CHANGED_EVENT = 'mud:combat-store-changed';
+      const COMBAT_TRANSIENT_KEYS = new Set([
+        'runtime','log','logs','commandLog','commands','events','timeline','snapshots','lastSnapshot',
+        'result','results','batchResult','batchResults','stats','statistics',
+        'summary','summaries','winner','endReason','eventCount','duration',
+        'startedAt','finishedAt','elapsed','time','status','isRunning','paused'
+      ]);
       const directionNames = {
         north:'北',south:'南',east:'东',west:'西',northeast:'东北',northwest:'西北',southeast:'东南',southwest:'西南',
         up:'上',down:'下',northup:'北上',northdown:'北下',southup:'南上',southdown:'南下',
@@ -483,19 +580,25 @@ body { box-sizing: border-box; }</style>
       ]);
       const markTypes = ['剧情点','任务点','副本点','战斗点','奖励点','待补内容','普通备注'];
       const markTypeClasses = {'剧情点':'story','任务点':'task','副本点':'dungeon','战斗点':'combat','奖励点':'reward','待补内容':'missing','普通备注':'note','多标记':'multi'};
+      const WORLD_VIEW_KEY = '__world__';
       let currentMap = 'daohua';
+      let currentView = 'region';
       let dragState = null;
       let activeTab = 'room';
       let selectedRoomKey = '';
       let routeStart = '';
       let routeEnd = '';
       let currentRoute = [];
+      let activeTaskId = '';
       let draggedNpcId = '';
       let pendingNpcMove = null;
       const npcSectionOpen = {unplaced:true,placed:true};
+      let hasStoredPlanning = false;
       let planning = loadPlanning();
       let exportState = loadExportState();
       let planningFileHandle = null;
+      let planningSaveNoticeTimer = 0;
+      let nativeSaveTimer = 0;
       let locatorTimer = 0;
       let selectedMarkType = markTypes[0];
       let markLabelsPinned = (()=>{try{return localStorage.getItem(MARK_LABELS_PINNED_KEY)==='1';}catch(_){return false;}})();
@@ -640,27 +743,199 @@ body { box-sizing: border-box; }</style>
         option.value=key; option.textContent=maps[key].name; select.appendChild(option);
       });
 
+      // 世界地图使用独立的地理布局：位置表达区域之间的设定方位，轮廓面积表达区域的相对地理规模。
+      // 每个区域的具体外形由其真实房间节点与内部连接自动生成；房间数量仅作为辅助信息，不参与轮廓尺寸计算。
+      const worldMap = {
+        name:'九州世界地图', width:2050, height:1500, compass:[1940,90],
+        desc:'全区域相对方位、地理规模与连接关系总览。点击区域进入对应房间地图。'
+      };
+      const worldRegions = {
+        daohua:{x:170,y:710,w:210,h:140,kind:'plain',size:'中型'},
+        woniu:{x:390,y:630,w:180,h:145,kind:'mountain',size:'中型'},
+        litian:{x:600,y:620,w:220,h:170,kind:'water',size:'大型'},
+        taoxishan:{x:600,y:380,w:210,h:170,kind:'mountain',size:'大型'},
+        shuangxicun:{x:400,y:330,w:170,h:120,kind:'water',size:'小型'},
+        wuyue:{x:250,y:170,w:220,h:185,kind:'mountain',size:'大型'},
+        xiangmazhai:{x:650,y:230,w:170,h:120,kind:'mountain',size:'小型'},
+        luoyang_west:{x:840,y:500,w:220,h:170,kind:'plain',size:'大型'},
+        luoyang:{x:1080,y:500,w:170,h:130,kind:'city',size:'中型'},
+        luoyang_north:{x:1080,y:360,w:210,h:135,kind:'plain',size:'中型'},
+        cangfengji:{x:1080,y:170,w:170,h:120,kind:'plain',size:'小型'},
+        hongfenggu:{x:850,y:320,w:200,h:150,kind:'mountain',size:'中型'},
+        daozong:{x:800,y:90,w:200,h:160,kind:'mountain',size:'大型'},
+        luoyang_east:{x:1310,y:520,w:220,h:150,kind:'plain',size:'大型'},
+        shaolin:{x:1570,y:350,w:200,h:170,kind:'mountain',size:'大型'},
+        luoyang_south:{x:1080,y:700,w:220,h:145,kind:'plain',size:'大型'},
+        luoyicun:{x:1120,y:900,w:200,h:150,kind:'plain',size:'中型'},
+        shanmianya:{x:1340,y:820,w:200,h:180,kind:'mountain',size:'大型'},
+        chatianao:{x:870,y:1120,w:190,h:150,kind:'mountain',size:'中型'},
+        luoyinsi:{x:870,y:840,w:170,h:125,kind:'mountain',size:'小型'},
+        gusu:{x:1250,y:1130,w:210,h:170,kind:'water',size:'大型'},
+        hanshansi:{x:1510,y:1020,w:180,h:150,kind:'mountain',size:'中型'},
+        luopanshanzhuang:{x:1020,y:1350,w:210,h:150,kind:'plain',size:'中型'},
+        sanqingshan:{x:600,y:900,w:220,h:190,kind:'mountain',size:'大型'},
+        xuanyi:{x:620,y:1210,w:200,h:170,kind:'mountain',size:'大型'},
+        tangmen:{x:300,y:960,w:200,h:180,kind:'mountain',size:'大型'},
+        shier:{x:260,y:1240,w:180,h:160,kind:'mountain',size:'中型'},
+        ceshi:{x:1900,y:1380,w:170,h:105,kind:'special',size:'特殊'}
+      };
+
       const roomKey=(mapKey,nodeId)=>`${mapKey}::${nodeId}`;
       const splitRoomKey=key=>{const i=key.indexOf('::');return [key.slice(0,i),key.slice(i+2)];};
+      const daohuaTask=(id,title,act,summary,routeRooms=[],npcs=[],changes='')=>({id,title,chapterId:'main_daohua_chapter_01',chapter:'稻花风起',act,summary,routeRooms,npcs,changes,category:'主线',repeat:'一次性'});
+      // 稻花村第一章样板：字段与路线取自《01-稻花村主线-稻花风起》章节策划稿。
+      const defaultTasks=[
+        daohuaTask('dh_m01','荒坡初醒','第一幕·荒坡来客','出生后与樵夫交谈，学习查看房间、移动与交谈。',['daohua::tupo2'],['樵夫']),
+        daohuaTask('dh_m02','山庄投帖','第一幕·荒坡来客','前往灵溪山庄，与陆正阳交谈并学习任务追踪。',['daohua::tupo2','daohua::zashulin3','daohua::zashulin1','daohua::zashulin2','daohua::qingcaopin','daohua::shanzhuang'],['陆正阳']),
+        daohuaTask('dh_m03','一纸引荐','第一幕·荒坡来客','由陆正阳引荐，前往练功房拜见田师傅。',['daohua::shanzhuang','daohua::zhengting','daohua::houyuan','daohua::liangongfang'],['陆正阳','田师傅']),
+        daohuaTask('dh_m04','一壶稻花烧','第二幕·先立根基','向李满仓购买稻花烧，再交给田师傅。',['daohua::liangongfang','daohua::houyuan','daohua::zhengting','daohua::shanzhuang','daohua::qingcaopin','daohua::xiaojiedao','daohua::tiejiangpu','daohua::xiaojiedao','daohua::qingcaopin','daohua::shanzhuang','daohua::zhengting','daohua::houyuan','daohua::liangongfang'],['田师傅','李满仓']),
+        daohuaTask('dh_m05','九门有别','第二幕·先立根基','学习九门根基武学至一级。',['daohua::liangongfang'],['田师傅'],'基础奇门完成首次学习，但不参与本章套路主修六选一。'),
+        daohuaTask('dh_m06','择一而精','第二幕·先立根基','选择一项主修，并将对应套路根基练至十级。',['daohua::liangongfang'],['田师傅']),
+        daohuaTask('dh_m07','一息一步','第二幕·先立根基','将基础内功与基础轻功提升至十级。',['daohua::liangongfang'],['田师傅']),
+        daohuaTask('dh_m08','根骨由心','第二幕·先立根基','完成一次四维分配，累计投入三点自由点。',['daohua::liangongfang'],['田师傅']),
+        daohuaTask('dh_m09','有招方成武','第二幕·先立根基','将入门套路、养元诀与燕行步练至十级。',['daohua::liangongfang'],['田师傅']),
+        daohuaTask('dh_m10','招随意动','第二幕·先立根基','激发三门普通武学并装备对应练习装备。',['daohua::liangongfang'],['田师傅']),
+        daohuaTask('dh_m11','木人试招','第二幕·先立根基','挑战并战胜练功木人一次。',['daohua::liangongfang'],['田师傅','练功木人'],'练功木人为练功房常驻安全教学对象，不产生普通击杀奖励。'),
+        daohuaTask('dh_m12','管事有托','第三幕·初试身手','与山庄管事交谈，取得山庄药包。',['daohua::xiangfang'],['山庄管事']),
+        daohuaTask('dh_m13','药到村中','第三幕·初试身手','将山庄药包交给老村长。',['daohua::xiangfang','daohua::houyuan','daohua::zhengting','daohua::shanzhuang','daohua::qingcaopin','daohua::xiaojiedao','daohua::xiaojiedao2','daohua::xiaolu4','daohua::xiaolu5','daohua::cunzhangjia'],['山庄管事','老村长']),
+        daohuaTask('dh_m14','稻田犬患','第三幕·初试身手','在稻田②击败两只流浪野犬，再向老村长复命。',['daohua::cunzhangjia','daohua::xiaolu5','daohua::xiaolu4','daohua::xiaojiedao2','daohua::xiaojiedao','daohua::qingcaopin','daohua::daotian','daohua::daotian2','daohua::daotian','daohua::qingcaopin','daohua::xiaojiedao','daohua::xiaojiedao2','daohua::xiaolu4','daohua::xiaolu5','daohua::cunzhangjia'],['老村长','流浪野犬'],'两只流浪野犬为稻田②常驻刷新。'),
+        daohuaTask('dh_m15','旧物换钱','第三幕·初试身手','向李满仓回收破损犬牙。',['daohua::daotian2','daohua::daotian','daohua::qingcaopin','daohua::xiaojiedao','daohua::tiejiangpu'],['李满仓']),
+        daohuaTask('dh_m16','庄主问学','第三幕·初试身手','回到灵溪山庄，向陆正阳复述田师傅所教。',['daohua::tiejiangpu','daohua::xiaojiedao','daohua::qingcaopin','daohua::shanzhuang'],['陆正阳']),
+        daohuaTask('dh_m17','亭中一课','第三幕·初试身手','听取讲课与托管说明并解锁挂机活动，可当场查看或以后再听。',['daohua::liangting'],['秦师傅'],'两种选择均可完成教学，不要求等待挂机周期。'),
+        daohuaTask('dh_m18','山庄常差','第三幕·初试身手','向山庄管事了解稻花村重复差事。',['daohua::xiangfang'],['山庄管事']),
+        daohuaTask('dh_m19','村中生事','第四幕·村中生事','前往矮屋，向张阿婆询问村中异状。',['daohua::shanzhuang','daohua::qingcaopin','daohua::xiaojiedao','daohua::xiaojiedao2','daohua::xiaojiedao3','daohua::shaiguchang','daohua::cunkou','daohua::mingfang3'],['陆正阳','张阿婆']),
+        daohuaTask('dh_m20','村口搜寻','第四幕·村中生事','循线索从村口进入山间，抵达破庙。',['daohua::mingfang3','daohua::cunkou','daohua::tulu','daohua::shanjianxiaolu5','daohua::shanjianxiaolu4','daohua::guanmucong','daohua::shanjianxiaolu3','daohua::shanjianxiaolu2','daohua::shanjianxiaolu','daohua::pomiao'],['张阿婆']),
+        daohuaTask('dh_m21','破庙血迹','第四幕·村中生事','在破庙完成三处环境线索调查。',['daohua::pomiao'],[], '三处调查完成后自动完成。'),
+        daohuaTask('dh_m22','回报异状','第四幕·村中生事','先向张阿婆出示染血断箭，再将破庙异状回报陆正阳。',['daohua::pomiao','daohua::shanjianxiaolu','daohua::shanjianxiaolu2','daohua::shanjianxiaolu3','daohua::guanmucong','daohua::shanjianxiaolu4','daohua::shanjianxiaolu5','daohua::tulu','daohua::cunkou','daohua::mingfang3','daohua::cunkou','daohua::shaiguchang','daohua::xiaojiedao3','daohua::xiaojiedao2','daohua::xiaojiedao','daohua::qingcaopin','daohua::shanzhuang'],['张阿婆','陆正阳'],'染血断箭只向张阿婆出示，任务完成时移除。'),
+        daohuaTask('dh_m23','佛后有风','第五幕·暗道救人','返回破庙开启暗道，并在暗道⑩找到负伤的胡老樵。',['daohua::shanzhuang','daohua::qingcaopin','daohua::xiaojiedao','daohua::xiaojiedao2','daohua::xiaojiedao3','daohua::shaiguchang','daohua::cunkou','daohua::tulu','daohua::shanjianxiaolu5','daohua::shanjianxiaolu4','daohua::guanmucong','daohua::shanjianxiaolu3','daohua::shanjianxiaolu2','daohua::shanjianxiaolu','daohua::pomiao','daohua::andao1','daohua::andao2','daohua::andao3','daohua::andao4','daohua::andao10'],['陆正阳','胡老樵'],'破庙至暗道①为条件出口；发现后写入永久剧情标记。'),
+        daohuaTask('dh_m24','偏房寻药','第五幕·暗道救人','击败搜山匪，取得伤药与换防木牌，并检查暗锁木门。',['daohua::andao10','daohua::andao4','daohua::andao5','daohua::andao6','daohua::pianfang'],['黑风寨搜山匪'],'搜山匪为任务专属生成；暗锁只能检查，不能从偏房进入操练场。'),
+        daohuaTask('dh_m25','人在眼前','第五幕·暗道救人','返回暗道⑩救治胡老樵，脱险后回报陆正阳。',['daohua::pianfang','daohua::andao6','daohua::andao5','daohua::andao4','daohua::andao10','daohua::andao4','daohua::andao3','daohua::andao2','daohua::andao1','daohua::pomiao','daohua::shanjianxiaolu','daohua::shanjianxiaolu2','daohua::shanjianxiaolu3','daohua::guanmucong','daohua::shanjianxiaolu4','daohua::shanjianxiaolu5','daohua::tulu','daohua::cunkou','daohua::shaiguchang','daohua::xiaojiedao3','daohua::xiaojiedao2','daohua::xiaojiedao','daohua::qingcaopin','daohua::shanzhuang'],['胡老樵','陆正阳'],'胡老樵常驻体隐藏，暗道内生成受伤剧情体；救回后恢复常驻体。'),
+        daohuaTask('dh_m26','旧寨余人','第五幕·暗道救人','回到土坡①，向李狗蛋出示换防木牌。',['daohua::shanzhuang','daohua::qingcaopin','daohua::daotian','daohua::daotian3','daohua::xibianxiaolu1','daohua::aishiqiao','daohua::tupo'],['李狗蛋']),
+        daohuaTask('dh_m27','寨门之外','第五幕·暗道救人','登记黑风寨副本入口，解锁组队任务。',['daohua::tupo','daohua::heilinzhaimen'],['李狗蛋'],'开放区域重要组队任务 dh_g01。'),
+        daohuaTask('dh_m28','渡口来信','第六幕·渡口来信','向陆正阳交回换防木牌，完成黑风寨与犁田渡话题。',['daohua::heilinzhaimen','daohua::tupo','daohua::aishiqiao','daohua::xibianxiaolu1','daohua::daotian3','daohua::daotian','daohua::qingcaopin','daohua::shanzhuang'],['陆正阳']),
+        daohuaTask('dh_m29','江湖路远','第六幕·渡口来信','前往稻花村驿站乘车，携引荐信抵达犁田渡。',['daohua::shanzhuang','daohua::qingcaopin','daohua::xiaojiedao','daohua::xiaojiedao2','daohua::xiaojiedao3','daohua::dhc_yizhan','litian::qingshilu8'],['陆正阳','车夫'],'经驿站车夫触发区域转移；引荐信不消耗，抵达后完成并切换章节。')
+      ];
+      function ensureTaskTemplate(next) {
+        if (!next.tasks.length) next.tasks=defaultTasks.map(task=>({...task,routeRooms:[...task.routeRooms],npcs:[...task.npcs]}));
+        return next;
+      }
+      ensureTaskTemplate(planning);
       const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,ch=>({
         '&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'
       })[ch]);
       const statusName=status=>status==='implemented'?'已实装':'策划中';
-      function emptyPlanning() { return {version:1,npcs:[],marks:[],routes:[],updatedAt:''}; }
+      const uniqueRoomKeys=keys=>[...new Set((keys||[]).filter(key=>typeof key==='string'&&key))];
+      function normalizeNpc(npc) {
+        const legacyRoomKey=typeof npc?.roomKey==='string'?npc.roomKey:'';
+        const roomKeys=uniqueRoomKeys(Array.isArray(npc?.roomKeys)?npc.roomKeys:(legacyRoomKey?[legacyRoomKey]:[]));
+        const allowMultiple=npc?.allowMultiple===true;
+        const normalizedKeys=allowMultiple?roomKeys:roomKeys.slice(0,1);
+        return {...npc,allowMultiple,roomKeys:normalizedKeys,roomKey:normalizedKeys[0]||''};
+      }
+      function clonePlanningValue(value) {
+        return JSON.parse(JSON.stringify(value));
+      }
+      function sanitizeCombatConfig(value,key='') {
+        if (COMBAT_TRANSIENT_KEYS.has(key)) return undefined;
+        if (Array.isArray(value)) return value.map(item=>sanitizeCombatConfig(item)).filter(item=>item!==undefined);
+        if (!value||typeof value!=='object') return value;
+        const clean={};
+        Object.entries(value).forEach(([childKey,childValue])=>{
+          const normalized=sanitizeCombatConfig(childValue,childKey);
+          if (normalized!==undefined) clean[childKey]=normalized;
+        });
+        return clean;
+      }
+      function normalizeCombatSimulation(source={}) {
+        const raw=source&&typeof source==='object'?source:{};
+        const scenarios=(Array.isArray(raw.scenarios)?raw.scenarios:[])
+          .map(item=>sanitizeCombatConfig(item))
+          .filter(item=>item&&typeof item==='object'&&!Array.isArray(item));
+        const requestedId=typeof raw.activeScenarioId==='string'?raw.activeScenarioId:'';
+        const activeScenarioId=scenarios.some(item=>item.id===requestedId)
+          ?requestedId
+          :(typeof scenarios[0]?.id==='string'?scenarios[0].id:'');
+        return {schemaVersion:COMBAT_SCHEMA_VERSION,activeScenarioId,scenarios};
+      }
+      function planningHasData(value) {
+        return Boolean(value&&(value.npcs?.length||value.marks?.length||value.routes?.length||value.tasks?.length||value.combatSimulation?.scenarios?.length));
+      }
+      function announcePlanningLoaded(source) {
+        window.dispatchEvent(new CustomEvent(PLANNING_LOADED_EVENT,{detail:{
+          source,
+          combatSimulation:clonePlanningValue(planning.combatSimulation)
+        }}));
+      }
+      function normalizePlanning(parsed={}) {
+        return {
+          version:3,
+          npcs:Array.isArray(parsed.npcs)?parsed.npcs.map(normalizeNpc):[],
+          marks:Array.isArray(parsed.marks)?parsed.marks:[],
+          routes:Array.isArray(parsed.routes)?parsed.routes:[],
+          tasks:Array.isArray(parsed.tasks)?parsed.tasks:[],
+          combatSimulation:normalizeCombatSimulation(parsed.combatSimulation),
+          updatedAt:parsed.updatedAt||''
+        };
+      }
+      function npcRoomKeys(npc) {
+        if (Array.isArray(npc?.roomKeys)) return uniqueRoomKeys(npc.roomKeys);
+        return typeof npc?.roomKey==='string'&&npc.roomKey?[npc.roomKey]:[];
+      }
+      const npcHasRoom=(npc,key)=>Boolean(key&&npcRoomKeys(npc).includes(key));
+      function setNpcRoomKeys(npc,keys) {
+        const normalized=uniqueRoomKeys(keys);
+        npc.roomKeys=npc.allowMultiple?normalized:normalized.slice(0,1);
+        npc.roomKey=npc.roomKeys[0]||'';
+      }
+      function emptyPlanning() { return normalizePlanning(); }
 
       function loadPlanning() {
         try {
           const raw=localStorage.getItem(STORAGE_KEY);
           if (!raw) return emptyPlanning();
           const parsed=JSON.parse(raw);
-          return {
-            version:1,
-            npcs:Array.isArray(parsed.npcs)?parsed.npcs:[],
-            marks:Array.isArray(parsed.marks)?parsed.marks:[],
-            routes:Array.isArray(parsed.routes)?parsed.routes:[],
-            updatedAt:parsed.updatedAt||''
-          };
+          if (!Array.isArray(parsed.npcs)||!Array.isArray(parsed.marks)||!Array.isArray(parsed.routes)) return emptyPlanning();
+          hasStoredPlanning=true;
+          return normalizePlanning(parsed);
         } catch (_) { return emptyPlanning(); }
+      }
+
+      async function loadBundledPlanningFallback() {
+        try {
+          const embeddedRaw=root.querySelector('#bundled-planning-data')?.textContent||'';
+          if (!embeddedRaw) throw new Error('缺少内嵌策划数据');
+          let parsed=JSON.parse(embeddedRaw);
+          if (window.location.protocol!=='file:') {
+            try {
+              const response=await fetch(new URL('jiuzhou-planning.json',window.location.href),{cache:'no-store'});
+              if (!response.ok) throw new Error(`HTTP ${response.status}`);
+              parsed=await response.json();
+            } catch (_) {}
+          }
+          if (!Array.isArray(parsed.npcs)||!Array.isArray(parsed.marks)||!Array.isArray(parsed.routes)) throw new Error('格式不完整');
+          const bundledPlanning=normalizePlanning(parsed);
+          // 默认任务模板会在回退判断前注入，不能把它误判成用户已保存的数据。
+          const storedHasData=Boolean(planning.npcs.length||planning.marks.length||planning.routes.length||planning.combatSimulation.scenarios.length);
+          const bundledHasData=Boolean(bundledPlanning.npcs.length||bundledPlanning.marks.length||bundledPlanning.routes.length||bundledPlanning.combatSimulation.scenarios.length);
+          const storedUpdatedAt=planning.updatedAt?new Date(planning.updatedAt).getTime():0;
+          const bundledUpdatedAt=bundledPlanning.updatedAt?new Date(bundledPlanning.updatedAt).getTime():0;
+          if (hasStoredPlanning&&(storedHasData||!bundledHasData||storedUpdatedAt>bundledUpdatedAt)) {
+            announcePlanningLoaded('local-storage');
+            return;
+          }
+          planning=bundledPlanning;
+          exportState={
+            exportedAt:parsed.exportedAt||parsed.updatedAt||'',
+            planningUpdatedAt:parsed.updatedAt||'',
+            fileName:'jiuzhou-planning.json'
+          };
+          renderPanels();
+          renderPlanningSaveStatus();
+          renderCurrentView();
+          announcePlanningLoaded('bundled');
+        } catch (error) {
+          console.warn(`未能读取默认策划数据：${error.message}`);
+        }
       }
 
       function loadExportState() {
@@ -720,7 +995,7 @@ body { box-sizing: border-box; }</style>
       }
 
       function renderPlanningSaveStatus() {
-        const hasData=planning.npcs.length||planning.marks.length||planning.routes.length;
+        const hasData=planningHasData(planning);
         const updatedTime=planning.updatedAt?new Date(planning.updatedAt).getTime():0;
         const backedUpUpdateTime=exportState.planningUpdatedAt?new Date(exportState.planningUpdatedAt).getTime():0;
         const dirty=Boolean(hasData&&(!backedUpUpdateTime||updatedTime>backedUpUpdateTime));
@@ -731,11 +1006,35 @@ body { box-sizing: border-box; }</style>
           <span class="planning-save-times">自动保存：${formatSaveTime(planning.updatedAt)} · 上次保存：${formatSaveTime(exportState.exportedAt)} · 文件：${fileName}</span>`;
       }
 
+      function showPlanningSaveNotice(message,type='success') {
+        clearTimeout(planningSaveNoticeTimer);
+        planningSaveNotice.textContent=message;
+        planningSaveNotice.className=`planning-save-notice ${type} show`;
+        planningSaveNoticeTimer=setTimeout(()=>planningSaveNotice.className='planning-save-notice',4600);
+      }
+
       function savePlanning() {
+        planning.version=3;
+        planning.combatSimulation=normalizeCombatSimulation(planning.combatSimulation);
         planning.updatedAt=new Date().toISOString();
         try { localStorage.setItem(STORAGE_KEY,JSON.stringify(planning)); } catch (_) {}
         renderPanels();
         renderPlanningSaveStatus();
+        queueNativePlanningSave();
+      }
+
+      function queueNativePlanningSave() {
+        if (!window.jiuzhouNative?.savePlanning) return;
+        clearTimeout(nativeSaveTimer);
+        nativeSaveTimer=setTimeout(async()=>{
+          try {
+            const exportedAt=new Date().toISOString();
+            const result=await window.jiuzhouNative.savePlanning(JSON.stringify({...planning,exportedAt},null,2));
+            exportState={exportedAt,planningUpdatedAt:planning.updatedAt||exportedAt,fileName:result.fileName};
+            saveExportState();renderPlanningSaveStatus();
+            showPlanningSaveNotice(`已自动保存到${result.location}：${result.fileName}`);
+          } catch (error) { showPlanningSaveNotice(`自动保存失败：${error.message||'未知错误'}`,'error'); }
+        },700);
       }
 
       function makeId(prefix) {
@@ -749,7 +1048,10 @@ body { box-sizing: border-box; }</style>
         return node?{mapKey,nodeId,node,map:maps[mapKey],meta:roomDetails[mapKey]?.[nodeId]||null}:null;
       }
 
-      function currentSelection() { return roomNode(selectedRoomKey); }
+      function currentSelection() {
+        const selected=roomNode(selectedRoomKey);
+        return selected?.mapKey===currentMap?selected:null;
+      }
 
       function setTab(tab) {
         activeTab=tab;
@@ -757,6 +1059,7 @@ body { box-sizing: border-box; }</style>
         Object.entries(panels).forEach(([key,panel])=>panel.classList.toggle('active',key===tab));
         if (tab==='npc') layerInputs.npc.checked=true;
         if (tab==='mark') layerInputs.mark.checked=true;
+        if (tab==='task') layerInputs.route.checked=true;
         renderPanels();
         renderMap(maps[currentMap]);
       }
@@ -801,12 +1104,19 @@ body { box-sizing: border-box; }</style>
         requestAnimationFrame(()=>requestAnimationFrame(()=>playRoomLocator(mapKey,nodeId)));
       }
 
+      const activeViewKey=()=>currentView==='world'?WORLD_VIEW_KEY:currentMap;
+      const activeCanvas=()=>currentView==='world'?worldMap:maps[currentMap];
+      function renderCurrentView(focusId='') {
+        if (currentView==='world') renderWorldMap();
+        else renderMap(maps[currentMap],focusId);
+      }
+
       function setZoom(next) {
-        const map=maps[currentMap], old=zoomState[currentMap]||1;
+        const map=activeCanvas(), viewKey=activeViewKey(), old=zoomState[viewKey]||1;
         next=Math.max(.3,Math.min(2.2,next));
         const cx=(viewport.scrollLeft+viewport.clientWidth/2)/old;
         const cy=(viewport.scrollTop+viewport.clientHeight/2)/old;
-        zoomState[currentMap]=next;
+        zoomState[viewKey]=next;
         svg.style.width=`${map.width*next}px`;
         svg.style.height=`${map.height*next}px`;
         zoomLabel.value=String(Math.round(next*100));
@@ -817,14 +1127,20 @@ body { box-sizing: border-box; }</style>
       }
 
       function fitMap() {
-        const map=maps[currentMap];
+        const map=activeCanvas(), viewKey=activeViewKey();
         const scale=Math.min((viewport.clientWidth-18)/map.width,(viewport.clientHeight-18)/map.height,1.4);
-        zoomState[currentMap]=Math.max(.3,scale);
-        renderMap(map);
+        zoomState[viewKey]=Math.max(.3,scale);
+        renderCurrentView();
         viewport.scrollLeft=0; viewport.scrollTop=0;
       }
 
       function centerCurrentMap() {
+        if (currentView==='world') {
+          const scale=zoomState[WORLD_VIEW_KEY]||1;
+          viewport.scrollLeft=Math.max(0,worldMap.width*scale/2-viewport.clientWidth/2);
+          viewport.scrollTop=Math.max(0,worldMap.height*scale/2-viewport.clientHeight/2);
+          return;
+        }
         const map=maps[currentMap];
         const target=map.startFocus||map.nodes.find(n=>n.kind.includes('spawn'))?.id;
         if (target) centerNode(currentMap,target);
@@ -835,18 +1151,23 @@ body { box-sizing: border-box; }</style>
         }
       }
 
-      function npcCard(npc) {
-        const location=roomNode(npc.roomKey);
-        const place=location?`${location.map.name} · ${location.node.name}`:'未放置';
+      function npcCard(npc,contextRoomKey='') {
+        const roomKeys=npcRoomKeys(npc);
+        const locations=roomKeys.map(roomNode).filter(Boolean);
+        const preferredKey=npcHasRoom(npc,contextRoomKey)?contextRoomKey:(locations.find(item=>item.mapKey===currentMap)?roomKey(locations.find(item=>item.mapKey===currentMap).mapKey,locations.find(item=>item.mapKey===currentMap).nodeId):roomKeys[0]||'');
+        const location=roomNode(preferredKey);
+        const place=locations.length>1?`已放置 ${locations.length} 个房间${location?` · 当前：${location.map.name} · ${location.node.name}`:''}`:(location?`${location.map.name} · ${location.node.name}`:(roomKeys.length?'房间信息不可用':'未放置'));
         const currentSelected=currentSelection();
         const selected=currentSelected?.mapKey===currentMap?currentSelected:null;
         const locatableClass=location?' locatable':'';
-        const locateAttrs=location?` data-locate-npc="${escapeHtml(npc.id)}" tabindex="0" role="button" aria-label="定位NPC ${escapeHtml(npc.name)}，位于${escapeHtml(place)}" title="点击定位到${escapeHtml(place)}"`:'';
+        const locateAttrs=location?` data-locate-npc="${escapeHtml(npc.id)}" data-locate-room="${escapeHtml(preferredKey)}" tabindex="0" role="button" aria-label="定位NPC ${escapeHtml(npc.name)}，位于${escapeHtml(location.map.name)} · ${escapeHtml(location.node.name)}" title="点击定位到${escapeHtml(location.map.name)} · ${escapeHtml(location.node.name)}"`:'';
+        const inSelected=selected&&npcHasRoom(npc,selectedRoomKey);
+        const placeAction=selected?(npc.allowMultiple?(inSelected?'从当前房间移除':'添加到当前房间'):(inSelected?'已在当前房间':'放到当前房间')):'';
         return `<div class="entity-item${locatableClass}"${locateAttrs} draggable="true" data-npc-id="${escapeHtml(npc.id)}">
           <div class="entity-head"><span><i class="status-dot ${npc.status}"></i><strong>${escapeHtml(npc.name)}</strong></span>
           <button type="button" data-edit-npc="${escapeHtml(npc.id)}">编辑</button></div>
-          <div class="muted">${escapeHtml(npc.gender)} · ${statusName(npc.status)} · ${escapeHtml(place)}</div>
-          <div class="muted">${escapeHtml(npc.desc).slice(0,90)}</div>${selected?`<button type="button" data-place-npc="${escapeHtml(npc.id)}">${npc.roomKey===selectedRoomKey?'已在当前房间':'放到当前房间'}</button>`:''}
+          <div class="muted">${escapeHtml(npc.gender)} · ${statusName(npc.status)}${npc.allowMultiple?' · 允许多个放置':''} · ${escapeHtml(place)}</div>
+          <div class="muted">${escapeHtml(npc.desc).slice(0,90)}</div>${selected?`<button type="button" data-place-npc="${escapeHtml(npc.id)}">${placeAction}</button>`:''}
         </div>`;
       }
 
@@ -858,7 +1179,7 @@ body { box-sizing: border-box; }</style>
         }
         const {mapKey,node,meta}=selected;
         const flags=Object.entries(meta.flags||{}).filter(([,v])=>v).map(([k])=>k).join('、')||'无';
-        const roomNpcs=planning.npcs.filter(n=>n.roomKey===selectedRoomKey);
+        const roomNpcs=planning.npcs.filter(n=>npcHasRoom(n,selectedRoomKey));
         const exits=(meta.exits||[]).map(exit=>{
           const direction=directionNames[exit.direction]||exit.label||'特殊出口';
           const target=roomNode(roomKey(exit.targetMap,exit.targetNode));
@@ -872,7 +1193,7 @@ body { box-sizing: border-box; }</style>
           <div class="button-row"><button type="button" id="copy-room-id">复制房间ID</button><button type="button" id="route-from">设为起点</button><button type="button" id="route-to">设为终点</button></div>
           <h4>描述</h4><div class="room-desc">${escapeHtml(meta.desc)}</div>
           <h4>出口</h4><div class="exit-list">${exits}</div>
-          <h4>策划NPC（${roomNpcs.length}）</h4><div class="entity-list">${roomNpcs.length?roomNpcs.map(npcCard).join(''):'<div class="muted">暂无策划NPC</div>'}</div>`;
+          <h4>策划NPC（${roomNpcs.length}）</h4><div class="entity-list">${roomNpcs.length?roomNpcs.map(npc=>npcCard(npc,selectedRoomKey)).join(''):'<div class="muted">暂无策划NPC</div>'}</div>`;
         panels.room.querySelector('#copy-room-id')?.addEventListener('click',()=>navigator.clipboard?.writeText(meta.sourceId));
         panels.room.querySelector('#route-from')?.addEventListener('click',()=>{routeStart=selectedRoomKey;calculateRoute();setTab('route');});
         panels.room.querySelector('#route-to')?.addEventListener('click',()=>{routeEnd=selectedRoomKey;calculateRoute();setTab('route');});
@@ -883,12 +1204,18 @@ body { box-sizing: border-box; }</style>
       }
 
       function renderNpcPanel() {
-        const unplaced=planning.npcs.filter(n=>!n.roomKey);
-        const placed=planning.npcs.filter(n=>roomNode(n.roomKey)?.mapKey===currentMap);
+        const selected=currentSelection();
+        const selectedCurrentRoomKey=selected?.mapKey===currentMap?selectedRoomKey:'';
+        const unplaced=planning.npcs.filter(n=>{
+          const keys=npcRoomKeys(n);
+          return keys.length===0||(n.allowMultiple&&selectedCurrentRoomKey&&!npcHasRoom(n,selectedCurrentRoomKey));
+        });
+        const unplacedIds=new Set(unplaced.map(n=>n.id));
+        const placed=planning.npcs.filter(n=>!unplacedIds.has(n.id)&&npcRoomKeys(n).some(key=>roomNode(key)?.mapKey===currentMap));
         panels.npc.innerHTML=`<div class="entity-head"><h3>NPC策划</h3><button type="button" id="add-npc">新增NPC</button></div>
           <p class="muted">拖动NPC到地图房间完成放置；拖回下方区域可变为未放置。不会修改游戏文件。</p>
-          <div id="npc-unplaced-drop" class="drop-zone">拖到这里取消房间放置</div>
-          <details class="npc-section" data-npc-section="unplaced" ${npcSectionOpen.unplaced?'open':''}><summary>未放置（${unplaced.length}）</summary><div class="entity-list">${unplaced.map(npcCard).join('')||'<div class="muted">无</div>'}</div></details>
+          <div id="npc-unplaced-drop" class="drop-zone">拖到这里取消全部房间放置</div>
+          <details class="npc-section" data-npc-section="unplaced" ${npcSectionOpen.unplaced?'open':''}><summary>未放置／可继续放置（${unplaced.length}）</summary><div class="entity-list">${unplaced.map(npcCard).join('')||'<div class="muted">无</div>'}</div></details>
           <details class="npc-section" data-npc-section="placed" ${npcSectionOpen.placed?'open':''}><summary>本区域已放置（${placed.length}）</summary><div class="entity-list">${placed.map(npcCard).join('')||'<div class="muted">本区域暂无已放置NPC</div>'}</div></details>`;
         panels.npc.querySelector('#add-npc')?.addEventListener('click',()=>openNpcDialog());
         panels.npc.querySelectorAll('[data-npc-section]').forEach(section=>section.addEventListener('toggle',()=>{
@@ -898,7 +1225,7 @@ body { box-sizing: border-box; }</style>
         const drop=panels.npc.querySelector('#npc-unplaced-drop');
         drop?.addEventListener('dragover',event=>{event.preventDefault();drop.classList.add('over');});
         drop?.addEventListener('dragleave',()=>drop.classList.remove('over'));
-        drop?.addEventListener('drop',event=>{event.preventDefault();drop.classList.remove('over');placeNpc(event.dataTransfer.getData('text/plain')||draggedNpcId,'');});
+        drop?.addEventListener('drop',event=>{event.preventDefault();drop.classList.remove('over');clearNpcPlacements(event.dataTransfer.getData('text/plain')||draggedNpcId);});
       }
 
       function bindNpcCards(scope) {
@@ -911,9 +1238,10 @@ body { box-sizing: border-box; }</style>
         });
         const locateNpc=card=>{
           const npc=planning.npcs.find(item=>item.id===card.dataset.locateNpc);
-          const location=roomNode(npc?.roomKey);
+          const locateRoomKey=card.dataset.locateRoom||npcRoomKeys(npc)[0]||'';
+          const location=roomNode(locateRoomKey);
           if (!location) return;
-          selectedRoomKey=npc.roomKey;
+          selectedRoomKey=locateRoomKey;
           selectRoom(location.mapKey,location.nodeId,true);
         };
         scope.querySelectorAll('[data-locate-npc]').forEach(card=>{
@@ -930,7 +1258,7 @@ body { box-sizing: border-box; }</style>
           event.stopPropagation(); openNpcDialog(button.dataset.editNpc);
         }));
         scope.querySelectorAll('[data-place-npc]').forEach(button=>button.addEventListener('click',event=>{
-          event.stopPropagation();requestPlaceNpc(button.dataset.placeNpc,selectedRoomKey);
+          event.stopPropagation();requestPlaceNpc(button.dataset.placeNpc,selectedRoomKey,true);
         }));
       }
 
@@ -1014,8 +1342,37 @@ body { box-sizing: border-box; }</style>
         }));
       }
 
+      function selectTask(id) {
+        const task=planning.tasks.find(item=>item.id===id); if (!task) return;
+        activeTaskId=id;
+        currentRoute=(task.routeRooms||[]).map(key=>({key,via:'任务路线'}));
+        const first=roomNode(task.routeRooms?.[0]||'');
+        if (first) switchMap(first.mapKey,first.nodeId,true);
+        else { renderPanels(); renderMap(maps[currentMap]); }
+      }
+
+      function renderTaskPanel() {
+        const tasks=planning.tasks.filter(task=>task.chapterId==='main_daohua_chapter_01');
+        const selected=tasks.find(task=>task.id===activeTaskId)||tasks[0];
+        if (!activeTaskId&&selected) activeTaskId=selected.id;
+        const acts=[...new Set(tasks.map(task=>task.act))];
+        const taskList=acts.map(act=>{
+          const entries=tasks.filter(task=>task.act===act).map(task=>`<button type="button" class="task-card ${task.id===activeTaskId?'active':''}" data-task-select="${escapeHtml(task.id)}"><strong>${escapeHtml(task.id)} · ${escapeHtml(task.title)}</strong><small>${escapeHtml(task.summary)}</small></button>`).join('');
+          return `<details class="task-act" ${act===selected?.act?'open':''}><summary>${escapeHtml(act)} · ${tasks.filter(task=>task.act===act).length} 节</summary>${entries}</details>`;
+        }).join('');
+        const rooms=(selected?.routeRooms||[]).map((key,index)=>{const room=roomNode(key);return room?`<button type="button" data-task-room="${escapeHtml(key)}">${index+1}. ${escapeHtml(room.map.name)} · ${escapeHtml(room.node.name)}</button>`:'';}).join('');
+        const detail=selected?`<div class="entity-item"><h3>${escapeHtml(selected.id)} · ${escapeHtml(selected.title)}</h3><p>${escapeHtml(selected.summary)}</p><dl class="detail-grid"><dt>章节</dt><dd>${escapeHtml(selected.chapter)}</dd><dt>类型</dt><dd>${escapeHtml(selected.category)} · ${escapeHtml(selected.repeat)}</dd><dt>相关NPC</dt><dd>${escapeHtml((selected.npcs||[]).join('、')||'无')}</dd><dt>状态变化</dt><dd>${escapeHtml(selected.changes||'无')}</dd></dl><h4>任务路线</h4><div class="task-route">${rooms||'<span class="muted">此节点只涉及系统或面板操作，无房间路线。</span>'}</div></div>`:'<p class="muted">暂无任务。</p>';
+        panels.task.innerHTML=`<h3>章节任务轴</h3><p class="muted">稻花村第一章样板。选择节点后，地图按正式任务顺序高亮路线。</p>${detail}<h4>六幕主线</h4>${taskList}`;
+        panels.task.querySelectorAll('[data-task-select]').forEach(button=>button.addEventListener('click',()=>selectTask(button.dataset.taskSelect)));
+        panels.task.querySelectorAll('.task-act').forEach(details=>details.addEventListener('toggle',()=>{
+          if (!details.open) return;
+          panels.task.querySelectorAll('.task-act').forEach(other=>{if(other!==details) other.open=false;});
+        }));
+        panels.task.querySelectorAll('[data-task-room]').forEach(button=>button.addEventListener('click',()=>{const [mapKey,nodeId]=splitRoomKey(button.dataset.taskRoom);selectRoom(mapKey,nodeId,true);setTab('task');}));
+      }
+
       function renderPanels() {
-        renderRoomPanel(); renderNpcPanel(); renderMarkPanel(); renderRoutePanel();
+        renderRoomPanel(); renderNpcPanel(); renderMarkPanel(); renderRoutePanel(); renderTaskPanel();
       }
 
       function openNpcDialog(id='') {
@@ -1026,39 +1383,75 @@ body { box-sizing: border-box; }</style>
         root.querySelector('#npc-desc').value=npc?.desc||'';
         root.querySelector('#npc-gender').value=npc?.gender||'男';
         root.querySelector('#npc-status').value=npc?.status||'planning';
+        root.querySelector('#npc-allow-multiple').checked=npc?.allowMultiple===true;
         root.querySelector('#npc-delete').hidden=!npc;
         npcDialog.showModal();
       }
 
       function placeNpc(id,targetRoomKey) {
         const npc=planning.npcs.find(item=>item.id===id); if (!npc) return;
-        npc.roomKey=targetRoomKey; savePlanning(); renderMap(maps[currentMap]);
+        const current=npcRoomKeys(npc);
+        setNpcRoomKeys(npc,npc.allowMultiple?[...current,targetRoomKey]:[targetRoomKey]);
+        savePlanning(); renderMap(maps[currentMap]);
       }
 
-      function requestPlaceNpc(id,targetRoomKey) {
-        const npc=planning.npcs.find(item=>item.id===id); if (!npc||!targetRoomKey||npc.roomKey===targetRoomKey) return;
-        if (!npc.roomKey) { placeNpc(id,targetRoomKey); return; }
+      function clearNpcPlacements(id) {
+        const npc=planning.npcs.find(item=>item.id===id); if (!npc||npcRoomKeys(npc).length===0) return;
+        setNpcRoomKeys(npc,[]);savePlanning();renderMap(maps[currentMap]);
+      }
+
+      function removeNpcPlacement(id,targetRoomKey) {
+        const npc=planning.npcs.find(item=>item.id===id); if (!npc||!npcHasRoom(npc,targetRoomKey)) return;
+        setNpcRoomKeys(npc,npcRoomKeys(npc).filter(key=>key!==targetRoomKey));savePlanning();renderMap(maps[currentMap]);
+      }
+
+      function requestPlaceNpc(id,targetRoomKey,toggle=false) {
+        const npc=planning.npcs.find(item=>item.id===id); if (!npc||!targetRoomKey) return;
+        if (npc.allowMultiple) {
+          if (npcHasRoom(npc,targetRoomKey)) { if (toggle) removeNpcPlacement(id,targetRoomKey); }
+          else placeNpc(id,targetRoomKey);
+          return;
+        }
+        const currentRoomKey=npcRoomKeys(npc)[0]||'';
+        if (currentRoomKey===targetRoomKey) return;
+        if (!currentRoomKey) { placeNpc(id,targetRoomKey); return; }
         pendingNpcMove={id,targetRoomKey};
-        npcMoveMessage.textContent=`NPC“${npc.name}”目前位于“${routeLabel(npc.roomKey)}”。是否移动到“${routeLabel(targetRoomKey)}”？确认后，原房间将不再放置该NPC。`;
+        npcMoveMessage.textContent=`NPC“${npc.name}”目前位于“${routeLabel(currentRoomKey)}”。是否移动到“${routeLabel(targetRoomKey)}”？确认后，原房间将不再放置该NPC。`;
         npcMoveDialog.showModal();
+      }
+
+      function planningExportFileName(date=new Date()) {
+        const pad=value=>String(value).padStart(2,'0');
+        return `dat-${date.getFullYear()}${pad(date.getMonth()+1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}.json`;
       }
 
       async function exportPlanning() {
         try {
+          const exportFileName=planningExportFileName();
+          if (window.jiuzhouNative?.savePlanning) {
+            const exportedAt=new Date().toISOString();
+            const result=await window.jiuzhouNative.savePlanning(JSON.stringify({...planning,exportedAt},null,2));
+            exportState={exportedAt,planningUpdatedAt:planning.updatedAt||exportedAt,fileName:result.fileName};
+            saveExportState();renderPlanningSaveStatus();
+            showPlanningSaveNotice(`保存成功：已写入${result.location}：${result.fileName}`);
+            return;
+          }
           if (!('showSaveFilePicker' in window)) {
             alert('当前浏览器不支持直接覆盖本地文件，将改用下载方式保存。建议使用最新版 Chrome 或 Edge。');
             const exportedAt=new Date().toISOString();
             const payload={...planning,exportedAt};
             const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
             const url=URL.createObjectURL(blob), a=document.createElement('a');
-            a.href=url;a.download='jiuzhou-planning.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);
-            exportState={exportedAt,planningUpdatedAt:planning.updatedAt||exportedAt,fileName:'jiuzhou-planning.json'};
-            saveExportState();renderPlanningSaveStatus();return;
+            a.href=url;a.download=exportFileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),0);
+            exportState={exportedAt,planningUpdatedAt:planning.updatedAt||exportedAt,fileName:exportFileName};
+            saveExportState();renderPlanningSaveStatus();
+            showPlanningSaveNotice(`保存成功：已下载“${exportFileName}”到浏览器默认下载位置。`);
+            return;
           }
           if (!planningFileHandle) {
             planningFileHandle=await window.showSaveFilePicker({
               id:'jiuzhou-planning-file',
-              suggestedName:'jiuzhou-planning.json',
+              suggestedName:exportFileName,
               types:[{description:'九州江湖策划数据',accept:{'application/json':['.json']}}]
             });
             await rememberPlanningFileHandle(planningFileHandle);
@@ -1074,8 +1467,14 @@ body { box-sizing: border-box; }</style>
           exportState={exportedAt,planningUpdatedAt:planning.updatedAt||exportedAt,fileName:planningFileHandle.name};
           saveExportState();
           renderPlanningSaveStatus();
+          showPlanningSaveNotice(`保存成功：已写入“${planningFileHandle.name}”（上次选择的文件夹）。`);
         } catch (error) {
-          if (error?.name!=='AbortError') alert(`保存失败：${error.message}`);
+          if (error?.name==='AbortError') showPlanningSaveNotice('已取消保存，当前策划数据仍保留在编辑器内。','error');
+          else {
+            const message=`保存失败：${error?.message||'未知错误'}`;
+            showPlanningSaveNotice(message,'error');
+            alert(message);
+          }
         }
       }
 
@@ -1113,14 +1512,21 @@ body { box-sizing: border-box; }</style>
       function searchAll(query) {
         const q=query.trim().toLowerCase(); if (!q) return [];
         const results=[];
+        Object.entries(maps).forEach(([mapKey,map])=>{
+          if (map.name.toLowerCase().includes(q)) {
+            const region=worldRegions[mapKey],roomCount=Object.keys(roomDetails[mapKey]||{}).length;
+            results.push({type:'region',mapKey,title:map.name,sub:`区域 · ${region?.size||'未定规模'} · ${roomCount}个房间`});
+          }
+        });
         Object.entries(maps).forEach(([mapKey,map])=>map.nodes.forEach(node=>{
           const meta=roomDetails[mapKey]?.[node.id]; if (!meta) return;
           if (`${node.name} ${meta.sourceId} ${map.name}`.toLowerCase().includes(q)) results.push({type:'room',mapKey,nodeId:node.id,title:node.name,sub:`${map.name} · ${meta.sourceId}`});
         }));
         planning.npcs.forEach(npc=>{
           if (`${npc.name} ${npc.desc}`.toLowerCase().includes(q)) {
-            const location=roomNode(npc.roomKey);
-            results.push({type:'npc',npcId:npc.id,mapKey:location?.mapKey||'',nodeId:location?.nodeId||'',title:npc.name,sub:location?`NPC · ${location.map.name} · ${location.node.name}`:'NPC · 未放置'});
+            const locations=npcRoomKeys(npc).map(roomNode).filter(Boolean);
+            if (locations.length) locations.forEach(location=>results.push({type:'npc',npcId:npc.id,mapKey:location.mapKey,nodeId:location.nodeId,title:npc.name,sub:`NPC · ${location.map.name} · ${location.node.name}${npc.allowMultiple?' · 多放置':''}`}));
+            else results.push({type:'npc',npcId:npc.id,mapKey:'',nodeId:'',title:npc.name,sub:'NPC · 未放置'});
           }
         });
         return results.slice(0,40);
@@ -1132,7 +1538,8 @@ body { box-sizing: border-box; }</style>
         searchResults.classList.toggle('open',Boolean(searchInput.value.trim()));
         searchResults.querySelectorAll('[data-search-index]').forEach(button=>button.addEventListener('click',()=>{
           const result=results[Number(button.dataset.searchIndex)]; searchResults.classList.remove('open');
-          if (result.type==='room') selectRoom(result.mapKey,result.nodeId,true);
+          if (result.type==='region') switchMap(result.mapKey);
+          else if (result.type==='room') selectRoom(result.mapKey,result.nodeId,true);
           else {
             setTab('npc'); if (result.mapKey) selectRoom(result.mapKey,result.nodeId,true);
             requestAnimationFrame(()=>panels.npc.querySelector(`[data-npc-id="${CSS.escape(result.npcId)}"]`)?.scrollIntoView({block:'center'}));
@@ -1172,6 +1579,345 @@ body { box-sizing: border-box; }</style>
         return `M${p.x1},${p.y1} V${my} H${p.x2} V${p.y2}`;
       }
       function clearLayers() { Object.values(layers).forEach(layer => layer.replaceChildren()); }
+
+      const worldFootprintCache=new Map();
+      const worldGeometryCache=new Map();
+
+      function worldRegionGeometry(mapKey) {
+        if (worldGeometryCache.has(mapKey)) return worldGeometryCache.get(mapKey);
+        const region=worldRegions[mapKey],map=maps[mapKey];
+        const allActualNodes=(map?.nodes||[]).filter(node=>roomDetails[mapKey]?.[node.id]);
+        if (!region||!map||!allActualNodes.length) {
+          worldGeometryCache.set(mapKey,null);return null;
+        }
+        const nodeIds=new Set(allActualNodes.map(node=>node.id));
+        const resolveNodeId=nodeId=>{
+          if (nodeIds.has(nodeId)) return nodeId;
+          return allActualNodes.find(node=>nodeId?.endsWith(`_${node.id}`))?.id||'';
+        };
+        const adjacency=new Map(allActualNodes.map(node=>[node.id,new Set()]));
+        const connect=(fromId,toId)=>{
+          const from=resolveNodeId(fromId),to=resolveNodeId(toId);
+          if (!from||!to||from===to) return;
+          adjacency.get(from).add(to);adjacency.get(to).add(from);
+        };
+        (map.edges||[]).forEach(edge=>connect(edge[0],edge[1]));
+        Object.values(roomDetails[mapKey]||{}).forEach(room=>(room.exits||[]).forEach(exit=>{
+          if (exit.targetMap===mapKey) connect(room.sourceId,exit.targetNode);
+        }));
+        const portalRoomIds=new Set();
+        Object.values(roomDetails[mapKey]||{}).forEach(room=>{
+          if ((room.exits||[]).some(exit=>exit.direction&&exit.targetMap&&exit.targetMap!==mapKey)) {
+            const nodeId=resolveNodeId(room.sourceId);if (nodeId) portalRoomIds.add(nodeId);
+          }
+        });
+        (map.nodes||[]).forEach(node=>{
+          if (!node.target) return;
+          const edge=(map.edges||[]).find(item=>item[0]===node.id||item[1]===node.id);
+          const nodeId=resolveNodeId(edge?(edge[0]===node.id?edge[1]:edge[0]):'');
+          if (nodeId) portalRoomIds.add(nodeId);
+        });
+        const visited=new Set(),components=[];
+        allActualNodes.forEach(node=>{
+          if (visited.has(node.id)) return;
+          const ids=[],queue=[node.id];visited.add(node.id);
+          for (let index=0;index<queue.length;index++) {
+            const id=queue[index];ids.push(id);
+            adjacency.get(id).forEach(next=>{if (!visited.has(next)) {visited.add(next);queue.push(next);}});
+          }
+          components.push({ids,portalCount:ids.filter(id=>portalRoomIds.has(id)).length});
+        });
+        components.sort((a,b)=>b.ids.length-a.ids.length||b.portalCount-a.portalCount);
+        const mainIds=new Set(components[0]?.ids||[]);
+        const actualNodes=allActualNodes.filter(node=>mainIds.has(node.id));
+        const allBounds=allActualNodes.reduce((bounds,node)=>({
+          minX:Math.min(bounds.minX,node.x),maxX:Math.max(bounds.maxX,node.x),
+          minY:Math.min(bounds.minY,node.y),maxY:Math.max(bounds.maxY,node.y)
+        }),{minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
+        const rawBounds=actualNodes.reduce((bounds,node)=>({
+          minX:Math.min(bounds.minX,node.x),maxX:Math.max(bounds.maxX,node.x),
+          minY:Math.min(bounds.minY,node.y),maxY:Math.max(bounds.maxY,node.y)
+        }),{minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
+        const rawWidth=Math.max(1,rawBounds.maxX-rawBounds.minX),rawHeight=Math.max(1,rawBounds.maxY-rawBounds.minY);
+        const padding=Math.max(9,Math.min(region.w,region.h)*.075);
+        const scale=Math.min((region.w-padding*2)/rawWidth,(region.h-padding*2)/rawHeight);
+        const rawCenterX=(rawBounds.minX+rawBounds.maxX)/2,rawCenterY=(rawBounds.minY+rawBounds.maxY)/2;
+        const points=new Map(actualNodes.map(node=>[node.id,{
+          x:region.x+(node.x-rawCenterX)*scale,
+          y:region.y+(node.y-rawCenterY)*scale
+        }]));
+        const geometry={actualNodes,allActualNodes,rawBounds,allBounds,rawWidth,rawHeight,padding,scale,rawCenterX,rawCenterY,points,sourceComponents:components.length,excludedRoomCount:allActualNodes.length-actualNodes.length};
+        worldGeometryCache.set(mapKey,geometry);return geometry;
+      }
+
+      function worldRoomPoint(mapKey,nodeId) {
+        if (!nodeId) return null;
+        const geometry=worldRegionGeometry(mapKey);
+        if (!geometry) return null;
+        const direct=geometry.points.get(nodeId);
+        if (direct) return direct;
+        // 三张早期手工地图使用短 ID，而房间详情使用带区域前缀的完整 ID。
+        const aliasedNode=geometry.actualNodes.find(node=>nodeId.endsWith(`_${node.id}`));
+        return aliasedNode?geometry.points.get(aliasedNode.id)||null:null;
+      }
+
+      function distanceToSegment(px,py,a,b) {
+        const dx=b.x-a.x,dy=b.y-a.y,lengthSquared=dx*dx+dy*dy;
+        if (!lengthSquared) return Math.hypot(px-a.x,py-a.y);
+        const t=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/lengthSquared));
+        return Math.hypot(px-(a.x+t*dx),py-(a.y+t*dy));
+      }
+
+      function simplifyGridLoop(points) {
+        if (points.length<4) return points;
+        const result=[];
+        for (let i=0;i<points.length;i++) {
+          const previous=points[(i+points.length-1)%points.length],point=points[i],next=points[(i+1)%points.length];
+          if ((previous.x===point.x&&point.x===next.x)||(previous.y===point.y&&point.y===next.y)) continue;
+          result.push(point);
+        }
+        return result;
+      }
+
+      function smoothClosedLoop(points) {
+        const loop=simplifyGridLoop(points);
+        if (loop.length<3) return '';
+        const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+        const start=midpoint(loop[loop.length-1],loop[0]);
+        let path=`M${start.x.toFixed(1)},${start.y.toFixed(1)}`;
+        loop.forEach((point,index)=>{
+          const end=midpoint(point,loop[(index+1)%loop.length]);
+          path+=` Q${point.x.toFixed(1)},${point.y.toFixed(1)} ${end.x.toFixed(1)},${end.y.toFixed(1)}`;
+        });
+        return path+' Z';
+      }
+
+      function gridLoopArea(points) {
+        return Math.abs(points.reduce((area,point,index)=>{
+          const next=points[(index+1)%points.length];
+          return area+point.x*next.y-next.x*point.y;
+        },0))/2;
+      }
+
+      function traceOccupiedGrid(occupied,columns,rows,originX,originY,cellSize) {
+        const cell=(column,row)=>column>=0&&column<columns&&row>=0&&row<rows&&occupied[row*columns+column];
+        // 避免两个格子只以尖角相接，确保边界链能够稳定闭合。
+        for (let row=0;row<rows-1;row++) for (let column=0;column<columns-1;column++) {
+          const nw=cell(column,row),ne=cell(column+1,row),sw=cell(column,row+1),se=cell(column+1,row+1);
+          if (nw&&se&&!ne&&!sw) occupied[row*columns+column+1]=1;
+          else if (ne&&sw&&!nw&&!se) occupied[row*columns+column]=1;
+        }
+        // 房间路线围成的内部空隙属于同一地域，世界地图只保留外轮廓，不绘制成蜂窝状孔洞。
+        const outside=new Uint8Array(columns*rows),queue=[];
+        const visit=(column,row)=>{
+          if (column<0||column>=columns||row<0||row>=rows) return;
+          const index=row*columns+column;
+          if (occupied[index]||outside[index]) return;
+          outside[index]=1;queue.push([column,row]);
+        };
+        for (let column=0;column<columns;column++) {visit(column,0);visit(column,rows-1);}
+        for (let row=0;row<rows;row++) {visit(0,row);visit(columns-1,row);}
+        for (let index=0;index<queue.length;index++) {
+          const [column,row]=queue[index];
+          visit(column+1,row);visit(column-1,row);visit(column,row+1);visit(column,row-1);
+        }
+        for (let index=0;index<occupied.length;index++) if (!occupied[index]&&!outside[index]) occupied[index]=1;
+        const segments=[];
+        const add=(x1,y1,x2,y2)=>segments.push({x1,y1,x2,y2,used:false});
+        for (let row=0;row<rows;row++) for (let column=0;column<columns;column++) {
+          if (!cell(column,row)) continue;
+          if (!cell(column,row-1)) add(column,row,column+1,row);
+          if (!cell(column+1,row)) add(column+1,row,column+1,row+1);
+          if (!cell(column,row+1)) add(column+1,row+1,column,row+1);
+          if (!cell(column-1,row)) add(column,row+1,column,row);
+        }
+        const outgoing=new Map();
+        segments.forEach(segment=>{
+          const key=`${segment.x1},${segment.y1}`;
+          if (!outgoing.has(key)) outgoing.set(key,[]);
+          outgoing.get(key).push(segment);
+        });
+        const loops=[];
+        segments.forEach(first=>{
+          if (first.used) return;
+          const loop=[],startKey=`${first.x1},${first.y1}`;
+          let segment=first,guard=0;
+          while (segment&&!segment.used&&guard++<segments.length+1) {
+            segment.used=true;
+            loop.push({x:originX+segment.x1*cellSize,y:originY+segment.y1*cellSize});
+            const nextKey=`${segment.x2},${segment.y2}`;
+            if (nextKey===startKey) break;
+            segment=(outgoing.get(nextKey)||[]).find(candidate=>!candidate.used);
+          }
+          if (loop.length>=3) loops.push(loop);
+        });
+        return loops;
+      }
+
+      function worldRegionFootprint(mapKey) {
+        if (worldFootprintCache.has(mapKey)) return worldFootprintCache.get(mapKey);
+        const region=worldRegions[mapKey],map=maps[mapKey];
+        const geometry=worldRegionGeometry(mapKey),actualNodes=geometry?.actualNodes||[];
+        if (!region||!map||!geometry) {
+          const fallback={d:`M${region.x-region.w/2},${region.y-region.h/3} Q${region.x},${region.y-region.h/2} ${region.x+region.w/2},${region.y-region.h/3} Q${region.x+region.w/2},${region.y+region.h/3} ${region.x},${region.y+region.h/2} Q${region.x-region.w/2},${region.y+region.h/3} ${region.x-region.w/2},${region.y-region.h/3} Z`,bounds:{x:region.x,y:region.y,w:region.w,h:region.h},components:1,roomCount:0,totalRoomCount:0,excludedRoomCount:0,sourceComponents:0};
+          worldFootprintCache.set(mapKey,fallback);return fallback;
+        }
+        const transformed=geometry.points;
+        const transformedNodes=[...transformed.values()];
+        const internalEdges=(map.edges||[]).map(edge=>[transformed.get(edge[0]),transformed.get(edge[1])]).filter(edge=>edge[0]&&edge[1]);
+        const cellSize=Math.max(3,Math.min(4.5,Math.min(region.w,region.h)/30));
+        const originX=region.x-region.w/2,originY=region.y-region.h/2;
+        const columns=Math.ceil(region.w/cellSize),rows=Math.ceil(region.h/cellSize);
+        const occupied=new Uint8Array(columns*rows);
+        const nodeRadius=Math.max(9.5,Math.min(13,cellSize*2.8));
+        const corridorRadius=Math.max(7,nodeRadius*.7);
+        for (let row=0;row<rows;row++) for (let column=0;column<columns;column++) {
+          const x=originX+(column+.5)*cellSize,y=originY+(row+.5)*cellSize;
+          const nearNode=transformedNodes.some(node=>Math.hypot((x-node.x)*.84,y-node.y)<=nodeRadius);
+          const nearEdge=!nearNode&&internalEdges.some(([a,b])=>distanceToSegment(x,y,a,b)<=corridorRadius);
+          if (nearNode||nearEdge) occupied[row*columns+column]=1;
+        }
+        const tracedLoops=traceOccupiedGrid(occupied,columns,rows,originX,originY,cellSize);
+        // 主房间图理论上只有一个地表轮廓；栅格化产生的零散小环也不应重新成为世界地图孤岛。
+        const loops=tracedLoops.length?[tracedLoops.reduce((largest,loop)=>gridLoopArea(loop)>gridLoopArea(largest)?loop:largest)]:[];
+        const allPoints=loops.flat();
+        const bounds=allPoints.reduce((value,point)=>({minX:Math.min(value.minX,point.x),maxX:Math.max(value.maxX,point.x),minY:Math.min(value.minY,point.y),maxY:Math.max(value.maxY,point.y)}),{minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
+        const footprint={
+          d:loops.map(smoothClosedLoop).filter(Boolean).join(' '),
+          bounds:{x:(bounds.minX+bounds.maxX)/2,y:(bounds.minY+bounds.maxY)/2,w:bounds.maxX-bounds.minX,h:bounds.maxY-bounds.minY},
+          components:loops.length,
+          roomCount:actualNodes.length,
+          totalRoomCount:geometry.allActualNodes.length,
+          excludedRoomCount:geometry.excludedRoomCount,
+          sourceComponents:geometry.sourceComponents
+        };
+        worldFootprintCache.set(mapKey,footprint);return footprint;
+      }
+
+      function worldConnectionPoint(from,to,footprint) {
+        const dx=to.x-from.x,dy=to.y-from.y;
+        const bounds=footprint?.bounds||from;
+        const xFactor=Math.abs(dx)>0.001?(bounds.w*.45)/Math.abs(dx):Infinity;
+        const yFactor=Math.abs(dy)>0.001?(bounds.h*.45)/Math.abs(dy):Infinity;
+        const factor=Math.min(xFactor,yFactor);
+        return {x:bounds.x+dx*factor,y:bounds.y+dy*factor};
+      }
+
+      function worldConnectionPoints(connection) {
+        const from=worldRegions[connection.fromKey],to=worldRegions[connection.toKey];
+        const fromRoom=worldRoomPoint(connection.fromKey,connection.fromNode);
+        const toRoom=worldRoomPoint(connection.toKey,connection.toNode);
+        return {
+          start:fromRoom||worldConnectionPoint(from,to,worldRegionFootprint(connection.fromKey)),
+          end:toRoom||worldConnectionPoint(to,from,worldRegionFootprint(connection.toKey)),
+          anchored:Boolean(fromRoom&&toRoom)
+        };
+      }
+
+      function worldConnectionAlignment(connection,points) {
+        const from=worldRegions[connection.fromKey],to=worldRegions[connection.toKey];
+        if (!from||!to||!points.anchored) return 1;
+        // 两个入口在各自区域中的相对位置，才决定区域整体应处的方向；出口命令只表示最后一步。
+        const expectedX=(points.start.x-from.x)-(points.end.x-to.x);
+        const expectedY=(points.start.y-from.y)-(points.end.y-to.y);
+        const actualX=to.x-from.x,actualY=to.y-from.y;
+        const expectedLength=Math.hypot(expectedX,expectedY),actualLength=Math.hypot(actualX,actualY);
+        if (expectedLength<1||actualLength<1) return 1;
+        return (expectedX*actualX+expectedY*actualY)/(expectedLength*actualLength);
+      }
+
+      function worldConnections() {
+        const seen=new Map(),connections=[];
+        const add=(fromKey,toKey,fromNode='',toNode='',direction='')=>{
+          if (!toKey||toKey===fromKey||!worldRegions[fromKey]||!worldRegions[toKey]) return;
+          const key=[fromKey,toKey].sort().join('::');
+          const existing=seen.get(key);
+          if (existing) {
+            if (existing.fromKey===fromKey) {
+              existing.fromNode||=fromNode;existing.toNode||=toNode;existing.direction||=direction;
+            } else {
+              existing.fromNode||=toNode;existing.toNode||=fromNode;
+            }
+            return;
+          }
+          const connection={fromKey,toKey,fromNode,toNode,direction};
+          seen.set(key,connection);connections.push(connection);
+        };
+        // 有明确方向的房间出口是地理连接的正式来源；无方向的乘车等远程交通不表示区域相邻。
+        // 外部跳转节点只用于补足尚未写入房间详情的策划连接。
+        Object.entries(roomDetails).forEach(([fromKey,rooms])=>Object.values(rooms).forEach(room=>(room.exits||[]).forEach(exit=>{
+          if (exit.direction) add(fromKey,exit.targetMap,room.sourceId,exit.targetNode,exit.direction);
+        })));
+        Object.entries(maps).forEach(([fromKey,map])=>map.nodes.forEach(node=>{
+          if (!node.target) return;
+          const edge=(map.edges||[]).find(item=>item[0]===node.id||item[1]===node.id);
+          const sourceNode=edge?(edge[0]===node.id?edge[1]:edge[0]):'';
+          add(fromKey,node.target,sourceNode,node.focus);
+        }));
+        return connections;
+      }
+
+      function renderWorldMap() {
+        clearLayers();
+        root.classList.add('world-mode');
+        worldMapButton.classList.add('active');
+        worldMapButton.setAttribute('aria-pressed','true');
+        viewTitle.textContent='全区域预览';
+        roomLegend.hidden=true;worldLegend.hidden=false;
+        searchInput.placeholder='搜索区域、房间、房间ID或NPC';
+        const scale=zoomState[WORLD_VIEW_KEY]||1;
+        svg.setAttribute('viewBox',`0 0 ${worldMap.width} ${worldMap.height}`);
+        svg.style.width=`${worldMap.width*scale}px`;svg.style.height=`${worldMap.height*scale}px`;
+        zoomLabel.value=String(Math.round(scale*100));
+        svg.querySelector('#atlas-title').textContent='九州世界地图区域总览';
+        svg.querySelector('#atlas-desc').textContent=worldMap.desc;
+        viewport.setAttribute('aria-label','可滚动或拖动查看的世界区域地图');
+        compass.setAttribute('transform',`translate(${worldMap.compass[0]} ${worldMap.compass[1]})`);
+
+        const connections=worldConnections();
+        const guideTitle=el('text',{x:52,y:62,class:'world-guide-title'});guideTitle.textContent='九州世界地图';layers.insets.appendChild(guideTitle);
+        const guideNote=el('text',{x:52,y:88,class:'world-guide-note'});guideNote.textContent=`${Object.keys(worldRegions).length} 个区域 · ${connections.length} 组连接 · 点击区域进入房间地图`;layers.insets.appendChild(guideNote);
+
+        connections.forEach(connection=>{
+          const {fromKey,toKey}=connection;
+          const points=worldConnectionPoints(connection),start=points.start,end=points.end;
+          const alignment=worldConnectionAlignment(connection,points);
+          const layoutOk=points.anchored&&alignment>=.7;
+          const linkLabel=`${maps[fromKey].name}与${maps[toKey].name}相连`;
+          const path=el('path',{d:`M${start.x},${start.y} L${end.x},${end.y}`,class:'world-connection','data-world-link':`${fromKey}::${toKey}`,'data-world-from-room':connection.fromNode||'','data-world-to-room':connection.toNode||'','data-world-anchored':String(points.anchored),'data-world-alignment':alignment.toFixed(3),'data-world-layout-ok':String(layoutOk),role:'img','aria-label':linkLabel});
+          const title=el('title');title.textContent=linkLabel;path.appendChild(title);
+          layers.edges.appendChild(path);
+        });
+
+        Object.entries(worldRegions).forEach(([mapKey,region])=>{
+          const map=maps[mapKey];if (!map) return;
+          const roomCount=Object.keys(roomDetails[mapKey]||{}).length;
+          const footprint=worldRegionFootprint(mapKey);
+          const group=el('g',{class:`world-region ${region.kind||''}${mapKey===currentMap?' current':''}`.trim(),tabindex:'0',role:'button','data-world-region':mapKey,'aria-label':`${map.name}，${region.size}区域，${roomCount}个房间，点击进入`});
+          group.appendChild(el('rect',{x:region.x-region.w/2,y:region.y-region.h/2,width:region.w,height:region.h,class:'world-region-hit'}));
+          group.appendChild(el('path',{d:footprint.d,class:'world-region-shape','fill-rule':'evenodd','data-footprint-rooms':footprint.roomCount,'data-footprint-total-rooms':footprint.totalRoomCount,'data-footprint-excluded-rooms':footprint.excludedRoomCount,'data-footprint-source-components':footprint.sourceComponents,'data-footprint-components':footprint.components}));
+          const name=el('text',{x:region.x,y:region.y-7,class:'world-region-name'});name.textContent=map.name;group.appendChild(name);
+          const meta=el('text',{x:region.x,y:region.y+20,class:'world-region-meta'});meta.textContent=`${region.size} · ${roomCount}个房间`;group.appendChild(meta);
+          const title=el('title');title.textContent=`${map.name} · ${region.size} · ${roomCount}个房间 · 点击进入`;group.appendChild(title);
+          const enter=()=>switchMap(mapKey);
+          group.addEventListener('click',enter);
+          group.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();enter();}});
+          layers.nodes.appendChild(group);
+        });
+      }
+
+      function showWorldMap() {
+        if (currentView==='world') {viewport.focus({preventScroll:true});return;}
+        scrollState[currentMap]={left:viewport.scrollLeft,top:viewport.scrollTop};
+        currentView='world';
+        renderWorldMap();
+        requestAnimationFrame(()=>{
+          const saved=scrollState[WORLD_VIEW_KEY];
+          if (saved) {viewport.scrollLeft=saved.left;viewport.scrollTop=saved.top;}
+          else fitMap();
+          viewport.focus({preventScroll:true});
+        });
+      }
 
       function convexHull(points) {
         const sorted=[...points].sort((a,b)=>a.x-b.x||a.y-b.y);
@@ -1286,7 +2032,7 @@ body { box-sizing: border-box; }</style>
       function canStartPan(event) {
         if (event.button!==0 || isScrollbarHit(event)) return false;
         const blocked=event.target.closest?.(
-          '.node, .edge, .edge-label, .inset-frame, .inset-title, .inset-note, .compass'
+          '.node, .world-region, .edge, .edge-label, .inset-frame, .inset-title, .inset-note, .compass'
         );
         return !blocked;
       }
@@ -1319,10 +2065,12 @@ body { box-sizing: border-box; }</style>
 
       function switchMap(key, focusId='', viaLink=false) {
         if (!maps[key]) return;
-        scrollState[currentMap] = {left:viewport.scrollLeft,top:viewport.scrollTop};
+        scrollState[activeViewKey()] = {left:viewport.scrollLeft,top:viewport.scrollTop};
+        currentView='region';
         currentMap=key;
         select.value=key;
-        renderNpcPanel();
+        if (!currentSelection()) selectedRoomKey='';
+        renderPanels();
         renderMap(maps[key],focusId);
         requestAnimationFrame(() => {
           const scale=zoomState[key]||1;
@@ -1353,6 +2101,13 @@ body { box-sizing: border-box; }</style>
 
       function renderMap(map,focusId='') {
         clearLayers();
+        currentView='region';
+        root.classList.remove('world-mode');
+        worldMapButton.classList.remove('active');
+        worldMapButton.setAttribute('aria-pressed','false');
+        viewTitle.textContent='房间连接图';
+        roomLegend.hidden=false;worldLegend.hidden=true;
+        searchInput.placeholder='搜索房间、房间ID或NPC';
         const scale=zoomState[currentMap]||1;
         svg.setAttribute('viewBox',`0 0 ${map.width} ${map.height}`);
         svg.style.width=`${map.width*scale}px`; svg.style.height=`${map.height*scale}px`;
@@ -1406,7 +2161,7 @@ body { box-sizing: border-box; }</style>
           if (n.kind.includes('special')) g.appendChild(el('circle',{cx:W/2-8,cy:-H/2+8,r:5,class:`special-dot ${n.pair}`.trim()}));
           if (isRoom && layerInputs.npc.checked) {
             const counts={planning:0,implemented:0};
-            planning.npcs.filter(npc=>npc.roomKey===key).forEach(npc=>counts[npc.status]=(counts[npc.status]||0)+1);
+            planning.npcs.filter(npc=>npcHasRoom(npc,key)).forEach(npc=>counts[npc.status]=(counts[npc.status]||0)+1);
             const visibleStatuses=['planning','implemented'].filter(status=>counts[status]);
             let bx=W/2-4-visibleStatuses.length*17;
             for (const status of visibleStatuses) {
@@ -1436,7 +2191,7 @@ body { box-sizing: border-box; }</style>
             g.addEventListener('dragover',event=>{event.preventDefault();g.classList.add('drop-target');});
             g.addEventListener('dragleave',()=>g.classList.remove('drop-target'));
             g.addEventListener('drop',event=>{
-              event.preventDefault();g.classList.remove('drop-target');placeNpc(event.dataTransfer.getData('text/plain')||draggedNpcId,key);
+              event.preventDefault();g.classList.remove('drop-target');requestPlaceNpc(event.dataTransfer.getData('text/plain')||draggedNpcId,key);
             });
           }
           (key===selectedRoomKey?layers.selectedNode:layers.nodes).appendChild(g);
@@ -1444,19 +2199,30 @@ body { box-sizing: border-box; }</style>
       }
 
       root.querySelectorAll('.planner-tabs button').forEach(button=>button.addEventListener('click',()=>setTab(button.dataset.tab)));
+      worldMapButton.addEventListener('click',showWorldMap);
       select.addEventListener('change',()=>switchMap(select.value));
-      root.querySelector('#zoom-in').addEventListener('click',()=>setZoom((zoomState[currentMap]||1)+.15));
-      root.querySelector('#zoom-out').addEventListener('click',()=>setZoom((zoomState[currentMap]||1)-.15));
+      root.querySelector('#zoom-in').addEventListener('click',()=>setZoom((zoomState[activeViewKey()]||1)+.15));
+      root.querySelector('#zoom-out').addEventListener('click',()=>setZoom((zoomState[activeViewKey()]||1)-.15));
       root.querySelector('#fit-map').addEventListener('click',fitMap);
       root.querySelector('#center-map').addEventListener('click',centerCurrentMap);
       viewport.addEventListener('wheel',event=>{
-        event.preventDefault();setZoom((zoomState[currentMap]||1)+(event.deltaY<0?.1:-.1));
+        // macOS 触控板的双指移动是普通滚动；Chromium 将捏合手势标记为 Ctrl+滚轮。
+        // 直接同时应用横、纵位移，允许任意方向（包含斜向）平移。
+        if (!event.ctrlKey) {
+          event.preventDefault();
+          viewport.scrollLeft+=event.deltaX;
+          viewport.scrollTop+=event.deltaY;
+          return;
+        }
+        event.preventDefault();
+        // 原先每次事件跳变 10%，触控板捏合会显得过快；改为约 2.5%。
+        setZoom((zoomState[currentMap]||1)+(event.deltaY<0?.025:-.025));
       },{passive:false});
       viewport.addEventListener('mousemove',updateHoveredMarkRegions);
       viewport.addEventListener('mouseleave',clearHoveredMarkRegions);
       const applyManualZoom=()=>{
         const value=Number(zoomLabel.value);
-        if (!Number.isFinite(value)) {zoomLabel.value=String(Math.round((zoomState[currentMap]||1)*100));return;}
+        if (!Number.isFinite(value)) {zoomLabel.value=String(Math.round((zoomState[activeViewKey()]||1)*100));return;}
         setZoom(value/100);
       };
       zoomLabel.addEventListener('change',applyManualZoom);
@@ -1464,7 +2230,7 @@ body { box-sizing: border-box; }</style>
         if (event.key!=='Enter') return;
         event.preventDefault();applyManualZoom();zoomLabel.blur();
       });
-      Object.values(layerInputs).forEach(input=>input.addEventListener('change',()=>renderMap(maps[currentMap])));
+      Object.values(layerInputs).forEach(input=>input.addEventListener('change',renderCurrentView));
       searchInput.addEventListener('input',showSearchResults);
       searchInput.addEventListener('keydown',event=>{
         if (event.key==='Escape') searchResults.classList.remove('open');
@@ -1475,11 +2241,17 @@ body { box-sizing: border-box; }</style>
       root.querySelector('#npc-save').addEventListener('click',()=>{
         if (!npcForm.reportValidity()) return;
         const id=root.querySelector('#npc-edit-id').value;
-        const values={name:root.querySelector('#npc-name').value.trim(),desc:root.querySelector('#npc-desc').value.trim()||'无',gender:root.querySelector('#npc-gender').value,status:root.querySelector('#npc-status').value};
+        const values={name:root.querySelector('#npc-name').value.trim(),desc:root.querySelector('#npc-desc').value.trim()||'无',gender:root.querySelector('#npc-gender').value,status:root.querySelector('#npc-status').value,allowMultiple:root.querySelector('#npc-allow-multiple').checked};
         if (!values.name||!values.desc||!values.status) return;
         const existing=planning.npcs.find(npc=>npc.id===id);
-        if (existing) Object.assign(existing,values);
-        else planning.npcs.push({id:makeId('npc'),...values,roomKey:''});
+        if (existing) {
+          const roomKeys=npcRoomKeys(existing);
+          if (!values.allowMultiple&&existing.allowMultiple&&roomKeys.length>1) {
+            const retainedKey=npcHasRoom(existing,selectedRoomKey)?selectedRoomKey:roomKeys[0];
+            if (!confirm(`关闭“允许多个放置”后，将只保留“${routeLabel(retainedKey)}”，其余 ${roomKeys.length-1} 个房间的放置会移除。确认继续吗？`)) return;
+            Object.assign(existing,values);setNpcRoomKeys(existing,[retainedKey]);
+          } else { Object.assign(existing,values);setNpcRoomKeys(existing,roomKeys); }
+        } else planning.npcs.push(normalizeNpc({id:makeId('npc'),...values,roomKeys:[]}));
         npcDialog.close();savePlanning();renderMap(maps[currentMap]);setTab('npc');
       });
       root.querySelector('#npc-cancel').addEventListener('click',()=>npcDialog.close());
@@ -1497,32 +2269,147 @@ body { box-sizing: border-box; }</style>
         planning.npcs=planning.npcs.filter(item=>item.id!==id);npcDialog.close();savePlanning();renderMap(maps[currentMap]);
       });
       exportPlanningButton.addEventListener('click',exportPlanning);
-      importPlanningButton.addEventListener('click',()=>importInput.click());
+      importPlanningButton.addEventListener('click',async()=>{
+        if (window.jiuzhouNative?.importPlanning) {
+          try {
+            const result=await window.jiuzhouNative.importPlanning(); if (result.canceled) return;
+            const parsed=JSON.parse(result.data);
+            if (!Array.isArray(parsed.npcs)||!Array.isArray(parsed.marks)||!Array.isArray(parsed.routes)) throw new Error('格式不完整');
+            if (!confirm(`导入“${result.fileName}”会覆盖当前策划数据，确认继续吗？`)) return;
+            planning=ensureTaskTemplate(normalizePlanning(parsed));savePlanning();renderCurrentView();announcePlanningLoaded('native-import');
+          } catch (error) { alert(`导入失败：${error.message}`); }
+        } else importInput.click();
+      });
       importInput.addEventListener('change',async()=>{
         const file=importInput.files?.[0]; if (!file) return;
         try {
           const parsed=JSON.parse(await file.text());
           if (!Array.isArray(parsed.npcs)||!Array.isArray(parsed.marks)||!Array.isArray(parsed.routes)) throw new Error('格式不完整');
           if (!confirm('导入会覆盖当前策划数据，确认继续吗？')) return;
-          planning={version:1,npcs:parsed.npcs,marks:parsed.marks,routes:parsed.routes,updatedAt:parsed.updatedAt||''};
+          planning=ensureTaskTemplate(normalizePlanning(parsed));
           savePlanning();
           exportState={exportedAt:parsed.exportedAt||parsed.updatedAt||planning.updatedAt,planningUpdatedAt:planning.updatedAt,fileName:exportState.fileName||''};
           saveExportState();
-          renderPlanningSaveStatus();renderMap(maps[currentMap]);
+          renderPlanningSaveStatus();renderCurrentView();announcePlanningLoaded('browser-import');
         } catch (error) { alert(`导入失败：${error.message}`); }
         finally { importInput.value=''; }
       });
 
+      function aiState() {
+        return {planning:JSON.parse(JSON.stringify(planning)),view:{mode:currentView,mapKey:currentMap,roomKey:selectedRoomKey,tab:activeTab}};
+      }
+
+      function aiRequire(value,message) { if (!value) throw new Error(message); }
+
+      function aiApplyOperation(next,operation) {
+        aiRequire(operation&&typeof operation==='object'&&typeof operation.type==='string','操作格式无效');
+        const payload=operation;
+        if (payload.type==='replacePlanning') {
+          if (payload.planning?.combatSimulation!==undefined) {
+            aiRequire(payload.planning.combatSimulation&&typeof payload.planning.combatSimulation==='object'&&!Array.isArray(payload.planning.combatSimulation)&&Array.isArray(payload.planning.combatSimulation.scenarios),'战斗模拟数据格式不完整');
+          }
+          const replacement=ensureTaskTemplate(normalizePlanning(payload.planning));
+          aiRequire(Array.isArray(payload.planning?.npcs)&&Array.isArray(payload.planning?.marks)&&Array.isArray(payload.planning?.routes),'策划数据格式不完整');
+          next.npcs=replacement.npcs;next.marks=replacement.marks;next.routes=replacement.routes;next.tasks=replacement.tasks;
+          next.combatSimulation=replacement.combatSimulation;return;
+        }
+        if (payload.type==='replaceCombatSimulation') {
+          aiRequire(payload.combatSimulation&&typeof payload.combatSimulation==='object'&&!Array.isArray(payload.combatSimulation)&&Array.isArray(payload.combatSimulation.scenarios),'战斗模拟数据格式不完整');
+          next.combatSimulation=normalizeCombatSimulation(payload.combatSimulation);return;
+        }
+        if (payload.type==='upsertNpc') {
+          aiRequire(payload.npc?.id&&payload.npc?.name,'NPC 必须包含 id 和名字');
+          const index=next.npcs.findIndex(item=>item.id===payload.npc.id);
+          const merged=normalizeNpc({...((index>=0&&next.npcs[index])||{}),...payload.npc});
+          if (index>=0) next.npcs[index]=merged; else next.npcs.push(merged);return;
+        }
+        if (payload.type==='deleteNpc') { next.npcs=next.npcs.filter(item=>item.id!==payload.id);return; }
+        if (payload.type==='upsertTask') {
+          aiRequire(payload.task?.id&&payload.task?.title,'任务必须包含 id 和标题');
+          aiRequire(Array.isArray(payload.task.routeRooms),'任务必须包含 routeRooms 数组');
+          const index=next.tasks.findIndex(item=>item.id===payload.task.id);
+          if (index>=0) next.tasks[index]={...next.tasks[index],...payload.task}; else next.tasks.push(payload.task);
+          return;
+        }
+        if (payload.type==='deleteTask') { next.tasks=next.tasks.filter(item=>item.id!==payload.id);return; }
+        if (payload.type==='setNpcRooms') {
+          const npc=next.npcs.find(item=>item.id===payload.id);aiRequire(npc,'未找到 NPC');
+          npc.allowMultiple=payload.allowMultiple===undefined?npc.allowMultiple:Boolean(payload.allowMultiple);
+          setNpcRoomKeys(npc,Array.isArray(payload.roomKeys)?payload.roomKeys:[]);return;
+        }
+        const collectionMap={upsertMark:'marks',deleteMark:'marks',upsertRoute:'routes',deleteRoute:'routes'};
+        const collection=collectionMap[payload.type];
+        if (collection) {
+          if (payload.type.startsWith('delete')) { next[collection]=next[collection].filter(item=>item.id!==payload.id);return; }
+          const entity=payload[collection==='marks'?'mark':'route'];aiRequire(entity?.id,`${collection} 必须包含 id`);
+          const index=next[collection].findIndex(item=>item.id===entity.id);
+          if (index>=0) next[collection][index]={...next[collection][index],...entity}; else next[collection].push(entity);return;
+        }
+        if (payload.type==='setView') {
+          if (payload.mapKey) { aiRequire(maps[payload.mapKey],'地图不存在');currentMap=payload.mapKey;select.value=currentMap; }
+          if (payload.roomKey!==undefined) selectedRoomKey=payload.roomKey;
+          if (payload.mode) {aiRequire(payload.mode==='region'||payload.mode==='world','视图模式无效');currentView=payload.mode;}
+          if (payload.tab) setTab(payload.tab);return;
+        }
+        throw new Error(`不支持的 AI 操作：${payload.type}`);
+      }
+
+      window.__mudCombatStore={
+        get() {
+          return clonePlanningValue(planning.combatSimulation);
+        },
+        save(combatSimulation) {
+          planning.combatSimulation=normalizeCombatSimulation(combatSimulation);
+          savePlanning();
+          const snapshot=clonePlanningValue(planning.combatSimulation);
+          window.dispatchEvent(new CustomEvent(COMBAT_STORE_CHANGED_EVENT,{detail:{source:'combat-simulator',combatSimulation:snapshot}}));
+          return snapshot;
+        }
+      };
+
+      window.__mudAiBridge={
+        getState:aiState,
+        applyOperations(operations) {
+          aiRequire(Array.isArray(operations)&&operations.length,'operations 必须是非空数组');
+          const next=normalizePlanning(JSON.parse(JSON.stringify(planning)));
+          operations.forEach(operation=>aiApplyOperation(next,operation));
+          planning=next;savePlanning();renderCurrentView();announcePlanningLoaded('ai-operations');return aiState();
+        },
+        async backupNow() { await exportPlanning();return aiState(); }
+      };
+
       renderPanels();
       renderPlanningSaveStatus();
       renderMap(maps.daohua);
+      (async()=>{
+        if (window.jiuzhouNative?.loadPlanning) {
+          try {
+            const result=await window.jiuzhouNative.loadPlanning();
+            if (result.data) {
+              const parsed=JSON.parse(result.data);
+              if (Array.isArray(parsed.npcs)&&Array.isArray(parsed.marks)&&Array.isArray(parsed.routes)) {
+                planning=ensureTaskTemplate(normalizePlanning(parsed));hasStoredPlanning=true;
+                exportState={exportedAt:parsed.exportedAt||parsed.updatedAt||'',planningUpdatedAt:parsed.updatedAt||'',fileName:'jiuzhou-planning.json'};
+                renderPanels();renderPlanningSaveStatus();renderCurrentView();announcePlanningLoaded('native');return;
+              }
+            }
+          } catch (_) {}
+        }
+        loadBundledPlanningFallback();
+      })();
       loadPlanningFileHandle().then(handle=>{
         if (handle) planningFileHandle=handle;
         renderPlanningSaveStatus();
       }).catch(()=>{});
     })();
-  </script>
-</div>
+	  </script>
+  <script src="combat-engine.js"></script>
+  <script src="combat-effects.js"></script>
+  <script src="combat-effect-presets.js"></script>
+  <script src="combat-effect-cinematics.js"></script>
+  <script src="combat-martial-effects.js"></script>
+  <script src="combat-simulator.js"></script>
+	</div>
 
 </body>
 </html>
