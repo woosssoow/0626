@@ -2,7 +2,7 @@
   'use strict';
 
   const API_VERSION = '1.0';
-  const DEFAULT_EFFECT_ID = 'wuxia-brush';
+  const DEFAULT_EFFECT_ID = 'impact-rhythm';
   const registry = new Map();
 
   function assert(condition, message) {

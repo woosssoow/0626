@@ -1,0 +1,1 @@
+window.YANYU_BRANCH_SOURCES["870d7cb1f08cb41f"]={"source":"src/app/story/branchTrigger/activity_3.lua","key":"870d7cb1f08cb41f","raw":{"1":{"cond":{"json":"GetServerP('zhounian_ljdbug') ==1 and GetBranchStep('lanjing_mapbug')==-2","type":47},"id":"lanjing_findbug1"}},"sections":[]};

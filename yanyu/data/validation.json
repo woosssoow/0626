@@ -1,0 +1,18 @@
+{
+  "mainScripts": 2312,
+  "eventSources": 734,
+  "exactNodeSourceChecks": 136505,
+  "originalDialogueAndPromptOccurrences": 62871,
+  "status": "passed",
+  "checks": [
+    "all_main_script_ids",
+    "all_main_and_event_dialogue_occurrences",
+    "exact_source_pointer_values",
+    "choice_labels",
+    "explicit_transition_values",
+    "chapter_membership",
+    "export_event_links",
+    "version_terminal",
+    "notes_feature_absent"
+  ]
+}

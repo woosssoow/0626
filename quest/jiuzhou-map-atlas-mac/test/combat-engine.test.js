@@ -187,6 +187,14 @@ test('新建默认方案固定一个“自己”，并随机生成合理敌人',
   assert.equal(ally.name, '自己');
   assert.equal(ally.type, 'player');
   assert.equal(ally.isSelf, true);
+  assert.equal(ally.actions.length, 8);
+  assert.deepEqual(ally.actions.map(action => action.presetId), [
+    'jinghong_sword', 'water_dividing_stance', 'cloud_piercing_sword', 'gale_blade_sweep',
+    'thunder_reverberation', 'meteor_chasing_moon', 'spring_wind_rain', 'golden_bell_guard'
+  ]);
+  assert.equal(ally.actions.filter(action => action.releaseType === 'cast').length, 4);
+  assert.equal(ally.actions.filter(action => action.releaseType === 'instant').length, 4);
+  assert.equal(ally.actions.find(action => action.presetId === 'thunder_reverberation').area, 'all');
   assert.equal(generated.units.filter(item => item.isSelf).length, 1);
   assert.ok(ENEMY_UNIT_NAME_PRESETS.some(item => item.name === enemy.name && item.weaponType === enemy.mainHand.weaponType));
   assert.equal(enemy.isSelf, false);

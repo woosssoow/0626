@@ -47,8 +47,63 @@
   const BATTLEFIELD_ZOOM_MIN = 0.7;
   const BATTLEFIELD_ZOOM_MAX = 1.5;
   const BATTLEFIELD_ZOOM_STEP = 0.1;
+  const CLIENT_UI_SPEC_VERSION = '3.6';
+  const CLIENT_VIEWPORT = Object.freeze({id: '390x844', width: 390, height: 844, label: '390 × 844'});
+  const CLIENT_PERSPECTIVE_MIN = -100;
+  const CLIENT_PERSPECTIVE_MAX = 100;
+  const CLIENT_PERSPECTIVE_DEFAULTS = Object.freeze({enemy: 80, ally: -100});
   const COMBAT_FLOAT_MS = 620;
   const COMBAT_FLOAT_CLEANUP_MS = 760;
+  const CLIENT_FORMATION_INTRO_MS = 1900;
+  const CLIENT_FORMATION_CUE_MS = 1900;
+  const CLIENT_STATUS_PAINT_INTERVAL_MS = 80;
+  const CLIENT_STATS_REFRESH_MS = 400;
+  const FORMATION_ROW_LABELS = Object.freeze(['前阵', '中阵', '后阵']);
+  // 手机预览专用的表现测试状态。它们不进入引擎、方案存档、伤害或属性计算。
+  const CLIENT_TEST_BUFF_NAMES = Object.freeze([
+    '剑意', '轻身', '回春', '神明庇佑', '金钟护体', '铁衣', '聚气', '凝神', '清心', '护元',
+    '罡气', '疾风', '灵巧', '强身', '坚韧', '洞察', '破势', '锐意', '战意', '热血',
+    '守心', '归元', '生机', '活络', '明目', '稳息', '御风', '踏雪', '腾挪', '身轻',
+    '神行', '守御', '护脉', '养神', '养气', '固本', '培元', '灵台', '清明', '武胆',
+    '虎威', '龙吟', '凤鸣', '鹰眼', '迅捷', '勇武', '不屈', '镇定', '先机', '灵光'
+  ]);
+  const CLIENT_TEST_DEBUFF_NAMES = Object.freeze([
+    '中毒', '破甲', '寒息', '迟滞', '流血', '灼烧', '内伤', '眩晕', '沉默', '定身',
+    '击倒', '缴械', '虚弱', '易伤', '盲目', '混乱', '恐惧', '麻痹', '冰封', '缠绕',
+    '失衡', '气滞', '经脉阻塞', '心神不宁', '脱力', '破防', '散功', '封穴', '断筋', '软骨',
+    '腐蚀', '毒雾', '血咒', '阴寒', '烈毒', '火毒', '剧痛', '重创', '震慑', '迟缓',
+    '疲惫', '昏沉', '失明', '失聪', '失神', '乱息', '逆气', '破绽', '锁脉', '气弱'
+  ]);
+  // 五十种增益和五十种减益分别复用同一分布：平均 6 秒，最长 20 秒。
+  const CLIENT_TEST_STATUS_DURATIONS = Object.freeze([
+    ...[3, 4, 5, 6, 7, 7, 8].flatMap(duration => Array(7).fill(duration)),
+    20
+  ]);
+  const CLIENT_TEST_STATUS_POOL = Object.freeze([
+    ...CLIENT_TEST_BUFF_NAMES.map((name, index) => Object.freeze({
+      id: `client_buff_${String(index + 1).padStart(2, '0')}`,
+      name, nature: 'buff', duration: CLIENT_TEST_STATUS_DURATIONS[index], target: 'targets'
+    })),
+    ...CLIENT_TEST_DEBUFF_NAMES.map((name, index) => Object.freeze({
+      id: `client_debuff_${String(index + 1).padStart(2, '0')}`,
+      name, nature: 'debuff', duration: CLIENT_TEST_STATUS_DURATIONS[index], target: 'targets'
+    }))
+  ]);
+  const JINGHONG_RANDOM_STATUS_PRESET_ID = 'jinghong_sword';
+
+  function clientTestStatusNamed(name) {
+    return CLIENT_TEST_STATUS_POOL.find(item => item.name === name);
+  }
+
+  const CLIENT_TEST_STATUS_BY_PRESET = Object.freeze({
+    cloud_piercing_sword: clientTestStatusNamed('破甲'),
+    meteor_chasing_moon: clientTestStatusNamed('轻身'),
+    soul_chasing_dart: clientTestStatusNamed('中毒'),
+    frost_meridian_finger: clientTestStatusNamed('寒息'),
+    spring_return_art: clientTestStatusNamed('回春'),
+    flower_guard_bell: clientTestStatusNamed('神明庇佑'),
+    golden_bell_guard: clientTestStatusNamed('神明庇佑')
+  });
   const MAX_FLOATS_PER_TARGET = 6;
   const MAX_FLOATS_TOTAL = 48;
   const COMBAT_FLOAT_SLOTS = [
@@ -68,12 +123,32 @@
     speed: 1,
     battlefieldZoom: 1,
     effectMode: CombatEffects.DEFAULT_EFFECT_ID,
+    clientPreview: false,
+    clientPerspectiveOpen: false,
+    clientPerspective: {...CLIENT_PERSPECTIVE_DEFAULTS},
+    clientTargetId: '',
+    clientStatsOpen: false,
+    clientStatsMetric: 'damageDealt',
+    lastClientStatsPaintAt: 0,
     effectRuntime: null,
     martialRuntime: null,
     pendingMartialExecutions: new Map(),
     martialFlushQueued: false,
     martialHpPresentation: new Map(),
     impactTimers: new Set(),
+    clientFormationIntroTimer: 0,
+    clientFormationCueTimer: 0,
+    clientFormationCueFrame: 0,
+    clientFormationCue: null,
+    clientFrontlines: {ally: -1, enemy: -1},
+    lastClientFormationExecutionId: '',
+    clientTestStatuses: new Map(),
+    clientTestStatusApplications: new Set(),
+    clientJinghongStatusExecutions: new Set(),
+    clientTestStatusSequence: 0,
+    lastClientStatusPaintAt: 0,
+    clientStatusPointer: null,
+    clientStatusSuppressClickUntil: 0,
     suppressCombatPresentation: false,
     combatFloats: [],
     combatFloatSequence: 0,
@@ -270,10 +345,30 @@
     state.runToken += 1;
     state.suppressCombatPresentation = false;
     clearCombatPresentation();
+    clearClientFormationPresentation();
+    clearClientTestStatuses();
     state.scenario = normalizeSimulatorScenario(scenario);
     state.engine = new BattleSimulation(state.scenario);
+    state.clientFrontlines = {
+      ally: state.engine.effectiveRow('ally'),
+      enemy: state.engine.effectiveRow('enemy')
+    };
     state.engine.onEvent(event => {
       state.lastEventMessage = event.message || event.type;
+      if (event.type === 'battle_start') showClientFormationIntro();
+      if (!state.suppressCombatPresentation
+        && (event.type === 'cast_start' || (event.source === 'skill' && ['damage', 'heal', 'shield'].includes(event.type)))) {
+        const actor = state.engine.getUnit(event.actorId);
+        const action = actor?.config.actions.find(item => item.id === event.actionId);
+        presentClientFormationActionCue(actor, action, event.executionId, event.primaryTargetId || event.targetId);
+      }
+      if (!state.suppressCombatPresentation && state.clientPreview
+        && event.source === 'skill' && ['damage', 'heal', 'shield'].includes(event.type)) {
+        const actor = state.engine.getUnit(event.actorId);
+        const action = actor?.config.actions.find(item => item.id === event.actionId);
+        const target = state.engine.getUnit(event.targetId);
+        applyClientActionTestStatuses(actor, action, target ? [target] : [], event.executionId || event.id);
+      }
       if (!state.suppressCombatPresentation && event.type === 'damage' && event.actorId && event.targetId) {
         if (event.source === 'skill') queueMartialOutcome(event);
         else presentDamageEvent(event);
@@ -293,6 +388,7 @@
       if (['action_failed', 'action_interrupted'].includes(event.type) && event.executionId) {
         state.martialRuntime?.cancel(event.executionId, false);
       }
+      syncClientFrontlineCue(event);
       if (event.type === 'battle_end') state.lastPaintAt = 0;
     });
     if (!options.keepSelection || !state.engine.getUnit(state.selectedUnitId)) {
@@ -347,6 +443,21 @@
 
   function renderShell() {
     root.innerHTML = `
+      <div class="combat-client-preview-tools" aria-label="手机客户端预览工具">
+        <div class="combat-client-preview-control-row">
+          <button type="button" class="combat-client-preview-primary" data-action="toggle-run">开始</button>
+          <button type="button" data-action="reset">重置本场</button>
+          <button type="button" data-action="exit-client-preview">退出预览</button>
+        </div>
+        <button type="button" class="combat-client-martial-auto" data-action="toggle-client-martial-auto" aria-pressed="true"><span>武学自动释放</span><strong data-role="client-martial-auto-state">已开启</strong></button>
+        <button type="button" class="combat-client-perspective-toggle" data-action="toggle-client-perspective" aria-expanded="false"><span>透视调节</span><strong data-role="client-perspective-summary">敌 +80 · 我 -100</strong></button>
+        <div class="combat-client-perspective-panel" data-role="client-perspective-panel" hidden>
+          <div class="combat-client-perspective-head"><strong>阵型透视</strong><button type="button" data-action="reset-client-perspective">恢复默认</button></div>
+          <label><span>敌方</span><input type="range" min="-100" max="100" step="1" value="80" data-client-perspective="enemy" aria-label="敌方透视"><input type="number" min="-100" max="100" step="1" value="80" data-client-perspective="enemy" aria-label="敌方透视数值"></label>
+          <label><span>我方</span><input type="range" min="-100" max="100" step="1" value="-100" data-client-perspective="ally" aria-label="我方透视"><input type="number" min="-100" max="100" step="1" value="-100" data-client-perspective="ally" aria-label="我方透视数值"></label>
+          <small>正数：上窄下宽　负数：上宽下窄　0：关闭</small>
+        </div>
+      </div>
       <div class="combat-toolbar">
         <label>战斗方案
           <select data-control="scenario"></select>
@@ -358,6 +469,7 @@
         <button type="button" data-action="save-scenario">保存方案</button>
         <button type="button" data-action="export-scenario">导出 JSON</button>
         <button type="button" data-action="import-scenario">导入 JSON</button>
+        <button type="button" class="combat-client-preview-toggle" data-action="toggle-client-preview" aria-pressed="false">手机客户端预览</button>
         <input type="file" data-control="import-file" accept="application/json,.json" hidden>
         <span class="combat-formula-source"></span>
       </div>
@@ -393,7 +505,9 @@
               <button type="button" class="combat-zoom-button" data-action="zoom-in" aria-label="放大战场" title="放大战场">＋</button>
             </div>
             <div class="combat-battlefield"></div>
+            <section class="combat-client-stats-drawer" aria-label="手机客户端实时统计"></section>
           </div>
+          <section class="combat-client-action-dock" aria-label="手机客户端战斗操作"></section>
           <div class="combat-live-events" aria-live="polite"></div>
         </main>
         <div class="combat-column-resizer" data-column-resizer="right" role="separator" aria-orientation="vertical" aria-label="调整战斗布局与统计区域宽度" title="左右拖动调整区域宽度"></div>
@@ -433,7 +547,7 @@
       <dialog class="combat-martial-library-dialog">
         <form method="dialog">
           <div class="weapon-library-heading martial-library-heading">
-            <div><h3>招式库</h3><p>模拟器测试预设；每个招式都有唯一专属演出，应用后仍可单独调整数值。</p></div>
+            <div><h3>招式库</h3><p>模拟器测试预设；每个招式保留独立的标题文字样式，应用后仍可单独调整数值。</p></div>
             <span data-role="martial-library-mode-label"></span>
           </div>
           <div class="combat-martial-library-content"></div>
@@ -473,6 +587,288 @@
         state.martialRuntime?.resize(readBattlefieldGeometry());
       });
     }
+  }
+
+  function normalizeClientPerspective(value, fallback = 0) {
+    const numeric = Number(value);
+    return Math.round(clamp(Number.isFinite(numeric) ? numeric : fallback, CLIENT_PERSPECTIVE_MIN, CLIENT_PERSPECTIVE_MAX));
+  }
+
+  function signedClientPerspective(value) {
+    return value > 0 ? `+${value}` : String(value);
+  }
+
+  function applyClientPerspective() {
+    root.style.setProperty('--client-enemy-perspective-angle', `${state.clientPerspective.enemy / 10}deg`);
+    root.style.setProperty('--client-ally-perspective-angle', `${state.clientPerspective.ally / 10}deg`);
+  }
+
+  function renderClientPerspectiveTools(preserveActiveNumber = false) {
+    const panel = root.querySelector('[data-role="client-perspective-panel"]');
+    const toggle = root.querySelector('[data-action="toggle-client-perspective"]');
+    if (!panel || !toggle) return;
+    panel.hidden = !state.clientPerspectiveOpen;
+    toggle.classList.toggle('active', state.clientPerspectiveOpen);
+    toggle.setAttribute('aria-expanded', String(state.clientPerspectiveOpen));
+    setText(toggle.querySelector('[data-role="client-perspective-summary"]'), `敌 ${signedClientPerspective(state.clientPerspective.enemy)} · 我 ${signedClientPerspective(state.clientPerspective.ally)}`);
+    ['enemy', 'ally'].forEach(team => {
+      root.querySelectorAll(`[data-client-perspective="${team}"]`).forEach(input => {
+        const inputValue = Number(input.value);
+        const editingValidNumber = preserveActiveNumber
+          && document.activeElement === input
+          && input.type === 'number'
+          && Number.isFinite(inputValue)
+          && inputValue >= CLIENT_PERSPECTIVE_MIN
+          && inputValue <= CLIENT_PERSPECTIVE_MAX;
+        if (!editingValidNumber) {
+          const nextValue = state.clientPerspective[team];
+          input.value = String(nextValue);
+          input.valueAsNumber = nextValue;
+          input.setAttribute('value', String(nextValue));
+        }
+      });
+    });
+  }
+
+  function setClientPerspective(options = {}, renderOptions = {}) {
+    ['enemy', 'ally'].forEach(team => {
+      if (options[team] !== undefined) state.clientPerspective[team] = normalizeClientPerspective(options[team], state.clientPerspective[team]);
+    });
+    applyClientPerspective();
+    renderClientPerspectiveTools(Boolean(renderOptions.preserveActiveNumber));
+    window.requestAnimationFrame(() => {
+      invalidateBattlefieldGeometry();
+      syncEffectSurfaceGeometry();
+      state.effectRuntime?.resize(readBattlefieldGeometry());
+      state.martialRuntime?.resize(readBattlefieldGeometry());
+    });
+    return clientPreviewState();
+  }
+
+  function toggleClientPerspectiveTools() {
+    state.clientPerspectiveOpen = !state.clientPerspectiveOpen;
+    renderClientPerspectiveTools();
+  }
+
+  function clientPreviewState() {
+    return {
+      enabled: state.clientPreview,
+      viewport: CLIENT_VIEWPORT.id,
+      width: CLIENT_VIEWPORT.width,
+      height: CLIENT_VIEWPORT.height,
+      specVersion: CLIENT_UI_SPEC_VERSION,
+      perspective: {...state.clientPerspective}
+    };
+  }
+
+  function applyClientPreview(recenter = true) {
+    root.classList.toggle('client-preview-active', state.clientPreview);
+    root.style.setProperty('--client-preview-width', `${CLIENT_VIEWPORT.width}px`);
+    root.style.setProperty('--client-preview-height', `${CLIENT_VIEWPORT.height}px`);
+    applyClientPerspective();
+    const toggle = root.querySelector('[data-action="toggle-client-preview"]');
+    if (toggle) {
+      toggle.classList.toggle('active', state.clientPreview);
+      toggle.setAttribute('aria-pressed', String(state.clientPreview));
+    }
+    sizeBattlefieldStage(recenter);
+    window.requestAnimationFrame(() => {
+      invalidateBattlefieldGeometry();
+      syncEffectSurfaceGeometry();
+      state.effectRuntime?.resize(readBattlefieldGeometry());
+      state.martialRuntime?.resize(readBattlefieldGeometry());
+    });
+  }
+
+  function clearClientFormationIntro() {
+    window.clearTimeout(state.clientFormationIntroTimer);
+    state.clientFormationIntroTimer = 0;
+    root.classList.remove('client-formation-intro');
+  }
+
+  function clearClientFormationCue() {
+    window.clearTimeout(state.clientFormationCueTimer);
+    window.cancelAnimationFrame(state.clientFormationCueFrame);
+    state.clientFormationCueTimer = 0;
+    state.clientFormationCueFrame = 0;
+    state.clientFormationCue = null;
+    const notice = root.querySelector('[data-role="client-formation-notice"]');
+    if (notice) {
+      notice.textContent = '';
+      notice.className = 'combat-formation-notice';
+    }
+    const layer = root.querySelector('[data-role="client-formation-break-layer"]');
+    if (layer) {
+      layer.className = 'combat-formation-break-layer';
+      layer.removeAttribute('style');
+    }
+    root.querySelectorAll('.combat-slot.client-line-cue, .combat-slot.client-line-exposed')
+      .forEach(slot => {
+        slot.classList.remove('client-line-cue', 'client-line-exposed');
+        slot.style.removeProperty('--formation-slot-index');
+        slot.style.removeProperty('--formation-entry-y');
+        slot.style.removeProperty('--formation-accent');
+      });
+  }
+
+  function clearClientFormationPresentation() {
+    clearClientFormationIntro();
+    clearClientFormationCue();
+    state.lastClientFormationExecutionId = '';
+  }
+
+  function showClientFormationIntro() {
+    if (!state.clientPreview) return;
+    clearClientFormationIntro();
+    void root.offsetWidth;
+    root.classList.add('client-formation-intro');
+    state.clientFormationIntroTimer = window.setTimeout(clearClientFormationIntro, CLIENT_FORMATION_INTRO_MS);
+  }
+
+  function paintClientFormationCue() {
+    const cue = state.clientFormationCue;
+    const notice = root.querySelector('[data-role="client-formation-notice"]');
+    const layer = root.querySelector('[data-role="client-formation-break-layer"]');
+    window.cancelAnimationFrame(state.clientFormationCueFrame);
+    state.clientFormationCueFrame = 0;
+    root.querySelectorAll('.combat-slot.client-line-cue, .combat-slot.client-line-exposed')
+      .forEach(slot => {
+        slot.classList.remove('client-line-cue', 'client-line-exposed');
+        slot.style.removeProperty('--formation-slot-index');
+        slot.style.removeProperty('--formation-entry-y');
+        slot.style.removeProperty('--formation-accent');
+      });
+    if (layer) {
+      layer.className = 'combat-formation-break-layer';
+      layer.removeAttribute('style');
+    }
+    if (!notice) return;
+    notice.textContent = cue?.message || '';
+    notice.className = 'combat-formation-notice';
+    notice.removeAttribute('style');
+    if (!cue) return;
+    void notice.offsetWidth;
+    notice.className = `combat-formation-notice active team-${cue.team} cue-${cue.kind}`;
+    const row = ['front', 'middle', 'back'][cue.rowIndex];
+    const exposedSlots = [...root.querySelectorAll(`.combat-slot[data-team="${cue.team}"][data-slot^="${row}_"]`)];
+    exposedSlots.forEach(slot => slot.classList.add('client-line-cue'));
+    if (cue.kind !== 'break' || !layer) return;
+    const brokenRow = ['front', 'middle', 'back'][cue.brokenRowIndex];
+    if (!brokenRow) return;
+    exposedSlots
+      .sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)
+      .forEach((slot, index) => {
+        slot.classList.add('client-line-exposed');
+        slot.style.setProperty('--formation-slot-index', index);
+        slot.style.setProperty('--formation-entry-y', cue.team === 'enemy' ? '7px' : '-7px');
+        slot.style.setProperty('--formation-accent', cue.team === 'enemy' ? '#f0d496' : '#ee746d');
+      });
+    state.clientFormationCueFrame = window.requestAnimationFrame(() => paintClientFormationBreak(cue));
+  }
+
+  function formationRowBounds(team, rowIndex, stageRect) {
+    const row = ['front', 'middle', 'back'][rowIndex];
+    if (!row) return null;
+    const rects = [...root.querySelectorAll(`.combat-slot[data-team="${team}"][data-slot^="${row}_"]`)]
+      .map(slot => slot.getBoundingClientRect())
+      .filter(rect => rect.width > 0 && rect.height > 0);
+    if (!rects.length) return null;
+    const left = Math.min(...rects.map(rect => rect.left)) - stageRect.left;
+    const right = Math.max(...rects.map(rect => rect.right)) - stageRect.left;
+    const top = Math.min(...rects.map(rect => rect.top)) - stageRect.top;
+    const bottom = Math.max(...rects.map(rect => rect.bottom)) - stageRect.top;
+    return {left, right, top, bottom, centerY: (top + bottom) / 2};
+  }
+
+  function paintClientFormationBreak(cue) {
+    state.clientFormationCueFrame = 0;
+    if (state.clientFormationCue !== cue || cue.kind !== 'break') return;
+    const stage = root.querySelector('[data-role="battlefield-stage"]');
+    const layer = root.querySelector('[data-role="client-formation-break-layer"]');
+    const notice = root.querySelector('[data-role="client-formation-notice"]');
+    if (!stage || !layer) return;
+    const stageRect = stage.getBoundingClientRect();
+    const broken = formationRowBounds(cue.team, cue.brokenRowIndex, stageRect);
+    const exposed = formationRowBounds(cue.team, cue.rowIndex, stageRect);
+    if (!broken || !exposed) return;
+    const left = Math.max(4, Math.min(broken.left, exposed.left) - 3);
+    const right = Math.min(stageRect.width - 4, Math.max(broken.right, exposed.right) + 3);
+    const travelY = exposed.centerY - broken.centerY;
+    layer.style.setProperty('--formation-left', `${left}px`);
+    layer.style.setProperty('--formation-width', `${Math.max(40, right - left)}px`);
+    layer.style.setProperty('--formation-break-y', `${broken.centerY}px`);
+    layer.style.setProperty('--formation-travel-y', `${travelY}px`);
+    layer.style.setProperty('--formation-travel-20', `${travelY * .2}px`);
+    layer.style.setProperty('--formation-travel-82', `${travelY * .82}px`);
+    layer.className = `combat-formation-break-layer active team-${cue.team}`;
+    if (notice) notice.style.setProperty('--formation-notice-y', `${broken.centerY + travelY * .52}px`);
+  }
+
+  function showClientFormationCue(message, team, rowIndex, options = {}) {
+    if (!state.clientPreview || !['ally', 'enemy'].includes(team) || rowIndex < 0 || rowIndex > 2) return;
+    const kind = options.kind === 'break' ? 'break' : 'pressure';
+    if (state.clientFormationCue?.kind === 'break' && kind !== 'break') return;
+    clearClientFormationCue();
+    state.clientFormationCue = {message, team, rowIndex, kind, brokenRowIndex: Number(options.brokenRowIndex)};
+    paintClientFormationCue();
+    state.clientFormationCueTimer = window.setTimeout(clearClientFormationCue, CLIENT_FORMATION_CUE_MS);
+  }
+
+  function syncClientFrontlineCue(event = {}) {
+    if (!state.engine) return;
+    ['ally', 'enemy'].forEach(team => {
+      const previous = state.clientFrontlines[team];
+      const current = state.engine.effectiveRow(team);
+      state.clientFrontlines[team] = current;
+      if (!state.clientPreview || state.suppressCombatPresentation || event.type === 'battle_start') return;
+      if (previous >= 0 && current > previous) {
+        const broken = current - previous > 1
+          ? `${FORMATION_ROW_LABELS[previous]}、${FORMATION_ROW_LABELS[current - 1]}`
+          : FORMATION_ROW_LABELS[previous];
+        showClientFormationCue(`${TEAM_LABELS[team]}${broken}已破 · ${FORMATION_ROW_LABELS[current]}暴露`, team, current, {
+          kind: 'break',
+          brokenRowIndex: previous
+        });
+      }
+    });
+  }
+
+  function presentClientFormationActionCue(actor, action, executionId = '', targetId = '') {
+    if (!state.clientPreview || !actor || action?.area !== 'frontline') return;
+    if (executionId && executionId === state.lastClientFormationExecutionId) return;
+    if (executionId) state.lastClientFormationExecutionId = executionId;
+    const team = action.kind === 'damage'
+      ? (actor.config.team === 'ally' ? 'enemy' : 'ally')
+      : actor.config.team;
+    const target = state.engine.getUnit(targetId);
+    const rowIndex = target
+      ? ['front', 'middle', 'back'].indexOf(String(target.config.position).split('_')[0])
+      : state.engine.effectiveRow(team);
+    if (rowIndex < 0) return;
+    showClientFormationCue(`${TEAM_LABELS[team]}${FORMATION_ROW_LABELS[rowIndex]} · ${shortClientLabel(action.name)}`, team, rowIndex);
+  }
+
+  function setClientPreview(options = {}) {
+    const wasEnabled = state.clientPreview;
+    if (options.viewport !== undefined && options.viewport !== CLIENT_VIEWPORT.id) throw new Error('手机客户端预览尺寸固定为 390x844');
+    if (options.enabled !== undefined) state.clientPreview = Boolean(options.enabled);
+    if (!wasEnabled && state.clientPreview) state.clientStatsOpen = false;
+    if (!state.clientPreview) {
+      state.clientStatsOpen = false;
+      state.clientPerspectiveOpen = false;
+      clearClientFormationPresentation();
+      clearClientTestStatuses();
+    }
+    if (state.clientPreview && !document.getElementById('combat-simulation-page')?.classList.contains('active')) switchPage('combat');
+    applyClientPreview(true);
+    renderClientActionDock();
+    renderClientStatsDrawer();
+    renderClientPerspectiveTools();
+    return clientPreviewState();
+  }
+
+  function toggleClientPreview(enabled = !state.clientPreview) {
+    setClientPreview({enabled});
   }
 
   function startColumnResize(event, handle) {
@@ -546,20 +942,61 @@
         description.title = active?.description || '';
       }
     }
+    applyClientPreview(false);
     root.querySelector('.combat-formula-source').textContent = `${PROFILE_LABELS[state.engine.formula.profile]} · 老案命中/会心/招架曲线 · 新案九宫格结算 · ${getStore() ? '主存档已连接' : '临时存档'}`;
     const status = root.querySelector('.combat-status');
     status.className = `combat-status ${state.engine.status}`;
     status.textContent = state.engine.status === 'finished'
       ? `${STATUS_LABELS.finished} · ${state.engine.winner === 'ally' ? '我方胜' : state.engine.winner === 'enemy' ? '敌方胜' : '平局'}`
       : STATUS_LABELS[state.engine.status];
-    const run = root.querySelector('[data-action="toggle-run"]');
-    run.textContent = state.engine.status === 'running' ? '暂停' : state.engine.status === 'paused' ? '继续' : state.engine.status === 'finished' ? '重开' : '开始';
+    const runLabel = state.engine.status === 'running' ? '暂停' : state.engine.status === 'paused' ? '继续' : state.engine.status === 'finished' ? '重开' : '开始';
+    root.querySelectorAll('[data-action="toggle-run"]').forEach(run => { run.textContent = runLabel; });
+    paintClientMartialAutoToggle();
     const zoomValue = root.querySelector('[data-role="battlefield-zoom"]');
     if (zoomValue) zoomValue.textContent = `${Math.round(state.battlefieldZoom * 100)}%`;
     const zoomOut = root.querySelector('[data-action="zoom-out"]');
     const zoomIn = root.querySelector('[data-action="zoom-in"]');
     if (zoomOut) zoomOut.disabled = state.battlefieldZoom <= BATTLEFIELD_ZOOM_MIN + 1e-9;
     if (zoomIn) zoomIn.disabled = state.battlefieldZoom >= BATTLEFIELD_ZOOM_MAX - 1e-9;
+  }
+
+  function clientMartialAutoEnabled(actor = clientActionActor()) {
+    const actions = actor?.config.actions.filter(action => action.enabled) || [];
+    return Boolean(actions.length) && actions.every(action => action.auto);
+  }
+
+  function paintClientMartialAutoToggle() {
+    const button = root.querySelector('[data-action="toggle-client-martial-auto"]');
+    if (!button) return;
+    const actor = clientActionActor();
+    const hasActions = Boolean(actor?.config.actions.some(action => action.enabled));
+    const enabled = hasActions && clientMartialAutoEnabled(actor);
+    button.disabled = !hasActions;
+    button.classList.toggle('active', enabled);
+    button.setAttribute('aria-pressed', String(enabled));
+    setText(button.querySelector('[data-role="client-martial-auto-state"]'), hasActions ? (enabled ? '已开启' : '已关闭') : '无招式');
+  }
+
+  function toggleClientMartialAuto() {
+    const actor = clientActionActor();
+    if (!actor) return;
+    const actions = clone(actor.config.actions);
+    const enabledActions = actions.filter(action => action.enabled);
+    if (!enabledActions.length) return;
+    const nextEnabled = !enabledActions.every(action => action.auto);
+    actions.forEach(action => { if (action.enabled) action.auto = nextEnabled; });
+    state.engine.updateUnit(actor.config.id, {actions});
+    updateScenarioFromEngine();
+    render();
+    toast(`主角武学自动释放已${nextEnabled ? '开启' : '关闭'}`);
+  }
+
+  function closeClientStatsForExternalButton(event) {
+    if (!state.clientPreview || !state.clientStatsOpen || !event.target.closest?.('button')) return;
+    if (event.target.closest('.combat-client-stats-panel, .combat-client-stats-handle, .combat-client-preview-tools')) return;
+    state.clientStatsOpen = false;
+    state.lastClientStatsPaintAt = 0;
+    renderClientStatsDrawer();
   }
 
   function renderScoreboard() {
@@ -616,6 +1053,165 @@
     return `${STATUS_LABELS[runtime.state] || runtime.state}${runtime.state === 'downed' && runtime.dyingHits ? ` · 濒死${runtime.dyingHits}/3` : ''}`;
   }
 
+  function visibleClientTestStatuses(unitId) {
+    return (state.clientTestStatuses.get(unitId) || [])
+      .slice()
+      .sort((left, right) => left.startedAt - right.startedAt);
+  }
+
+  function clientTestStatusMarkup(unitId, now = performance.now()) {
+    return visibleClientTestStatuses(unitId).map(status => {
+      const remaining = Math.max(0, status.expiresAt - now);
+      const ratio = clamp(remaining / status.durationMs, 0, 1);
+      const seconds = Math.max(1, Math.ceil(remaining / 1000));
+      const title = `${status.name} · 剩余${seconds}秒 · 点击移除测试状态`;
+      return `<span class="combat-client-status ${status.nature}" role="button" data-action="remove-client-status" data-unit-id="${escapeHtml(unitId)}" data-status-instance-id="${escapeHtml(status.instanceId)}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" style="--client-status-ratio:${ratio}"><i></i><span>${escapeHtml(status.name)}</span></span>`;
+    }).join('');
+  }
+
+  function renderClientTestStatusArea(unitId, now = performance.now(), scrollToNewest = false) {
+    const area = root.querySelector(`[data-client-statuses="${CSS.escape(unitId)}"]`);
+    if (!area) return;
+    const previousScroll = area.scrollLeft;
+    area.innerHTML = clientTestStatusMarkup(unitId, now);
+    if (scrollToNewest) {
+      window.requestAnimationFrame(() => {
+        if (area.isConnected) area.scrollLeft = area.scrollWidth;
+      });
+    } else area.scrollLeft = Math.min(previousScroll, Math.max(0, area.scrollWidth - area.clientWidth));
+  }
+
+  function clearClientTestStatuses() {
+    state.clientTestStatuses.clear();
+    state.clientTestStatusApplications.clear();
+    state.clientJinghongStatusExecutions.clear();
+    state.clientTestStatusSequence = 0;
+    state.lastClientStatusPaintAt = 0;
+    state.clientStatusPointer = null;
+    state.clientStatusSuppressClickUntil = 0;
+    root.querySelectorAll('[data-client-statuses]').forEach(area => { area.innerHTML = ''; });
+  }
+
+  function clearClientTestStatusesForUnit(unitId) {
+    if (!unitId) return false;
+    const removed = state.clientTestStatuses.delete(unitId);
+    const area = root.querySelector(`[data-client-statuses="${CSS.escape(unitId)}"]`);
+    if (area) area.innerHTML = '';
+    return removed;
+  }
+
+  function applyClientTestStatus(unitId, definition, executionId) {
+    if (!unitId || !definition) return;
+    const unit = state.engine?.getUnit(unitId);
+    if (!unit || unit.runtime.state !== 'standing') return;
+    const applicationKey = `${executionId || 'manual'}|${definition.id}|${unitId}`;
+    if (state.clientTestStatusApplications.has(applicationKey)) return;
+    state.clientTestStatusApplications.add(applicationKey);
+    const now = performance.now();
+    const statuses = state.clientTestStatuses.get(unitId) || [];
+    const current = statuses.find(item => item.id === definition.id);
+    const durationMs = definition.duration * 1000;
+    if (current) {
+      Object.assign(current, {startedAt: now, expiresAt: now + durationMs, durationMs, nature: definition.nature, name: definition.name});
+    } else {
+      statuses.push({
+        ...definition,
+        instanceId: `client-status-${++state.clientTestStatusSequence}`,
+        durationMs,
+        startedAt: now,
+        expiresAt: now + durationMs
+      });
+      state.clientTestStatuses.set(unitId, statuses);
+    }
+    renderClientTestStatusArea(unitId, now, true);
+  }
+
+  function randomClientTestStatus() {
+    return CLIENT_TEST_STATUS_POOL[Math.floor(Math.random() * CLIENT_TEST_STATUS_POOL.length)];
+  }
+
+  function applyClientActionTestStatuses(actor, action, targets, executionId) {
+    if (!state.clientPreview || !actor || !action) return;
+    if (action.presetId === JINGHONG_RANDOM_STATUS_PRESET_ID) {
+      const executionKey = executionId || `jinghong|${performance.now()}`;
+      if (state.clientJinghongStatusExecutions.has(executionKey)) return;
+      const recipient = targets.find(Boolean);
+      if (!recipient || recipient.runtime.state !== 'standing') return;
+      state.clientJinghongStatusExecutions.add(executionKey);
+      applyClientTestStatus(recipient.config.id, randomClientTestStatus(), executionKey);
+      return;
+    }
+    const definition = CLIENT_TEST_STATUS_BY_PRESET[action.presetId];
+    if (!definition) return;
+    const recipients = definition.target === 'actor' ? [actor] : targets;
+    recipients.forEach(unit => {
+      if (unit?.runtime.state === 'standing') {
+        applyClientTestStatus(unit.config.id, definition, executionId);
+      }
+    });
+  }
+
+  function removeClientTestStatus(unitId, instanceId) {
+    const statuses = state.clientTestStatuses.get(unitId) || [];
+    const next = statuses.filter(item => item.instanceId !== instanceId);
+    if (next.length) state.clientTestStatuses.set(unitId, next);
+    else state.clientTestStatuses.delete(unitId);
+    renderClientTestStatusArea(unitId);
+  }
+
+  function clientDesignatedStatusTarget(fallback) {
+    const selected = state.engine?.getUnit(state.clientTargetId);
+    return selected?.runtime.state === 'standing' ? selected : fallback;
+  }
+
+  function beginClientStatusPointer(event) {
+    if (!state.clientPreview || !event.target.closest?.('[data-client-statuses]')) return;
+    state.clientStatusPointer = {pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, dragged: false};
+  }
+
+  function moveClientStatusPointer(event) {
+    const pointer = state.clientStatusPointer;
+    if (!pointer || pointer.pointerId !== event.pointerId || pointer.dragged) return;
+    if (Math.abs(event.clientX - pointer.startX) > 5 || Math.abs(event.clientY - pointer.startY) > 5) pointer.dragged = true;
+  }
+
+  function endClientStatusPointer(event) {
+    const pointer = state.clientStatusPointer;
+    if (!pointer || pointer.pointerId !== event.pointerId) return;
+    if (pointer.dragged) state.clientStatusSuppressClickUntil = performance.now() + 350;
+    state.clientStatusPointer = null;
+  }
+
+  function paintClientTestStatuses(now = performance.now()) {
+    if (!state.clientPreview || now - state.lastClientStatusPaintAt < CLIENT_STATUS_PAINT_INTERVAL_MS) return;
+    state.lastClientStatusPaintAt = now;
+    for (const [unitId, statuses] of state.clientTestStatuses) {
+      const unit = state.engine?.getUnit(unitId);
+      if (!unit || unit.runtime.state !== 'standing') {
+        clearClientTestStatusesForUnit(unitId);
+        continue;
+      }
+      const active = statuses.filter(item => item.expiresAt > now);
+      if (active.length !== statuses.length) {
+        if (active.length) state.clientTestStatuses.set(unitId, active);
+        else state.clientTestStatuses.delete(unitId);
+        renderClientTestStatusArea(unitId, now);
+      }
+    }
+    root.querySelectorAll('.combat-client-status[data-status-instance-id]').forEach(bar => {
+      const status = (state.clientTestStatuses.get(bar.dataset.unitId) || [])
+        .find(item => item.instanceId === bar.dataset.statusInstanceId);
+      if (!status) return;
+      const remaining = Math.max(0, status.expiresAt - now);
+      const ratio = clamp(remaining / status.durationMs, 0, 1);
+      const seconds = Math.max(1, Math.ceil(remaining / 1000));
+      bar.style.setProperty('--client-status-ratio', ratio);
+      const title = `${status.name} · 剩余${seconds}秒 · 点击移除测试状态`;
+      bar.title = title;
+      bar.setAttribute('aria-label', title);
+    });
+  }
+
   function presentedHp(unit) {
     const pending = state.martialHpPresentation.get(unit.config.id);
     return pending ? clamp(pending.hp, 0, unit.config.maxHp) : unit.runtime.hp;
@@ -638,14 +1234,15 @@
         <span class="combat-attack-target ${target.mode}" data-attack-target="${hand}" title="${escapeHtml(target.title)}">${escapeHtml(target.label)}</span>
       </span>`;
     };
-    return `<button type="button" draggable="true" data-unit-id="${escapeHtml(config.id)}" class="combat-unit-card${config.team === 'enemy' ? ' enemy' : ''}${config.isSelf ? ' self' : ''} ${lifeState}${config.id === state.selectedUnitId ? ' selected' : ''}" title="左键编辑；右键打开操作菜单；可拖到本方其他阵位">
+    return `<button type="button" draggable="true" data-unit-id="${escapeHtml(config.id)}" class="combat-unit-card${config.team === 'enemy' ? ' enemy' : ''}${config.isSelf ? ' self' : ''} ${lifeState}${config.id === state.selectedUnitId ? ' selected' : ''}${config.id === state.clientTargetId ? ' client-targeted' : ''}" title="左键编辑；右键打开操作菜单；可拖到本方其他阵位">
       <span class="combat-card-top"><span class="combat-card-name" data-card-name>${escapeHtml(config.name)}</span><span class="combat-card-state" data-card-state${stateText ? '' : ' hidden'}>${escapeHtml(stateText)}</span><span class="combat-card-level" data-card-level>Lv.${config.level}</span></span>
       <span class="combat-meter hp" data-meter="hp" data-hp-ratio="${hpRatio}" role="progressbar" aria-label="气血" aria-valuemin="0" aria-valuemax="${config.maxHp}" aria-valuenow="${visibleHp}" style="--hp-current-ratio:${hpRatio};--hp-trail-ratio:${hpRatio};--hp-heal-ratio:${hpRatio}"><i class="combat-hp-trail"></i><i class="combat-hp-heal"></i><i class="combat-hp-current"></i><span class="combat-hp-value" data-card-hp>${round(visibleHp, 0)}/${round(config.maxHp, 0)}</span></span>
       <span class="combat-meter mp" data-meter="mp" style="--meter-ratio:${mpRatio}"><i></i></span>
       <span class="combat-attack-timers">
         ${attackTimer('main', '主', runtime.mainProgress)}
-        ${config.offHand.enabled ? attackTimer('off', '副', runtime.offProgress) : ''}
+        ${config.offHand.enabled ? attackTimer('off', '副', runtime.offProgress) : '<span class="combat-attack-timer combat-attack-timer-placeholder" aria-hidden="true"><span class="combat-attack-label">副</span><span class="combat-meter attack off"><i></i></span></span>'}
       </span>
+      <span class="combat-client-statuses" data-client-statuses="${escapeHtml(config.id)}" aria-label="增益与减益">${clientTestStatusMarkup(config.id)}</span>
     </button>`;
   }
 
@@ -667,10 +1264,117 @@
     return `<section class="combat-team-zone">
       <div class="combat-team-heading"><strong>${TEAM_LABELS[team]}九宫格</strong><span>${count}/${team === 'ally' && !state.engine.scenario.allowAllyOverflow ? 5 : 9} 人 · 倒地占位但不保护阵线</span></div>
       <div class="combat-grid-wrap">
-        <div class="combat-row-labels">${displayRows.map(row => `<span>${row === 'front' ? '前阵' : row === 'middle' ? '中阵' : '后阵'}</span>`).join('')}</div>
+        <div class="combat-row-labels" aria-label="${TEAM_LABELS[team]}阵线提示">${displayRows.map(row => `<span>${row === 'front' ? '前阵' : row === 'middle' ? '中阵' : '后阵'}</span>`).join('')}</div>
         <div class="combat-grid">${slots}</div>
       </div>
     </section>`;
+  }
+
+  function shortClientLabel(value, maximum = 6) {
+    const glyphs = Array.from(String(value || '招式'));
+    return glyphs.length <= maximum ? glyphs.join('') : `${glyphs.slice(0, maximum - 1).join('')}…`;
+  }
+
+  function clientActionActor() {
+    return state.engine?.teamUnits('ally').find(unit => unit.config.isSelf)
+      || state.engine?.getUnit(state.selectedUnitId)
+      || state.engine?.teamUnits('ally')[0]
+      || null;
+  }
+
+  function clientPreviewTarget(actor, action = null) {
+    const selected = state.engine?.getUnit(state.clientTargetId);
+    const friendly = action?.kind && action.kind !== 'damage';
+    const selectedLegal = selected && !['dead', 'escaped'].includes(selected.runtime.state)
+      && (friendly ? selected.config.team === actor?.config.team : selected.config.team !== actor?.config.team);
+    if (selectedLegal) return selected;
+    return actor && action ? state.engine.selectTarget(actor, action) : null;
+  }
+
+  function clientActionButton(action) {
+    const kind = action.kind || 'damage';
+    return `<button type="button" class="combat-client-action kind-${kind}" data-action="client-preview-action" data-client-action-id="${escapeHtml(action.id)}" title="${escapeHtml(action.name)} · 预演专属效果">
+      <span class="combat-client-action-name">${escapeHtml(shortClientLabel(action.name))}</span><small class="combat-client-action-meta" data-client-action-status="${escapeHtml(action.id)}">${round(action.mpCost, 0)} 内力</small>
+    </button>`;
+  }
+
+  function renderClientActionDock() {
+    const dock = root.querySelector('.combat-client-action-dock');
+    if (!dock || !state.engine) return;
+    const actor = clientActionActor();
+    if (!actor) {
+      dock.innerHTML = '<p class="combat-client-action-empty">当前方案没有可操作的我方单位。</p>';
+      return;
+    }
+    const actions = actor.config.actions.filter(action => action.enabled).slice(0, 16);
+    const actionButtons = actions.map(clientActionButton).join('');
+    const placeholders = Array.from({length: Math.max(0, 16 - actions.length)}, () => '<button type="button" class="combat-client-action empty" disabled aria-label="未配置技能位"><span class="combat-client-action-name"></span><small class="combat-client-action-meta"></small></button>').join('');
+    dock.innerHTML = `<div class="combat-client-action-grid">${actionButtons}${placeholders}</div>`;
+    paintClientActionDock();
+  }
+
+  function clientStatsValue(unit, metric, duration) {
+    if (metric === 'damageTaken') return Math.max(0, number(unit.damageTaken));
+    if (metric === 'dps') return duration > 0 ? Math.max(0, number(unit.damageDealt)) / duration : 0;
+    return Math.max(0, number(unit.damageDealt));
+  }
+
+  function formatClientStatsValue(value) {
+    const amount = Math.max(0, number(value));
+    if (amount > 1000) return `${(amount / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+    return String(Math.round(amount));
+  }
+
+  function renderClientStatsTeam(summary, team, metric) {
+    const entries = summary.units
+      .filter(unit => unit.team === team)
+      .map(unit => ({unit, value: clientStatsValue(unit, metric, summary.duration)}))
+      .sort((a, b) => b.value - a.value || a.unit.name.localeCompare(b.unit.name, 'zh-CN'));
+    const maximum = entries[0]?.value || 0;
+    const rows = entries.map(entry => {
+      const ratio = maximum > 0 ? clamp(entry.value / maximum, 0, 1) : 0;
+      const percentage = Math.round(ratio * 100);
+      const metricLabel = metric === 'damageTaken' ? '承伤' : metric === 'dps' ? '秒伤' : '伤害';
+      return `<div class="combat-client-stat-bar" role="progressbar" aria-label="${escapeHtml(entry.unit.name)} ${metricLabel} ${formatClientStatsValue(entry.value)} ${percentage}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}" style="--client-stat-ratio:${ratio}">
+        <i></i><span class="combat-client-stat-name">${escapeHtml(entry.unit.name)}</span><strong>${formatClientStatsValue(entry.value)}</strong><small>${percentage}%</small>
+      </div>`;
+    }).join('');
+    return `<section class="combat-client-stat-team ${team}"><h3>${TEAM_LABELS[team]}</h3><div class="combat-client-stat-list">${rows || '<p>暂无单位</p>'}</div></section>`;
+  }
+
+  function renderClientStatsDrawer() {
+    const drawer = root.querySelector('.combat-client-stats-drawer');
+    if (!drawer || !state.engine) return;
+    const metric = ['damageDealt', 'damageTaken', 'dps'].includes(state.clientStatsMetric) ? state.clientStatsMetric : 'damageDealt';
+    const summary = state.engine.getSummary();
+    drawer.classList.toggle('open', state.clientStatsOpen);
+    drawer.innerHTML = `<button type="button" class="combat-client-stats-handle" data-action="toggle-client-stats" aria-expanded="${state.clientStatsOpen}" aria-label="${state.clientStatsOpen ? '收起' : '展开'}实时统计面板"><b>${state.clientStatsOpen ? '›' : '‹'}</b><span>统计</span></button>
+      <div class="combat-client-stats-panel" aria-hidden="${!state.clientStatsOpen}"${state.clientStatsOpen ? '' : ' inert'}>
+        <header><strong>实时统计</strong><div class="combat-client-stats-metrics" role="group" aria-label="统计指标">
+          <button type="button" data-client-stats-metric="damageDealt" class="${metric === 'damageDealt' ? 'active' : ''}" aria-pressed="${metric === 'damageDealt'}">伤害</button>
+          <button type="button" data-client-stats-metric="damageTaken" class="${metric === 'damageTaken' ? 'active' : ''}" aria-pressed="${metric === 'damageTaken'}">承伤</button>
+          <button type="button" data-client-stats-metric="dps" class="${metric === 'dps' ? 'active' : ''}" aria-pressed="${metric === 'dps'}">秒伤</button>
+        </div></header>
+        <div class="combat-client-stats-body">${renderClientStatsTeam(summary, 'ally', metric)}${renderClientStatsTeam(summary, 'enemy', metric)}</div>
+      </div>`;
+  }
+
+  function paintClientActionDock() {
+    const dock = root.querySelector('.combat-client-action-dock');
+    const actor = clientActionActor();
+    if (!dock || !actor) return;
+    actor.config.actions.forEach(action => {
+      const button = dock.querySelector(`[data-client-action-id="${CSS.escape(action.id)}"]`);
+      if (!button) return;
+      const readyAt = actor.runtime.actionStates[action.id]?.readyAt || 0;
+      const remaining = Math.max(0, readyAt - state.engine.time);
+      const ratio = action.cooldown > 0 ? clamp(remaining / action.cooldown, 0, 1) : 0;
+      button.style.setProperty('--client-cooldown-ratio', ratio);
+      button.classList.toggle('cooling', remaining > 0.01);
+      button.classList.toggle('insufficient', state.engine.availableMp(actor) < action.mpCost);
+      const label = button.querySelector(`[data-client-action-status="${CSS.escape(action.id)}"]`);
+      setText(label, remaining > 0.01 ? `${remaining.toFixed(1)}秒` : `${round(action.mpCost, 0)} 内力`);
+    });
   }
 
   function closeGridContextMenu() {
@@ -678,6 +1382,7 @@
   }
 
   function openGridContextMenu(event) {
+    if (state.clientPreview) return;
     const slot = event.target.closest?.('[data-slot]');
     if (!slot || !root.contains(slot)) return;
     event.preventDefault();
@@ -714,12 +1419,36 @@
       <div class="combat-battlefield-stage" data-role="battlefield-stage" style="--battlefield-zoom:${state.battlefieldZoom}">
         <div class="combat-battlefield-content">
           ${gridForTeam('enemy')}
-          <div class="combat-facing">敌方前阵 ↑　交战方向　↓ 我方前阵</div>
+          <div class="combat-facing"><span class="combat-facing-planner">敌方前阵 ↑　交战方向　↓ 我方前阵</span><span class="combat-facing-client" aria-hidden="true"></span></div>
           ${gridForTeam('ally')}
         </div>
+        <div class="combat-formation-break-layer" data-role="client-formation-break-layer" aria-hidden="true">
+          <div class="combat-formation-fracture">
+            <span class="combat-formation-burst"></span>
+            <svg class="combat-formation-cracks" viewBox="0 0 1000 180" preserveAspectRatio="none" focusable="false">
+              <path class="combat-formation-ward ward-left" d="M18 90 L118 88 L222 92 L328 88 L430 92 L488 89" />
+              <path class="combat-formation-ward ward-right" d="M512 91 L574 87 L680 92 L786 88 L892 92 L982 89" />
+              <path class="combat-formation-crack crack-core" d="M501 72 L486 93 L505 108 L489 127 L502 143 L475 168" />
+              <path class="combat-formation-crack crack-left-one" d="M489 94 L447 80 L416 88 L376 67 L330 73" />
+              <path class="combat-formation-crack crack-left-two" d="M489 126 L448 139 L407 128 L361 151 L312 144" />
+              <path class="combat-formation-crack crack-right-one" d="M504 107 L548 91 L586 101 L628 77 L679 85" />
+              <path class="combat-formation-crack crack-right-two" d="M500 143 L542 151 L579 137 L621 158 L675 149" />
+              <path class="combat-formation-crack crack-fine" d="M448 80 L431 53 M407 128 L387 108 M548 91 L566 61 M579 137 L601 116" />
+            </svg>
+            <span class="combat-formation-shard shard-1"></span><span class="combat-formation-shard shard-2"></span>
+            <span class="combat-formation-shard shard-3"></span><span class="combat-formation-shard shard-4"></span>
+            <span class="combat-formation-shard shard-5"></span><span class="combat-formation-shard shard-6"></span>
+            <span class="combat-formation-shard shard-7"></span><span class="combat-formation-shard shard-8"></span>
+            <span class="combat-formation-shard shard-9"></span><span class="combat-formation-shard shard-10"></span>
+            <span class="combat-formation-shard shard-11"></span><span class="combat-formation-shard shard-12"></span>
+          </div>
+          <span class="combat-formation-surge"></span>
+        </div>
+        <div class="combat-formation-notice" data-role="client-formation-notice" role="status" aria-live="polite"></div>
         <div class="combat-float-layer" data-role="combat-float-layer" aria-hidden="true"></div>
       </div>
     </div>`;
+    paintClientFormationCue();
     invalidateBattlefieldGeometry();
     sizeBattlefieldStage(true);
     state.effectRuntime?.resetScene();
@@ -838,6 +1567,7 @@
   }
 
   function paintUnitCard(unit, card) {
+    if (unit.runtime.state !== 'standing') clearClientTestStatusesForUnit(unit.config.id);
     setText(card.querySelector('[data-card-name]'), unit.config.name);
     setText(card.querySelector('[data-card-level]'), `Lv.${unit.config.level}`);
     const stateNode = card.querySelector('[data-card-state]');
@@ -851,9 +1581,12 @@
     setMeter(card.querySelector('[data-meter="mp"]'), unit.config.maxMp ? unit.runtime.mp / unit.config.maxMp : 0);
     ['standing', 'downed', 'dead', 'escaped'].forEach(value => card.classList.toggle(value, lifeState === value));
     card.classList.toggle('selected', unit.config.id === state.selectedUnitId);
+    card.classList.toggle('client-targeted', unit.config.id === state.clientTargetId);
     card.classList.toggle('self', unit.config.isSelf);
     paintHand(unit, card, 'main');
     if (unit.config.offHand.enabled) paintHand(unit, card, 'off');
+    if (!card.querySelector('[data-client-statuses]')) return;
+    paintClientTestStatuses(performance.now());
   }
 
   function centerBattlefield() {
@@ -867,7 +1600,9 @@
     const viewport = root.querySelector('.combat-battlefield');
     const stage = root.querySelector('[data-role="battlefield-stage"]');
     if (!viewport || !stage || !viewport.clientWidth) return;
-    const width = `${Math.max(390, viewport.clientWidth - 28)}px`;
+    const minimumWidth = state.clientPreview ? 0 : 390;
+    const horizontalPadding = state.clientPreview ? 12 : 28;
+    const width = `${Math.max(minimumWidth, viewport.clientWidth - horizontalPadding)}px`;
     const zoom = String(state.battlefieldZoom);
     const changed = stage.style.width !== width || stage.style.getPropertyValue('--battlefield-zoom') !== zoom;
     if (stage.style.width !== width) stage.style.width = width;
@@ -1226,6 +1961,7 @@
 
   function presentCombatResult(event) {
     commitMartialHp(event);
+    if (event.preview) return;
     if (event.type === 'damage' || event.kind === 'attack') presentDamageResult(event, event.sourceStyle || traceSourceStyle(state.engine?.getUnit(event.actorId)));
     else if (event.type === 'heal' || event.kind === 'heal') presentHealEvent(event);
     else if (event.type === 'shield' || event.kind === 'shield') presentShieldEvent(event);
@@ -1386,6 +2122,11 @@
       const unit = state.engine.getUnit(card.dataset.unitId);
       if (unit) paintUnitCard(unit, card);
     });
+    paintClientActionDock();
+    if (state.clientPreview && state.clientStatsOpen && now - state.lastClientStatsPaintAt >= CLIENT_STATS_REFRESH_MS) {
+      state.lastClientStatsPaintAt = now;
+      renderClientStatsDrawer();
+    }
   }
 
   const WEAPON_HAND_FIELDS = [
@@ -1612,11 +2353,15 @@
     const selected = preset.id === state.martialLibrarySelectedId;
     const typeLabel = MARTIAL_TYPE_LABELS[preset.martialType] || preset.martialType;
     const roleLabel = MARTIAL_ROLE_LABELS[martialRoleKey(preset)];
+    const testStatus = CLIENT_TEST_STATUS_BY_PRESET[preset.id];
+    const testStatusText = preset.id === JINGHONG_RANDOM_STATUS_PRESET_ID
+      ? '随机状态：100种 · 指定一人'
+      : testStatus ? `预览状态：${testStatus.name} ${testStatus.duration}秒` : '';
     return `<button type="button" class="weapon-library-card martial-library-card${selected ? ' selected' : ''}" data-martial-preset-id="${escapeHtml(preset.id)}" aria-pressed="${selected}">
       <span class="weapon-card-head"><strong>${escapeHtml(preset.name)}</strong><em>${escapeHtml(typeLabel)}</em></span>
       <span class="martial-card-school">${escapeHtml(preset.martialArtName)} · ${escapeHtml(MARTIAL_ROOT_LABELS[preset.rootType] || preset.rootType)}</span>
       <span class="weapon-card-stats"><span>${escapeHtml(roleLabel)}</span><span>${preset.releaseType === 'cast' ? `读条 ${round(preset.castTime, 2)}秒` : '即时'}</span><span>冷却 ${round(preset.cooldown, 1)}秒</span><b>${round(preset.mpCost)} 内力</b></span>
-      <small>${escapeHtml(preset.description)}</small>
+      <small>${escapeHtml(preset.description)}${testStatusText ? ` · ${escapeHtml(testStatusText)}` : ''}</small>
     </button>`;
   }
 
@@ -1654,6 +2399,8 @@
       ? state.engine.getUnit(state.selectedUnitId)?.config.actions[state.martialLibraryActionIndex]
       : null;
     const roleLabel = MARTIAL_ROLE_LABELS[martialRoleKey(preset)];
+    const testStatus = CLIENT_TEST_STATUS_BY_PRESET[preset.id];
+    const randomTestStatus = preset.id === JINGHONG_RANDOM_STATUS_PRESET_ID;
     const sourceState = current
       ? current.presetId === preset.id
         ? (martialPresetMatchesAction(preset, current) ? '当前招式正使用这一预设' : '当前招式源自这一预设，但数值已经调整')
@@ -1668,14 +2415,17 @@
       ['破阵层数', preset.breakLayers], ['作用范围', AREA_LABELS[preset.area] || preset.area],
       ['最多目标', preset.targetCount], ['次目标倍率', percent(preset.secondaryMultiplier)],
       ['外功 / 内功构成', `${round(preset.externalRatio)}% / ${round(preset.internalRatio)}%`],
-      ['会心 / 招架', `${preset.canCrit ? '可会心' : '不可会心'} / ${preset.canParry ? '可招架' : '不可招架'}`]
+      ['会心 / 招架', `${preset.canCrit ? '可会心' : '不可会心'} / ${preset.canParry ? '可招架' : '不可招架'}`],
+      ...(randomTestStatus
+        ? [['预览测试状态', '100种随机状态 · 当前指定一人 · 增减益各半']]
+        : testStatus ? [['预览测试状态', `${testStatus.name} · ${testStatus.duration}秒 · ${testStatus.target === 'actor' ? '施展者' : '效果目标'}`]] : [])
     ].map(([label, value]) => martialParameter(label, value)).join('');
     return `<article class="weapon-library-detail martial-library-detail">
       <header><div><span>${escapeHtml(MARTIAL_TYPE_LABELS[preset.martialType])} · ${escapeHtml(MARTIAL_ROOT_LABELS[preset.rootType])}</span><h4>${escapeHtml(preset.name)}</h4><p>${escapeHtml(preset.description)}</p></div><em>推荐：${escapeHtml(preset.recommendedPosition)}</em></header>
-      <section class="martial-presentation-preview"><div><span>所属武学</span><strong>${escapeHtml(preset.martialArtName)}</strong></div><div><span>专属演出</span><strong>${escapeHtml(preset.presentationNote)}</strong></div></section>
+        <section class="martial-presentation-preview"><div><span>所属武学</span><strong>${escapeHtml(preset.martialArtName)}</strong></div><div><span>标题演出</span><strong>${preset.id === 'thunder_reverberation' ? '放大淡出题字；从施展者向敌方全体同步发射连线' : '招式名题字；末段强放大并淡出'}</strong></div></section>
       <div class="martial-role-tags">${preset.roleTags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</div>
       <section class="weapon-library-parameters"><h5>完整招式参数</h5><dl>${parameters}</dl></section>
-      <p class="weapon-library-formula-note">${escapeHtml(sourceState)}。预设是只读模板；应用后复制完整快照，后续修改不会反向影响招式库，也不会随招式库更新而自动变化。</p>
+      <p class="weapon-library-formula-note">${escapeHtml(sourceState)}。${randomTestStatus ? '惊鸿一剑会给当前指定角色随机施加一种测试状态，增益与减益各五十种。' : testStatus ? `“${escapeHtml(testStatus.name)}”只用于手机客户端预览的倒计时与移除测试，不产生任何战斗效果。` : ''}预设是只读模板；应用后复制完整快照，后续修改不会反向影响招式库，也不会随招式库更新而自动变化。</p>
     </article>`;
   }
 
@@ -1776,7 +2526,64 @@
       martialType: preset.martialType, rootType: preset.rootType,
       sourceStyle: traceSourceStyle(actor), outcomes
     });
-    toast(`正在预演：${preset.name}（仅播放画面，不改变战斗数据）`);
+  }
+
+  function previewClientBasicAttack() {
+    const actor = clientActionActor();
+    if (!actor) return;
+    const action = state.engine.basicAction(actor, 'main');
+    const target = clientPreviewTarget(actor, action);
+    if (!target) return toast('当前没有可攻击的目标', true);
+    const hand = actor.config.mainHand;
+    state.effectRuntime?.dispatch({
+      id: `client-basic|${actor.config.id}|${target.config.id}|${performance.now()}`,
+      preview: true,
+      kind: 'attack', type: 'damage', hand: 'main',
+      actorId: actor.config.id, targetId: target.config.id,
+      actorName: actor.config.name, targetName: target.config.name,
+      weaponType: hand.weaponType || 'fist', weaponName: hand.name || '', range: hand.range || 0,
+      sourceStyle: traceSourceStyle(actor), requiresResult: false,
+      hit: {success: true}, crit: {success: false}, parry: {success: false},
+      damage: {hpDamage: 0, shieldAbsorbed: 0}
+    });
+  }
+
+  function previewClientAction(actionId) {
+    const actor = clientActionActor();
+    const action = actor?.config.actions.find(item => item.id === actionId && item.enabled);
+    if (!actor || !action) return;
+    let primary = clientPreviewTarget(actor, action);
+    const friendly = action.kind !== 'damage';
+    const team = friendly ? actor.config.team : (actor.config.team === 'ally' ? 'enemy' : 'ally');
+    if (!primary) primary = state.engine.activeUnits(team)[0] || null;
+    if (!primary) return toast('当前没有可用于预演的目标', true);
+    let targets = state.engine.areaTargets(actor, primary, action, `client-preview|${action.id}`);
+    if (!targets.length) targets = [primary];
+    const executionId = `client-preview|${action.id}|${performance.now()}`;
+    presentClientFormationActionCue(actor, action, executionId, primary.config.id);
+    const statusTargets = action.presetId === JINGHONG_RANDOM_STATUS_PRESET_ID
+      ? [clientDesignatedStatusTarget(primary)]
+      : targets.slice(0, action.targetCount);
+    applyClientActionTestStatuses(actor, action, statusTargets, executionId);
+    const outcomes = targets.slice(0, action.targetCount).map((target, index) => ({
+      id: `${executionId}|${index}`, type: action.kind,
+      actorId: actor.config.id, targetId: target.config.id,
+      actionId: action.id, actionName: action.name, executionId,
+      targetIndex: index, targetCount: targets.length,
+      isPrimary: target.config.id === primary.config.id,
+      hit: {success: true}, crit: {success: false}, parry: {success: false},
+      damage: {hpDamage: 0, shieldAbsorbed: 0}, amount: 0, effectiveAmount: 0,
+      preview: true, requiresResult: false
+    }));
+    state.martialRuntime?.dispatch({
+      executionId, preview: true, phase: 'resolve', kind: action.kind,
+      actorId: actor.config.id, primaryTargetId: primary.config.id,
+      actionId: action.id, actionName: action.name,
+      presetId: action.presetId || '', presentationId: action.presentationId || 'martial-custom',
+      martialArtId: action.martialArtId || '', martialArtName: action.martialArtName || '自定义武学',
+      martialType: action.martialType || 'routine', rootType: action.rootType || 'fist',
+      weaponUsage: action.weaponUsage || 'none', sourceStyle: traceSourceStyle(actor), outcomes
+    });
   }
 
   function addCustomAction() {
@@ -2514,6 +3321,8 @@
     renderScoreboard();
     if (options.liveOnly) paintBattlefieldLive(performance.now());
     else renderBattlefield();
+    if (!options.liveOnly) renderClientActionDock();
+    if (!options.liveOnly) renderClientStatsDrawer();
     if (!options.liveOnly) renderEditor();
     renderInspector();
   }
@@ -2690,11 +3499,36 @@
     });
   }
 
+  // 新增单位时按所在阵列选择合适的攻击距离，并在同一距离池内轮换具体武器。
+  // 前阵偏近战，中阵使用三格距离，后阵优先使用远程暗器；手动编辑后不再自动覆盖。
+  const ADD_UNIT_WEAPON_RANGES = Object.freeze({
+    front: Object.freeze({min: 1, max: 2}),
+    middle: Object.freeze({min: 3, max: 3}),
+    back: Object.freeze({min: 4, max: 5})
+  });
+
+  function addUnitWeaponPreset(position, index = 0) {
+    const row = String(position || '').split('_')[0];
+    const profile = ADD_UNIT_WEAPON_RANGES[row] || ADD_UNIT_WEAPON_RANGES.front;
+    const candidates = WEAPON_LIBRARY.filter(preset => (
+      preset.range >= profile.min && preset.range <= profile.max
+    ));
+    if (!candidates.length) return null;
+    const offset = Math.max(0, Math.floor(Number(index) || 0)) % candidates.length;
+    return candidates[offset];
+  }
+
   function addUnit(team, position) {
     try {
       const usedNames = state.engine.teamUnits(team).map(item => item.config.name);
       const isSelf = team === 'ally' && !state.engine.teamUnits('ally').some(item => item.config.isSelf);
-      const unit = defaultUnit(team, position, state.engine.units.length, {usedNames, isSelf});
+      const weaponPreset = addUnitWeaponPreset(position, state.engine.teamUnits(team).length);
+      const unit = defaultUnit(team, position, state.engine.units.length, {
+        usedNames,
+        isSelf,
+        weaponType: weaponPreset?.weaponType
+      });
+      if (weaponPreset) unit.mainHand = weaponPayload(weaponPreset, true);
       unit.id = makeId(team);
       const added = state.engine.addUnit(unit);
       state.selectedUnitId = added.id;
@@ -3042,6 +3876,13 @@
 
     root.addEventListener('input', event => {
       const input = event.target;
+      if (input.matches?.('[data-client-perspective]')) {
+        if (input.value === '' || input.value === '-') return;
+        const team = input.dataset.clientPerspective;
+        if (!['enemy', 'ally'].includes(team)) return;
+        setClientPerspective({[team]: input.value}, {preserveActiveNumber: input.type === 'number'});
+        return;
+      }
       if (input.matches?.('[data-formula-shortcut]')) {
         const dialog = input.closest('.combat-formula-dialog');
         syncFormulaShortcut(input, dialog, false);
@@ -3061,6 +3902,11 @@
     });
 
     root.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && state.clientPreview) {
+        event.preventDefault();
+        setClientPreview({enabled: false});
+        return;
+      }
       if (event.key === 'Escape' && root.querySelector('.combat-slot-menu')) {
         event.preventDefault();
         closeGridContextMenu();
@@ -3132,14 +3978,28 @@
     });
 
     root.addEventListener('pointerdown', event => {
+      beginClientStatusPointer(event);
       const handle = event.target.closest('[data-column-resizer]');
       if (handle) startColumnResize(event, handle);
     });
+    root.addEventListener('pointermove', moveClientStatusPointer);
+    root.addEventListener('pointerup', endClientStatusPointer);
+    root.addEventListener('pointercancel', endClientStatusPointer);
     root.addEventListener('pointermove', moveColumnResize);
     root.addEventListener('pointerup', endColumnResize);
     root.addEventListener('pointercancel', endColumnResize);
 
     root.addEventListener('click', event => {
+      closeClientStatsForExternalButton(event);
+      const clientStatsMetric = event.target.closest('[data-client-stats-metric]');
+      if (clientStatsMetric) {
+        state.clientStatsMetric = ['damageDealt', 'damageTaken', 'dps'].includes(clientStatsMetric.dataset.clientStatsMetric)
+          ? clientStatsMetric.dataset.clientStatsMetric
+          : 'damageDealt';
+        state.lastClientStatsPaintAt = 0;
+        renderClientStatsDrawer();
+        return;
+      }
       const martialMode = event.target.closest('[data-martial-library-mode]');
       if (martialMode) {
         state.martialLibraryMode = martialMode.dataset.martialLibraryMode === 'root' ? 'root' : 'role';
@@ -3200,8 +4060,31 @@
         stepEditorNumber(stepButton);
         return;
       }
+      const statusButton = event.target.closest('[data-action="remove-client-status"]');
+      if (statusButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (performance.now() < state.clientStatusSuppressClickUntil) return;
+        removeClientTestStatus(statusButton.dataset.unitId, statusButton.dataset.statusInstanceId);
+        return;
+      }
       const unitButton = event.target.closest('[data-unit-id]');
       if (unitButton) {
+        if (state.clientPreview) {
+          const actor = clientActionActor();
+          const target = state.engine.getUnit(unitButton.dataset.unitId);
+          state.clientTargetId = target?.config.id || '';
+          root.querySelectorAll('[data-unit-id]').forEach(card => card.classList.toggle('client-targeted', card.dataset.unitId === state.clientTargetId));
+          renderClientActionDock();
+          if (actor && target && actor.config.team !== target.config.team && !['dead', 'escaped'].includes(target.runtime.state)) {
+            state.effectRuntime?.dispatch({
+              id: `client-lock|${actor.config.id}|${target.config.id}|${performance.now()}`,
+              preview: true, kind: 'lock', actorId: actor.config.id, targetId: target.config.id,
+              hand: 'lock', weaponType: 'fist', sourceStyle: traceSourceStyle(actor), requiresResult: false
+            });
+          }
+          return;
+        }
         state.selectedUnitId = unitButton.dataset.unitId;
         renderEditor();
         paintBattlefieldLive(performance.now());
@@ -3221,6 +4104,18 @@
         return;
       }
       const actions = {
+        'toggle-client-preview': toggleClientPreview,
+        'exit-client-preview': () => setClientPreview({enabled: false}),
+        'client-preview-basic': previewClientBasicAttack,
+        'client-preview-action': () => previewClientAction(button.dataset.clientActionId),
+        'toggle-client-martial-auto': toggleClientMartialAuto,
+        'toggle-client-perspective': toggleClientPerspectiveTools,
+        'reset-client-perspective': () => setClientPerspective(CLIENT_PERSPECTIVE_DEFAULTS),
+        'toggle-client-stats': () => {
+          state.clientStatsOpen = !state.clientStatsOpen;
+          state.lastClientStatsPaintAt = 0;
+          renderClientStatsDrawer();
+        },
         'new-scenario': newScenario,
         'duplicate-scenario': duplicateScenario,
         'rename-scenario': renameScenario,
@@ -3317,6 +4212,10 @@
     root.addEventListener('dragstart', event => {
       const card = event.target.closest('[data-unit-id]');
       if (!card) return;
+      if (state.clientPreview) {
+        event.preventDefault();
+        return;
+      }
       event.dataTransfer.setData('text/plain', card.dataset.unitId);
       event.dataTransfer.effectAllowed = 'move';
       card.classList.add('dragging');
@@ -3334,6 +4233,7 @@
       if (!slot) return;
       event.preventDefault();
       slot.classList.remove('drag-over');
+      if (state.clientPreview) return;
       const id = event.dataTransfer.getData('text/plain');
       const unit = state.engine.getUnit(id);
       if (!unit || unit.config.team !== slot.dataset.team) return toast('单位只能在本方九宫格内移动', true);
@@ -3398,6 +4298,7 @@
       speed: state.speed,
       status: state.engine?.status || 'setup'
     });
+    paintClientTestStatuses(timestamp);
     state.frameId = window.requestAnimationFrame(animationFrame);
   }
 
@@ -3419,6 +4320,7 @@
     initializeMartialRuntime();
     bindEvents();
     render();
+    window.__mudCombatPreview = Object.freeze({get: clientPreviewState, set: setClientPreview, setPerspective: setClientPerspective});
     state.initialized = true;
     state.resizeObserver = new ResizeObserver(() => sizeBattlefieldStage(true));
     const battlefield = root.querySelector('.combat-battlefield');

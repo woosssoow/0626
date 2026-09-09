@@ -296,9 +296,10 @@
           if (!instance.scheduled.has(outcome.id)) context.result.present(outcome, finite(definition.impactDelay, 260) + index * 45);
         });
       }
+      const titleDuration = normalized.phase === 'cast' ? 0 : finite(definition.titleDuration, 0);
       const lifetime = normalized.phase === 'cast'
         ? Math.max(240, finite(normalized.castTime) * 1000 + 180)
-        : Math.max(500, finite(definition.duration, 900) + 260);
+        : Math.max(500, finite(definition.duration, 900) + 260, titleDuration + 120);
       scope.timeout(() => finishInstance(instance, true), lifetime);
       if (paused) scope.pause();
       return executionId;
@@ -377,18 +378,42 @@
     const actor = context.scene.anchor(execution.actorId);
     const surface = context.scene.surface('dom', 'title', 4.2);
     if (!surface || !actor) return;
+    const entranceDuration = 470;
+    const holdDuration = profile.heavy ? 1120 : 900;
+    const exitDuration = 630;
+    const animationDuration = entranceDuration + holdDuration + exitDuration;
+    const entranceEnd = entranceDuration / animationDuration;
+    const holdEnd = (entranceDuration + holdDuration) / animationDuration;
+    const enterDirection = sourceClass(execution) === 'enemy' ? -1 : 1;
     const title = context.visual.dom('div', {
       className: `martial-action-title ${sourceClass(execution)} title-${profile.motif}`,
-      style: {left: `${actor.x}px`, top: `${actor.y - actor.radius - 12}px`}
+      style: {
+        left: `${actor.x}px`,
+        top: `${actor.y - actor.radius - 8}px`,
+        translate: '-50% 0',
+        transformOrigin: 'center center'
+      }
     }, surface);
-    context.visual.dom('small', {textContent: execution.martialArtName || '武学招式'}, title);
-    context.visual.dom('strong', {textContent: execution.actionName || profile.label}, title);
+    const school = context.visual.dom('small', {textContent: execution.martialArtName || '武学招式'}, title);
+    const action = context.visual.dom('strong', {textContent: execution.actionName || profile.label}, title);
+    const enterDistance = 150;
+    context.motion.animate(school, [
+      {opacity: 0, transform: `translateX(${enterDirection * enterDistance}px)`},
+      {opacity: 1, transform: 'translateX(0)', offset: entranceEnd},
+      {opacity: 1, transform: 'translateX(0)', offset: holdEnd},
+      {opacity: 1, transform: 'translateX(0)'}
+    ], {duration: animationDuration, easing: 'cubic-bezier(.2,.8,.2,1)'});
+    context.motion.animate(action, [
+      {opacity: 0, transform: `translateX(${-enterDirection * enterDistance}px)`},
+      {opacity: 1, transform: 'translateX(0)', offset: entranceEnd},
+      {opacity: 1, transform: 'translateX(0)', offset: holdEnd},
+      {opacity: 1, transform: 'translateX(0)'}
+    ], {duration: animationDuration, easing: 'cubic-bezier(.2,.8,.2,1)'});
     context.motion.animate(title, [
-      {opacity: 0, transform: 'translate(-50%, 8px) scale(.86)'},
-      {opacity: 1, transform: 'translate(-50%, 0) scale(1)', offset: .22},
-      {opacity: 1, transform: 'translate(-50%, -2px) scale(1)', offset: .7},
-      {opacity: 0, transform: 'translate(-50%, -10px) scale(.96)'}
-    ], {duration: Math.min(profile.duration, 820), easing: 'cubic-bezier(.2,.8,.2,1)'});
+      {opacity: 1, transform: 'scale(1)', filter: 'blur(0)'},
+      {opacity: 1, transform: 'scale(1)', filter: 'blur(0)', offset: holdEnd},
+      {opacity: 0, transform: 'scale(2.2)', filter: 'blur(2.4px)'}
+    ], {duration: animationDuration, easing: 'cubic-bezier(.2,.8,.2,1)'});
   }
 
   function drawPath(context, parent, d, className, duration, delay = 0) {
@@ -425,17 +450,31 @@
     execution.outcomes.forEach((outcome, index) => {
       const delay = profile.impactDelay + index * profile.stagger;
       context.result.present(outcome, delay);
-      context.motion.timeout(() => {
-        const type = outcomeClass(outcome);
-        context.card.flash(outcome.targetId, `martial-card-${type}`, 260);
-        if (outcome.type === 'damage' && outcome.hit?.success) {
-          context.card.shake(outcome.targetId, profile.heavy ? 'martial-card-heavy-hit' : 'martial-card-hit', profile.heavy ? 320 : 220);
-        }
-      }, delay);
+    });
+  }
+
+  function playAllTargetVolley(context, execution, profile) {
+    const actor = context.scene.anchor(execution.actorId);
+    const targets = execution.outcomes
+      .map(outcome => context.scene.anchor(outcome.targetId))
+      .filter(Boolean);
+    if (!actor || !targets.length) return;
+    const scene = makeScene(context, execution, profile);
+    if (!scene) return;
+    pulseCircle(context, scene.group, actor, actor.radius * .58, 'martial-all-target-source', 430, 0);
+    targets.forEach((target, index) => {
+      const delay = 70 + index * 34;
+      const route = quadratic(actor, target, 0);
+      drawPath(context, scene.group, route.d, 'martial-all-target-link', 560, delay);
+      movingDot(context, scene.group, route, 'martial-all-target-core', 430, delay + 35, 5.5);
+      pulseCircle(context, scene.group, target, 15, 'martial-all-target-impact', 340, profile.impactDelay + index * profile.stagger - 80);
     });
   }
 
   function playTelegraph(context, execution, definition) {
+    // 武学读条只保留标题文字，不再创建蓄力圈、法印或其他图形演出。
+    showTitle(context, execution, definition);
+    return;
     const actor = context.scene.anchor(execution.actorId);
     if (!actor) return;
     const scene = makeScene(context, execution, {...definition, motif: `${definition.motif}-telegraph`});
@@ -451,6 +490,11 @@
   }
 
   function playProfile(context, execution, profile) {
+    // 默认武学结算只保留招式标题文字；全体连线测试招式额外显示从施展者发往所有目标的轨迹。
+    showTitle(context, execution, profile);
+    if (profile.motif === 'thunder-waves') playAllTargetVolley(context, execution, profile);
+    scheduleResults(context, execution, profile);
+    return;
     const actor = context.scene.anchor(execution.actorId);
     const targets = execution.outcomes
       .map(outcome => ({outcome, anchor: context.scene.anchor(outcome.targetId)}))
@@ -721,7 +765,7 @@
   ];
 
   PROFILE_DEFINITIONS.forEach(([id, label, motif, duration, impactDelay, stagger, bend, heavy]) => {
-    const profile = Object.freeze({id, label, motif, duration, impactDelay, stagger, bend, heavy});
+    const profile = Object.freeze({id, label, motif, duration, impactDelay, stagger, bend, heavy, titleDuration: heavy ? 2200 : 2000});
     registerPerformance({
       ...profile,
       apiVersion: API_VERSION,

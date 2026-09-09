@@ -790,6 +790,12 @@
   function defaultScenario(options = {}) {
     const ally = defaultUnit('ally', 'front_center', 0, {random: options.random, isSelf: true});
     const enemy = defaultUnit('enemy', 'front_center', 1, {random: options.random});
+    const selfTestPresetIds = [
+      'jinghong_sword', 'water_dividing_stance', 'cloud_piercing_sword', 'gale_blade_sweep',
+      'thunder_reverberation', 'meteor_chasing_moon', 'spring_wind_rain', 'golden_bell_guard'
+    ];
+    ally.actions = selfTestPresetIds.map((presetId, index) =>
+      actionFromMartialPreset(presetId, `action_ally_default_${index + 1}_${presetId}`));
     return normalizeScenario({
       id: 'scenario_default_duel',
       name: '同级基础对战',

@@ -1,0 +1,1 @@
+window.YANYU_BRANCH_SOURCES["7b3082fe3dd27b5e"]={"source":"src/app/story/branchTrigger/taz.lua","key":"7b3082fe3dd27b5e","raw":{"1":{"cond":{"json":"GetServerP ('limit_fuben_trm') ==0 and GetRoleLevel(101)>=70","type":47},"id":"yewai_txswd"}},"sections":[]};

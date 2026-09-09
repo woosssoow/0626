@@ -1,0 +1,1 @@
+window.YANYU_BRANCH_SOURCES["8307eacecace7808"]={"source":"src/app/story/branchTrigger/ywg_hole_1.lua","key":"8307eacecace7808","raw":{"1":{"cond":{"level":1,"person":101,"type":4},"id":"ywg_baguajianshi"}},"sections":[]};

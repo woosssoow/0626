@@ -1,0 +1,1 @@
+window.YANYU_BRANCH_SOURCES["cb20f8cf22e35f2b"]={"source":"src/app/story/branchTrigger/kunlun.lua","key":"cb20f8cf22e35f2b","raw":{"1":{"cond":{"json":"GetServerP ('limit_branch_6fuxi') ==0 and GetRoleLevel(101)>=85 and GetBranchStep('zjsz_furnace')==-1","type":47},"id":"cd_baguafuxi3"}},"sections":[]};

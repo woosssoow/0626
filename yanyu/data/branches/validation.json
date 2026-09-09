@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "questGroups": 951,
+  "stages": 9377,
+  "sharedSources": 2842,
+  "exactSourceChecks": 796169,
+  "originalTextOccurrences": 208754,
+  "checks": [
+    "all_branch_files_once",
+    "all_stage_dialogues",
+    "all_shared_source_dialogues",
+    "exact_source_paths",
+    "explicit_transitions",
+    "trigger_evidence",
+    "cross_map_identity",
+    "exports"
+  ]
+}
