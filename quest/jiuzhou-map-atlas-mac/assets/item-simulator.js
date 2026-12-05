@@ -36,6 +36,8 @@
   let sortDir = 'desc';
   let quickHandType = '';
   let quickSetId = '';
+  let iconStatusFilter = 'all';
+  let auditFilter = 'all';
   const LIBRARY_PAGE_SIZE = 80;
   let libraryRenderedCount = LIBRARY_PAGE_SIZE;
   let lastVisibleItems = [];
@@ -48,17 +50,30 @@
   let cropState = null;
   let viewMode = 'preview';
   const previewInstances = new Map();
+  const sampleSimCache = new Map();
+  let sampleSimSeedBump = 0;
   const iconObjectUrlCache = new Map();
   const templateQualitySelections = new Map();
   let itemClickTimer = null;
   let itemRowEventsBound = false;
   let setManagerOpen = false;
   let setManagerEditingId = '';
+  let setManagerQuery = '';
+  let setManagerOnlySelected = false;
+  let setManagerShowAllUnselected = false;
+  const SET_MANAGER_UNSELECTED_LIMIT = 120;
   const expandedSetTierKeys = new Set();
   let draggedItemId = '';
   let iconLibraryOpen = false;
+  let iconLibraryQuery = '';
+  let iconLibraryFilter = 'all';
   let iconChoiceOpen = false;
   let iconUploadTarget = 'item';
+  let batchEditOpen = false;
+  let batchDraft = null;
+  let lastBatchUndoSnapshot = null;
+  let setManagerSearchTimer = 0;
+  let iconLibrarySearchTimer = 0;
   let editorMetaOpen = false;
   let randomAttrOnlyEnabled = false;
   let randomAttrCategory = 'all';
@@ -449,7 +464,7 @@
   let lastFormulaParamsRef = null;
   let filterSearchTimer = 0;
   let itemsPageDirty = false;
-  function invalidateItemMetricsCache() { itemMetricsEpoch += 1; }
+  function invalidateItemMetricsCache() { itemMetricsEpoch += 1; sampleSimCache.clear(); }
   function isItemsPageActive() {
     const page = document.getElementById('item-simulation-page');
     return !page || page.classList.contains('active');
@@ -461,7 +476,23 @@
   const isRandomEquipment = item => item?.equipmentMode === 'random';
   const isUntouchedNewEquipment = item => item?.name === '新装备';
   const specialAttributeKey = (group,key) => `${group}:${key}`;
+  function pairedSpecialAttributeKey(rawKey) {
+    const sep=String(rawKey||'').indexOf(':');
+    if (sep<0) return '';
+    const group=rawKey.slice(0,sep), key=rawKey.slice(sep+1);
+    if (group==='stats') return `statPercents:${key}`;
+    if (group==='statPercents') return `stats:${key}`;
+    if (group==='nativeStats') return `nativePercents:${key}`;
+    if (group==='nativePercents') return `nativeStats:${key}`;
+    return '';
+  }
   const isSpecialAttribute = (item,group,key) => item?.specialAttributes?.[specialAttributeKey(group,key)] === true;
+  const isSpecialAttributeOrPair = (item,group,key) => {
+    const primary=specialAttributeKey(group,key);
+    if (item?.specialAttributes?.[primary] === true) return true;
+    const pair=pairedSpecialAttributeKey(primary);
+    return Boolean(pair && item?.specialAttributes?.[pair] === true);
+  };
   function specialAttributeToggle(item,group,key) {
     const active=isSpecialAttribute(item,group,key);
     return `<button type="button" class="special-attribute-toggle ${active?'active':''}" data-special-attribute="${esc(specialAttributeKey(group,key))}" aria-pressed="${active}" title="${active?'取消附加属性':'标记为附加属性'}">特</button>`;
@@ -583,7 +614,14 @@
     instance.randomInstance={quality,seed,optionalKeys,generatedAt:new Date().toISOString()};
     return instance;
   }
-  function invalidatePreview(itemId) { if (itemId) previewInstances.delete(itemId); }
+  function invalidatePreview(itemId) {
+    if (itemId) {
+      previewInstances.delete(itemId);
+      for (const k of sampleSimCache.keys()) {
+        if (k.startsWith(`${itemId}:`)) sampleSimCache.delete(k);
+      }
+    }
+  }
   function previewItem(item,force=false) {
     if (!item) return null;
     if (!isRandomEquipment(item)) return item;
@@ -829,11 +867,28 @@
     const normalized=normalizedSearchText(query);
     return index.source.includes(normalized)||index.compact.includes(compactSearchText(query));
   }
+  function duplicateNameSet() {
+    const counts=new Map();
+    data.items.forEach(item=>{
+      const key=String(item?.name||'').trim();
+      if (!key) return;
+      counts.set(key,(counts.get(key)||0)+1);
+    });
+    const dups=new Set();
+    counts.forEach((count,key)=>{ if (count>1) dups.add(key); });
+    return dups;
+  }
+  function itemHasValidIcon(item) { return Boolean(item?.iconId && iconEntry(item.iconId)); }
+  function itemMissingCombatProfile(item) { return isWeaponSlot(item?.slot) && (!item.combatProfile || typeof item.combatProfile !== 'object'); }
   function filteredItems() {
+    const dupNames=auditFilter==='duplicate-name'?duplicateNameSet():null;
     const matchesLevel=(item,value)=>value==='0'?Math.max(0,num(item.levelReq))===0:(itemLevelBucket(item)===value||(value.endsWith('+')&&num(item.levelReq)>=num(value.slice(0,-1))));
     const matchesFilters=item=>matchesItemSearch(item,filters.text);
     const qualityMatches=item=>{const selected=filterValues('quality');return !selected.length||selected.some(value=>value==='random'?isRandomEquipment(item):value===item.quality);};
-    const matches=item=>isUntouchedNewEquipment(item)||(
+    const iconMatches=item=>iconStatusFilter==='all'||(iconStatusFilter==='missing'?!itemHasValidIcon(item):itemHasValidIcon(item));
+    const auditMatches=item=>auditFilter==='all'||(auditFilter==='duplicate-name'?dupNames.has(String(item?.name||'').trim()):itemMissingCombatProfile(item));
+    const hasInspectFilter=iconStatusFilter!=='all'||auditFilter!=='all';
+    const matches=item=>(!hasInspectFilter&&isUntouchedNewEquipment(item))||(
       matchesFilters(item)
       && qualityMatches(item)
       && (!filterValues('slot').length||filterValues('slot').includes(item.slot))
@@ -841,6 +896,8 @@
       && (!hasWeaponSlotSelection()||!filterValues('weaponCategory').length||(isWeaponSlot(item.slot)&&filterValues('weaponCategory').includes(item.weaponCategory)))
       && (!quickHandType||item.handType===quickHandType)
       && (!quickSetId||item.setId===quickSetId)
+      && iconMatches(item)
+      && auditMatches(item)
     );
     const list=data.items.filter(matches);
     const dir=sortDir==='asc'?1:-1;
@@ -894,11 +951,18 @@
   }
   function libraryToolsMarkup(resultCount) {
     const definitions=filterDefinitions();
+    const dupNames=duplicateNameSet();
+    const missingIconCount=data.items.reduce((s,it)=>s+(itemHasValidIcon(it)?0:1),0);
+    const hasIconCount=data.items.length-missingIconCount;
+    const dupItemCount=data.items.reduce((s,it)=>s+(dupNames.has(String(it?.name||'').trim())?1:0),0);
+    const missingCombatCount=data.items.reduce((s,it)=>s+(itemMissingCombatProfile(it)?1:0),0);
     const activeFilters=[
       {key:'text',label:'搜索',value:filters.text},
       ...definitions.flatMap(({key,label,options})=>filterValues(key).map(value=>({key,label,value:options.find(([candidate])=>candidate===value)?.[1]||value,rawValue:value}))),
       ...(quickHandType?[{key:'handType',label:'手型',value:quickHandType,rawValue:quickHandType}]:[]),
-      ...(quickSetId?[{key:'setId',label:'套装',value:data.sets.find(s=>s.id===quickSetId)?.name||quickSetId,rawValue:quickSetId}]:[])
+      ...(quickSetId?[{key:'setId',label:'套装',value:data.sets.find(s=>s.id===quickSetId)?.name||quickSetId,rawValue:quickSetId}]:[]),
+      ...(iconStatusFilter!=='all'?[{key:'iconStatus',label:'图标',value:iconStatusFilter==='missing'?'无图标':'有图标',rawValue:iconStatusFilter}]:[]),
+      ...(auditFilter!=='all'?[{key:'audit',label:'巡检',value:auditFilter==='duplicate-name'?'重名装备':'缺战斗参数武器',rawValue:auditFilter}]:[])
     ].filter(({value})=>value);
     const hasAnyWeapon=data.items.some(it=>isWeaponSlot(it.slot));
     const selectedWeaponCats=filterValues('weaponCategory');
@@ -922,10 +986,23 @@
       </select>
       ${data.sets.length?`<select id="item-quick-set" aria-label="套装筛选"><option value="" ${!quickSetId?'selected':''}>全部套装</option>${data.sets.map(st=>`<option value="${esc(st.id)}" ${quickSetId===st.id?'selected':''}>${esc(st.name)}</option>`).join('')}</select>`:''}
     </div>`;
+    const inspectBar=`<div class="item-inspect-bar">
+      <select id="item-icon-status-filter" aria-label="图标状态筛选" class="${iconStatusFilter!=='all'?'is-filtered':''}">
+        <option value="all" ${iconStatusFilter==='all'?'selected':''}>图标：全部</option>
+        <option value="missing" ${iconStatusFilter==='missing'?'selected':''}>无图标 (${missingIconCount})</option>
+        <option value="has" ${iconStatusFilter==='has'?'selected':''}>有图标 (${hasIconCount})</option>
+      </select>
+      <select id="item-audit-filter" aria-label="数据巡检筛选" class="${auditFilter!=='all'?'is-filtered':''}">
+        <option value="all" ${auditFilter==='all'?'selected':''}>巡检：全部</option>
+        <option value="duplicate-name" ${auditFilter==='duplicate-name'?'selected':''}>重名装备 (${dupItemCount})</option>
+        <option value="missing-combat" ${auditFilter==='missing-combat'?'selected':''}>缺战斗参数武器 (${missingCombatCount})</option>
+      </select>
+    </div>`;
     return `<div class="item-library-tools">
       <input id="item-filter-text" aria-label="搜索装备名称、ID或拼音首字母" placeholder="搜索名称、ID或拼音首字母" value="${esc(filters.text)}">
       ${quickWeaponBar}
       ${sortBar}
+      ${inspectBar}
       <div class="item-filter-row ${hasWeaponSlotSelection()?'has-weapon-category':''}" role="group" aria-label="装备筛选">${definitions.map(({key,label,options})=>{const selected=filterValues(key);return `<div class="item-filter-dropdown ${key==='weaponCategory'?'item-filter-weapon-category':''}"><button id="item-filter-${key}" type="button" class="item-filter-trigger ${selected.length?'is-filtered':''}" data-filter-toggle="${key}" aria-controls="item-filter-menu-${key}" aria-expanded="${openFilterKey===key}" aria-label="${label}${selected.length?`，已选 ${selected.length} 项`:""}">${label}${selected.length?`（${selected.length}）`:''}<span class="item-filter-chevron" aria-hidden="true">⌄</span></button><div id="item-filter-menu-${key}" class="item-filter-menu" ${openFilterKey===key?'':'hidden'}><div class="item-filter-menu-title">${label}（可多选）</div>${options.map(([value,text])=>`<label class="item-filter-option"><input id="item-filter-option-${key}-${esc(value)}" type="checkbox" data-filter-option="${key}" value="${esc(value)}" ${selected.includes(value)?'checked':''}><span>${esc(text)}</span></label>`).join('')}</div></div>`;}).join('')}</div>
       ${activeFilters.length?`<div class="item-active-filters" aria-label="已选筛选条件">${activeFilters.map(({key,label,value,rawValue})=>`<button type="button" class="item-filter-chip" data-filter-clear="${key}" ${rawValue?`data-filter-value="${esc(rawValue)}"`:''} aria-label="取消${label}筛选：${esc(value)}" title="取消${label}筛选：${esc(value)}"><span>${label}：${esc(value)}</span><span class="item-filter-cross" aria-hidden="true">×</span></button>`).join('')}</div><div class="item-filter-summary"><span role="status">找到 ${resultCount} / ${data.items.length} 件装备</span><button type="button" class="item-filter-reset" data-filter-clear="all">清空筛选</button></div>`:''}
     </div>`;
@@ -933,13 +1010,26 @@
   function iconLibraryMarkup() {
     if (!iconLibraryOpen) return '';
     const total=data.icons.length;
-    const assigned=data.icons.filter(entry=>iconUsage(entry.id).length>0).length;
-    const cards=data.icons.map(entry=>{
-      const users=iconUsage(entry.id);
+    const usageMap=new Map();
+    data.icons.forEach(entry=>{usageMap.set(entry.id,iconUsage(entry.id));});
+    const assigned=data.icons.filter(entry=>(usageMap.get(entry.id)||[]).length>0).length;
+    const unassigned=total-assigned;
+    const q=normalizedSearchText(iconLibraryQuery).trim();
+    const filteredIcons=data.icons.filter(entry=>{
+      const users=usageMap.get(entry.id)||[];
+      if (iconLibraryFilter==='unassigned'&&users.length>0) return false;
+      if (iconLibraryFilter==='assigned'&&users.length===0) return false;
+      if (!q) return true;
+      if (normalizedSearchText(entry.id).includes(q)||normalizedSearchText(entry.originalName).includes(q)) return true;
+      return users.some(u=>matchesItemSearch(u,iconLibraryQuery));
+    });
+    const cards=filteredIcons.map(entry=>{
+      const users=usageMap.get(entry.id)||[];
       const thumbnail=iconEntryUrl(entry);
-      return `<article class="icon-library-card"><span class="icon-library-thumb" style="background-image:url('${esc(thumbnail)}')"></span><div class="icon-library-card-info"><b>${esc(entry.id)}</b><small>${users.length?`已分配 ${users.length} 件装备`:'未分配'}</small></div><div class="icon-library-card-actions"><button data-item-action="use-icon" data-icon-id="${esc(entry.id)}" ${active()?'':'disabled'}>使用</button><button data-item-action="recrop-icon" data-icon-id="${esc(entry.id)}">重新裁剪</button><button data-item-action="delete-icon" data-icon-id="${esc(entry.id)}" class="danger">删除</button></div></article>`;
-    }).join('') || '<p class="item-empty">暂无图标，点击“新增图标”开始建立图标库。</p>';
-    return `<dialog id="item-icon-library-dialog" class="item-icon-library-dialog" open><div class="icon-library-box"><div class="icon-library-head"><div><h2>图标库</h2><div class="icon-library-stats"><span>图标总数 <b>${total}</b></span><span>已分配 <b>${assigned}</b></span><span>未分配 <b>${total-assigned}</b></span></div></div><div class="icon-library-head-actions"><button class="item-create-button" data-item-action="new-icon">＋ 新增图标</button><button data-item-action="open-icon-folder">打开文件夹</button><button data-item-action="close-icon-library">关闭</button></div></div><div class="icon-library-grid">${cards}</div></div></dialog>`;
+      const userPreview=users.length?`已分配 ${users.length} 件：${users.slice(0,2).map(u=>displayName(u)).join('、')}${users.length>2?'…':''}`:'未分配';
+      return `<article class="icon-library-card"><span class="icon-library-thumb" style="background-image:url('${esc(thumbnail)}')"></span><div class="icon-library-card-info"><b>${esc(entry.id)}</b><small title="${esc(users.map(u=>displayName(u)).join('、'))}">${esc(userPreview)}</small></div><div class="icon-library-card-actions"><button data-item-action="use-icon" data-icon-id="${esc(entry.id)}" ${active()?'':'disabled'}>使用</button><button data-item-action="recrop-icon" data-icon-id="${esc(entry.id)}">重新裁剪</button><button data-item-action="delete-icon" data-icon-id="${esc(entry.id)}" class="danger">删除</button></div></article>`;
+    }).join('') || `<p class="item-empty">${total?'没有符合当前筛选条件的图标。':'暂无图标，点击“新增图标”开始建立图标库。'}</p>`;
+    return `<dialog id="item-icon-library-dialog" class="item-icon-library-dialog" open><div class="icon-library-box"><div class="icon-library-head"><div><h2>图标库</h2><div class="icon-library-stats"><span>图标总数 <b>${total}</b></span><span>已分配 <b>${assigned}</b></span><span>未分配 <b>${unassigned}</b></span></div></div><div class="icon-library-head-actions"><button class="item-create-button" data-item-action="new-icon">＋ 新增图标</button><button data-item-action="open-icon-folder">打开文件夹</button><button data-item-action="close-icon-library">关闭</button></div></div><div class="icon-library-tools"><input id="icon-library-search" type="search" placeholder="搜索图标 ID 或已分配装备名称…" value="${esc(iconLibraryQuery)}"><div class="icon-library-filter-pills"><button type="button" class="editor-mini-pill ${iconLibraryFilter==='all'?'active':''}" data-icon-lib-filter="all">全部 (${total})</button><button type="button" class="editor-mini-pill ${iconLibraryFilter==='unassigned'?'active':''}" data-icon-lib-filter="unassigned">未分配 (${unassigned})</button><button type="button" class="editor-mini-pill ${iconLibraryFilter==='assigned'?'active':''}" data-icon-lib-filter="assigned">已分配 (${assigned})</button></div></div><div class="icon-library-grid">${cards}</div></div></dialog>`;
   }
   function iconChoiceMarkup() {
     if (!iconChoiceOpen) return '';
@@ -947,6 +1037,128 @@
   }
   function iconDialogsMarkup() {
     return `${iconChoiceMarkup()}${iconLibraryMarkup()}<input id="item-icon-file" type="file" accept="image/*" hidden><dialog id="item-crop-dialog"><div class="crop-box"><h3>裁剪图标（1:1）</h3><p class="crop-help">左键拖动图片移动 · 按住⌥/Alt拖动（或右键拖动）以裁剪框中心旋转 · 滚轮缩放 · 拖动四角调整裁剪框</p><div class="crop-mirror-controls" aria-label="图标镜像"><button type="button" class="crop-mirror-button" data-item-action="crop-mirror-horizontal" aria-label="左右镜像" title="左右镜像">↔</button><button type="button" class="crop-mirror-button" data-item-action="crop-mirror-vertical" aria-label="上下镜像" title="上下镜像">↕</button></div><div class="crop-stage"><canvas id="item-crop-canvas" width="640" height="460" tabindex="0" aria-label="图标裁剪区域"></canvas></div><div class="crop-legend"><span class="crop-legend-swatch"></span>白框内为最终图标区域（始终保持 1:1）</div><div class="item-dialog-actions"><button type="button" data-item-action="crop-cancel">取消</button><button type="button" data-item-action="crop-save">确认裁剪</button></div></div></dialog>`;
+  }
+  function defaultBatchDraft() {
+    const src=active();
+    const srcCp=src?.combatProfile||{};
+    const srcSeg=normalizeItemAttackSegments(srcCp.attackSegments);
+    return {
+      enableLevelReq:false, levelReq:num(src?.levelReq,1),
+      enableHandType:false, handType:src?.handType||'主手',
+      enableWeaponCategory:false, weaponCategory:src?.weaponCategory||'剑',
+      enableSetId:false, setId:src?.setId||'',
+      enableInterval:false, interval:srcCp.interval??1.5,
+      enableRange:false, range:srcCp.range??1,
+      enablePower:false, power:srcCp.power??1,
+      enableBreakLayers:false, breakLayers:srcCp.breakLayers??0,
+      enableAttackSegments:false, attackSegmentsMode:'fixed', fixedSegments:srcSeg.fixedCount||1,
+      enableCloneQualityWeights:false,
+      enableCloneRandomConfig:false
+    };
+  }
+  function batchEditMarkup(visibleItems) {
+    if (!batchEditOpen) return '';
+    const d=batchDraft||(batchDraft=defaultBatchDraft());
+    const src=active();
+    const total=visibleItems.length;
+    const weapons=visibleItems.filter(it=>isWeaponSlot(it.slot));
+    const randoms=visibleItems.filter(it=>isRandomEquipment(it));
+    const previewNames=visibleItems.slice(0,6).map(displayName).join('、')+(total>6?` 等共 ${total} 件`:'');
+    const srcIsRandom=Boolean(src&&isRandomEquipment(src));
+    const srcSegSummary=src?.combatProfile?.attackSegments&&window.MudCombatEquipment?.formatAttackSegmentsSummary
+      ? window.MudCombatEquipment.formatAttackSegmentsSummary(src.combatProfile.attackSegments)
+      : '';
+    return `<dialog id="item-batch-edit-dialog" class="item-batch-edit-dialog" open><div class="batch-edit-box"><div class="batch-edit-head"><div><h2>批量修改装备</h2><p class="batch-edit-scope">作用于当前筛选结果 <b>${total}</b> 件（其中武器 <b>${weapons.length}</b> 件、随机模板 <b>${randoms.length}</b> 件）</p></div><button type="button" data-item-action="close-batch-edit">关闭</button></div><div class="batch-edit-preview">目标预览：${esc(previewNames||'无')}</div><div class="batch-edit-body"><div class="batch-edit-section"><h3>基础字段（勾选需要修改的项）</h3><div class="batch-edit-grid"><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableLevelReq" ${d.enableLevelReq?'checked':''}><span>等级要求</span></span><input type="number" min="0" step="1" data-batch-value="levelReq" value="${num(d.levelReq)}" ${d.enableLevelReq?'':'disabled'}></label><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableHandType" ${d.enableHandType?'checked':''}><span>武器手型（仅武器）</span></span><select data-batch-value="handType" ${d.enableHandType?'':'disabled'}><option value="" ${!d.handType?'selected':''}>未指定</option>${['主手','单手','双手','副手'].map(h=>`<option value="${h}" ${d.handType===h?'selected':''}>${h}</option>`).join('')}</select></label><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableWeaponCategory" ${d.enableWeaponCategory?'checked':''}><span>兵器类别（仅武器）</span></span><select data-batch-value="weaponCategory" ${d.enableWeaponCategory?'':'disabled'}><option value="">清空类别</option>${WEAPON_CATEGORY_OPTIONS.map(c=>`<option value="${c}" ${d.weaponCategory===c?'selected':''}>${c}</option>`).join('')}</select></label><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableSetId" ${d.enableSetId?'checked':''}><span>所属套装</span></span><select data-batch-value="setId" ${d.enableSetId?'':'disabled'}><option value="" ${!d.setId?'selected':''}>清空套装</option>${data.sets.map(st=>`<option value="${esc(st.id)}" ${d.setId===st.id?'selected':''}>${esc(st.name)}</option>`).join('')}</select></label></div></div><div class="batch-edit-section"><h3>武器战斗参数（仅作用于筛选中的 ${weapons.length} 件武器）</h3><div class="batch-edit-grid"><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableInterval" ${d.enableInterval?'checked':''} ${weapons.length?'':'disabled'}><span>攻击速度（秒）</span></span><input type="number" min="0.2" step="0.05" data-batch-value="interval" value="${num(d.interval,1.5)}" ${d.enableInterval?'':'disabled'}></label><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableRange" ${d.enableRange?'checked':''} ${weapons.length?'':'disabled'}><span>攻击距离（格）</span></span><input type="number" min="1" max="5" step="1" data-batch-value="range" value="${num(d.range,1)}" ${d.enableRange?'':'disabled'}></label><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enablePower" ${d.enablePower?'checked':''} ${weapons.length?'':'disabled'}><span>伤害系数</span></span><input type="number" min="0" step="0.05" data-batch-value="power" value="${num(d.power,1)}" ${d.enablePower?'':'disabled'}></label><label class="batch-field-row"><span class="batch-check"><input type="checkbox" data-batch-enable="enableBreakLayers" ${d.enableBreakLayers?'checked':''} ${weapons.length?'':'disabled'}><span>破阵层数</span></span><input type="number" min="0" max="2" step="1" data-batch-value="breakLayers" value="${num(d.breakLayers,0)}" ${d.enableBreakLayers?'':'disabled'}></label><div class="batch-field-row batch-field-wide"><span class="batch-check"><input type="checkbox" data-batch-enable="enableAttackSegments" ${d.enableAttackSegments?'checked':''} ${weapons.length?'':'disabled'}><span>攻击段数配置</span></span><div class="batch-seg-controls"><select data-batch-value="attackSegmentsMode" ${d.enableAttackSegments?'':'disabled'}><option value="fixed" ${d.attackSegmentsMode!=='clone-current'?'selected':''}>设为固定段数</option>${src?.combatProfile?.attackSegments?`<option value="clone-current" ${d.attackSegmentsMode==='clone-current'?'selected':''}>复制当前装备段数（${esc(srcSegSummary||'当前配置')}）</option>`:''}</select>${d.attackSegmentsMode!=='clone-current'?`<input type="number" min="1" max="8" step="1" data-batch-value="fixedSegments" value="${clamp(Math.round(num(d.fixedSegments,1)),1,8)}" ${d.enableAttackSegments?'':'disabled'} aria-label="批量固定攻击段数">`:''}</div></div></div></div><div class="batch-edit-section"><h3>复制随机模板规则（仅作用于筛选中的 ${randoms.length} 件随机装备）</h3>${srcIsRandom?`<p class="field-hint">来源模板：<b>${esc(displayName(src))}</b></p><div class="batch-random-options"><label class="batch-check"><input type="checkbox" data-batch-enable="enableCloneQualityWeights" ${d.enableCloneQualityWeights?'checked':''} ${randoms.length?'':'disabled'}><span>仅复制品质权重（白/绿/蓝/紫/金权重）</span></label><label class="batch-check"><input type="checkbox" data-batch-enable="enableCloneRandomConfig" ${d.enableCloneRandomConfig?'checked':''} ${randoms.length?'':'disabled'}><span>复制完整随机规则（品质权重 + 标准价值 + 最多概率词条 + 全部属性规则）</span></label></div>`:'<p class="field-hint">请先在左侧选中一件随机装备，即可将其品质权重或完整随机规则复制到筛选结果。</p>'}</div></div><div class="batch-edit-foot"><span class="field-hint">应用后可在顶部工具栏一键撤销最近一次批量修改。</span><div class="batch-edit-actions"><button type="button" data-item-action="close-batch-edit">取消</button><button type="button" class="save-button" data-item-action="apply-batch-edit" ${total?'':'disabled'}>应用到 ${total} 件装备</button></div></div></div></dialog>`;
+  }
+  function applyBatchEdit() {
+    const d=batchDraft;
+    if (!d) return;
+    const targets=filteredItems();
+    if (!targets.length) return;
+    const anyEnabled=d.enableLevelReq||d.enableHandType||d.enableWeaponCategory||d.enableSetId||d.enableInterval||d.enableRange||d.enablePower||d.enableBreakLayers||d.enableAttackSegments||d.enableCloneQualityWeights||d.enableCloneRandomConfig;
+    if (!anyEnabled) return;
+    const src=active();
+    const srcRandomCfg=src&&isRandomEquipment(src)?normalizedRandomConfig(src):null;
+    const srcSeg=src?.combatProfile?.attackSegments?normalizeItemAttackSegments(src.combatProfile.attackSegments):null;
+    const changedFields=[];
+    if (d.enableLevelReq) changedFields.push(`等级=${num(d.levelReq)}`);
+    if (d.enableHandType) changedFields.push(`手型=${d.handType||'未指定'}`);
+    if (d.enableWeaponCategory) changedFields.push(`类别=${d.weaponCategory||'清空'}`);
+    if (d.enableSetId) changedFields.push(`套装=${data.sets.find(s=>s.id===d.setId)?.name||'清空'}`);
+    if (d.enableInterval) changedFields.push(`攻速=${num(d.interval,1.5)}s`);
+    if (d.enableRange) changedFields.push(`距离=${num(d.range,1)}`);
+    if (d.enablePower) changedFields.push(`系数=${num(d.power,1)}`);
+    if (d.enableBreakLayers) changedFields.push(`破阵=${num(d.breakLayers,0)}`);
+    if (d.enableAttackSegments) changedFields.push(d.attackSegmentsMode==='clone-current'?'复制段数':`固定${clamp(Math.round(num(d.fixedSegments,1)),1,8)}段`);
+    if (d.enableCloneRandomConfig&&srcRandomCfg) changedFields.push('复制完整随机规则');
+    else if (d.enableCloneQualityWeights&&srcRandomCfg) changedFields.push('复制品质权重');
+    if (typeof confirm==='function'&&!confirm(`确认将以下修改应用到当前筛选的 ${targets.length} 件装备？\n\n${changedFields.join(' · ')}`)) return;
+    lastBatchUndoSnapshot={
+      label:changedFields.join('、'),
+      count:targets.length,
+      items:JSON.parse(JSON.stringify(data.items)),
+      sets:JSON.parse(JSON.stringify(data.sets))
+    };
+    const ensureCp=it=>{
+      it.combatProfile=it.combatProfile&&typeof it.combatProfile==='object'?it.combatProfile:{weaponType:it.weaponCategory||'custom',area:'single',range:1,interval:1.5};
+      it.combatProfile.weaponType=it.combatProfile.weaponType||it.weaponCategory||'custom';
+      return it.combatProfile;
+    };
+    targets.forEach(it=>{
+      if (d.enableLevelReq) it.levelReq=Math.max(0,Math.floor(num(d.levelReq)));
+      if (d.enableHandType&&isWeaponSlot(it.slot)) {
+        it.handType=d.handType||'';
+        it.equipType=it.handType==='双手'?'双手':'普通';
+      }
+      if (d.enableWeaponCategory&&isWeaponSlot(it.slot)) {
+        it.weaponCategory=WEAPON_CATEGORY_OPTIONS.includes(d.weaponCategory)?d.weaponCategory:'';
+        delete it.legacyWeaponCategory;
+        if (it.combatProfile&&typeof it.combatProfile==='object') it.combatProfile.weaponType=it.weaponCategory||'custom';
+      }
+      if (d.enableSetId) {
+        data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==it.id);});
+        it.setId=d.setId||'';
+        const targetSet=data.sets.find(set=>set.id===it.setId);
+        if (targetSet&&!targetSet.itemIds.includes(it.id)) targetSet.itemIds.push(it.id);
+      }
+      if (isWeaponSlot(it.slot)&&(d.enableInterval||d.enableRange||d.enablePower||d.enableBreakLayers||d.enableAttackSegments)) {
+        const cp=ensureCp(it);
+        if (d.enableInterval) cp.interval=Math.max(0.2,num(d.interval,1.5));
+        if (d.enableRange) cp.range=clamp(Math.round(num(d.range,1)),1,5);
+        if (d.enablePower) cp.power=Math.max(0,num(d.power,1));
+        if (d.enableBreakLayers) cp.breakLayers=clamp(Math.round(num(d.breakLayers,0)),0,2);
+        if (d.enableAttackSegments) {
+          if (d.attackSegmentsMode==='clone-current'&&srcSeg) cp.attackSegments=JSON.parse(JSON.stringify(srcSeg));
+          else {
+            const fc=clamp(Math.round(num(d.fixedSegments,1)),1,8);
+            cp.attackSegments={mode:'fixed',fixedCount:fc,weights:[{count:fc,weight:100}]};
+          }
+        }
+      }
+      if (isRandomEquipment(it)&&srcRandomCfg) {
+        if (d.enableCloneRandomConfig) {
+          it.randomConfig=JSON.parse(JSON.stringify(srcRandomCfg));
+        } else if (d.enableCloneQualityWeights) {
+          const cfg=ensureRandomConfig(it);
+          cfg.qualityWeights=JSON.parse(JSON.stringify(srcRandomCfg.qualityWeights));
+        }
+      }
+      invalidatePreview(it.id);
+    });
+    batchEditOpen=false;
+    save();
+    render();
+  }
+  function undoLastBatchEdit() {
+    if (!lastBatchUndoSnapshot) return;
+    data.items=JSON.parse(JSON.stringify(lastBatchUndoSnapshot.items));
+    data.sets=JSON.parse(JSON.stringify(lastBatchUndoSnapshot.sets));
+    lastBatchUndoSnapshot=null;
+    previewInstances.clear();
+    sampleSimCache.clear();
+    if (!data.items.some(x=>x.id===selectedId)) selectedId=data.items[0]?.id||'';
+    save();
+    render();
   }
   function render(options={}) {
     rememberExpandedSetTiers();
@@ -968,7 +1180,8 @@
     if (selectedIdx>=libraryRenderedCount) libraryRenderedCount=Math.min(visibleItems.length,selectedIdx+LIBRARY_PAGE_SIZE);
     const slice=visibleItems.slice(0,libraryRenderedCount);
     const loadMoreHtml=libraryRenderedCount<visibleItems.length?`<div class="item-load-more" data-item-load-more>已显示 ${libraryRenderedCount} / ${visibleItems.length} 件 · 向下滚动加载更多</div>`:'';
-    root.innerHTML=`<div class="item-toolbar"><div class="item-library-heading"><b>装备资料库</b><button class="item-create-button" data-item-action="new">＋ 新增装备</button><button class="item-set-manager-button" data-item-action="manage-sets">套装管理器</button><button class="item-icon-library-button" data-item-action="manage-icons">图标库</button><span class="item-count">${data.items.length} 件装备</span></div></div><div class="item-workspace ${viewMode==='edit'?'is-editing':''}"><aside class="item-library">${libraryToolsMarkup(visibleItems.length)}<div class="item-library-rows" data-item-rows>${slice.map(itemRowMarkup).join('')+loadMoreHtml||`<p class="item-empty">${data.items.length?'没有符合筛选条件的装备，请调整或清空筛选。':'暂无装备，点击“新增装备”。'}</p>`}</div></aside><section class="item-editor item-middle-panel">${viewMode==='edit'&&item?editor(item):viewMode==='template'&&item?templateView(item):(displayItem?`<div class="middle-preview-head"><h2>物品预览</h2><div class="preview-head-actions">${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成</button>':''}<button data-item-action="edit">编辑装备</button><button data-item-action="template">查看模板</button></div></div>${card(displayItem)}`:'<div class="item-empty">选择左侧装备查看物品卡片</div>')}</section><aside class="item-preview item-role-panel"><h2>模拟角色</h2>${rolePanel(stats)}</aside></div><div id="item-context-menu" class="item-context-menu" hidden><button data-item-action="edit">编辑装备</button><button data-item-action="preview">查看预览</button><button data-item-action="template">查看模板</button>${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成实例</button>':''}</div><dialog id="item-confirm-dialog"><form method="dialog"><h3>确认替换装备</h3><p id="item-confirm-text"></p><div class="item-dialog-actions"><button value="cancel">取消</button><button id="item-confirm-ok" value="ok">确认替换</button></div></form></dialog>${setManagerMarkup()}${iconDialogsMarkup()}`;
+    const undoBtnHtml=lastBatchUndoSnapshot?`<button class="item-batch-undo-button" data-item-action="undo-batch-edit" title="撤销上次批量修改（${esc(lastBatchUndoSnapshot.label)}）">↺ 撤销批量 (${lastBatchUndoSnapshot.count})</button>`:'';
+    root.innerHTML=`<div class="item-toolbar"><div class="item-library-heading"><b>装备资料库</b><button class="item-create-button" data-item-action="new">＋ 新增装备</button><button class="item-set-manager-button" data-item-action="manage-sets">套装管理器</button><button class="item-icon-library-button" data-item-action="manage-icons">图标库</button><button class="item-batch-edit-button" data-item-action="open-batch-edit" ${visibleItems.length?'':'disabled'} title="对当前左侧筛选结果执行批量修改">批量修改 (${visibleItems.length})</button>${undoBtnHtml}<span class="item-count">${data.items.length} 件装备</span></div></div><div class="item-workspace ${viewMode==='edit'?'is-editing':''}"><aside class="item-library">${libraryToolsMarkup(visibleItems.length)}<div class="item-library-rows" data-item-rows>${slice.map(itemRowMarkup).join('')+loadMoreHtml||`<p class="item-empty">${data.items.length?'没有符合筛选条件的装备，请调整或清空筛选。':'暂无装备，点击“新增装备”。'}</p>`}</div></aside><section class="item-editor item-middle-panel">${viewMode==='edit'&&item?editor(item):viewMode==='template'&&item?templateView(item):(displayItem?`<div class="middle-preview-head"><h2>物品预览</h2><div class="preview-head-actions">${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成</button>':''}<button data-item-action="duplicate">复制装备</button><button data-item-action="edit">编辑装备</button><button data-item-action="template">查看模板</button></div></div>${card(displayItem)}`:'<div class="item-empty">选择左侧装备查看物品卡片</div>')}</section><aside class="item-preview item-role-panel"><h2>模拟角色</h2>${rolePanel(stats)}</aside></div><div id="item-context-menu" class="item-context-menu" hidden><button data-item-action="edit">编辑装备</button><button data-item-action="duplicate">复制装备</button><button data-item-action="preview">查看预览</button><button data-item-action="template">查看模板</button>${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成实例</button>':''}</div><dialog id="item-confirm-dialog"><form method="dialog"><h3>确认替换装备</h3><p id="item-confirm-text"></p><div class="item-dialog-actions"><button value="cancel">取消</button><button id="item-confirm-ok" value="ok">确认替换</button></div></form></dialog>${setManagerMarkup()}${iconDialogsMarkup()}${batchEditMarkup(visibleItems)}`;
     bind();
     if (options.filterOptionId) {
       document.getElementById(options.filterOptionId)?.focus({preventScroll:true});
@@ -976,6 +1189,11 @@
     }
     if (options.filterFocus) {
       const control=root.querySelector(`#item-filter-${options.filterFocus}`);
+      control?.focus({preventScroll:true});
+      if (options.selection) control?.setSelectionRange(...options.selection);
+    }
+    if (options.modalFocus) {
+      const control=root.querySelector(`#${options.modalFocus}`);
       control?.focus({preventScroll:true});
       if (options.selection) control?.setSelectionRange(...options.selection);
     }
@@ -1014,8 +1232,19 @@
   function setManagerMarkup() {
     if (!setManagerOpen) return '';
     const set=currentManagedSet();
-    if (set && set.id !== setManagerEditingId) setManagerEditingId=set.id;
-    return `<dialog class="item-set-manager-dialog" open><div class="set-manager-box"><div class="set-manager-head"><h2>套装管理器</h2><button data-item-action="close-set-manager">关闭</button></div><div class="set-manager-layout"><aside class="set-manager-list"><button class="item-create-button" data-item-action="new-set">＋ 新增套装</button>${data.sets.map(candidate=>`<button class="set-manager-list-row ${candidate.id===set?.id?'active':''}" data-set-manager-id="${esc(candidate.id)}">${esc(candidate.name)}</button>`).join('')||'<p class="item-empty">暂无套装</p>'}</aside><section class="set-manager-editor">${set?`<label>套装名称<input data-set-manager-field="name" value="${esc(set.name)}"></label><div class="set-manager-section"><h3>套装部位</h3><p class="set-manager-hint">勾选属于这个套装的装备，装备编辑页只需选择所属套装。</p><div class="set-member-list">${data.items.map(item=>`<label class="set-member-option"><input type="checkbox" data-set-member="${esc(item.id)}" ${set.itemIds.includes(item.id)?'checked':''}> <span style="color:${COLORS[item.quality]||COLORS.白}">${esc(displayName(item))}</span><small>等级${num(item.levelReq)}级 · ${esc(item.handType?`${item.handType}武器`:SLOT_DEFS.find(slot=>slot[0]===item.slot)?.[1]||'未分类')}</small></label>`).join('')||'<p class="item-empty">暂无装备</p>'}</div></div><div class="set-manager-section"><h3>套装奖励</h3><div class="set-manager-tiers">${set.tiers.map(setTierEditor).join('')}</div><button data-item-action="add-set-tier">添加套装奖励</button></div><div class="set-manager-actions"><button data-item-action="delete-set" class="danger">删除套装</button></div>`:'<div class="item-empty">点击“新增套装”开始管理。</div>'}</section></div></div></dialog>`;
+    if (set && set.id !== setManagerEditingId) {
+      setManagerEditingId=set.id;
+      setManagerShowAllUnselected=false;
+    }
+    const selectedSet=new Set(set?.itemIds||[]);
+    const matchingItems=set?data.items.filter(item=>matchesItemSearch(item,setManagerQuery)):[];
+    const selectedItems=matchingItems.filter(item=>selectedSet.has(item.id));
+    const unselectedItems=setManagerOnlySelected?[]:matchingItems.filter(item=>!selectedSet.has(item.id));
+    const visibleUnselected=setManagerShowAllUnselected?unselectedItems:unselectedItems.slice(0,SET_MANAGER_UNSELECTED_LIMIT);
+    const hiddenUnselectedCount=unselectedItems.length-visibleUnselected.length;
+    const displayedMembers=[...selectedItems,...visibleUnselected];
+    const renderMember=item=>`<label class="set-member-option ${selectedSet.has(item.id)?'is-selected':''}"><input type="checkbox" data-set-member="${esc(item.id)}" ${selectedSet.has(item.id)?'checked':''}> <span style="color:${COLORS[item.quality]||COLORS.白}">${esc(displayName(item))}</span><small>LV ${num(item.levelReq)} · ${esc(item.handType?`${item.handType}武器`:SLOT_DEFS.find(slot=>slot[0]===item.slot)?.[1]||'未分类')}</small></label>`;
+    return `<dialog class="item-set-manager-dialog" open><div class="set-manager-box"><div class="set-manager-head"><h2>套装管理器</h2><button data-item-action="close-set-manager">关闭</button></div><div class="set-manager-layout"><aside class="set-manager-list"><button class="item-create-button" data-item-action="new-set">＋ 新增套装</button>${data.sets.map(candidate=>`<button class="set-manager-list-row ${candidate.id===set?.id?'active':''}" data-set-manager-id="${esc(candidate.id)}">${esc(candidate.name)} <small>(${candidate.itemIds.length})</small></button>`).join('')||'<p class="item-empty">暂无套装</p>'}</aside><section class="set-manager-editor">${set?`<label>套装名称<input data-set-manager-field="name" value="${esc(set.name)}"></label><div class="set-manager-section"><h3>套装部位 <small class="set-member-count">已选 ${set.itemIds.length} 件</small></h3><p class="set-manager-hint">勾选属于这个套装的装备，装备编辑页只需选择所属套装。</p><div class="set-member-toolbar"><input id="set-manager-member-search" type="search" placeholder="搜索装备名称、ID或拼音…" value="${esc(setManagerQuery)}"><button type="button" class="editor-mini-pill ${setManagerOnlySelected?'active':''}" data-item-action="toggle-set-only-selected">仅看已选 (${selectedItems.length})</button></div><div class="set-member-list">${displayedMembers.map(renderMember).join('')||'<p class="item-empty">没有符合条件的装备</p>'}</div>${hiddenUnselectedCount>0?`<div class="set-member-more"><button type="button" data-item-action="show-more-set-members">展开剩余 ${hiddenUnselectedCount} 件未选装备（建议用上方搜索定位）</button></div>`:''}</div><div class="set-manager-section"><h3>套装奖励</h3><div class="set-manager-tiers">${set.tiers.map(setTierEditor).join('')}</div><button data-item-action="add-set-tier">添加套装奖励</button></div><div class="set-manager-actions"><button data-item-action="delete-set" class="danger">删除套装</button></div>`:'<div class="item-empty">点击“新增套装”开始管理。</div>'}</section></div></div></dialog>`;
   }
   function randomQualityEditor(item) {
     const config=ensureRandomConfig(item);
@@ -1042,8 +1271,8 @@
     const fv=num(item[fixedGroup]?.[label]);
     const pv=num(item[pctGroup]?.[label]);
     const activeClass=fv!==0||pv!==0?' is-nonzero':'';
-    const fixedSpec=isSpecialAttribute(item,fixedGroup,label);
-    return `<div class="attr-pair-cell${activeClass}"><span class="attr-pair-name">${esc(label)}</span><input ${fixedAttr}="${esc(label)}" type="number" step="0.01" value="${fv}" placeholder="固定" aria-label="${esc(label)}固定值" title="${esc(label)}固定值"><span class="attr-pair-pct"><input ${pctAttr}="${esc(label)}" type="number" step="0.01" value="${pv}" placeholder="%" aria-label="${esc(label)}百分比" title="${esc(label)}百分比"><em>%</em></span><button type="button" class="special-attribute-toggle ${fixedSpec?'active':''}" data-special-attribute="${esc(specialAttributeKey(fixedGroup,label))}" aria-pressed="${fixedSpec}" title="${fixedSpec?'取消附加属性':'标记为附加属性'}">特</button></div>`;
+    const fixedSpec=isSpecialAttributeOrPair(item,fixedGroup,label);
+    return `<div class="attr-pair-cell${activeClass}"><span class="attr-pair-name">${esc(label)}</span><input ${fixedAttr}="${esc(label)}" type="number" step="0.01" value="${fv}" placeholder="固定" aria-label="${esc(label)}固定值" title="${esc(label)}固定值"><span class="attr-pair-pct"><input ${pctAttr}="${esc(label)}" type="number" step="0.01" value="${pv}" placeholder="%" aria-label="${esc(label)}百分比" title="${esc(label)}百分比"><em>%</em></span><button type="button" class="special-attribute-toggle ${fixedSpec?'active':''}" data-special-attribute="${esc(specialAttributeKey(fixedGroup,label))}" aria-pressed="${fixedSpec}" title="${fixedSpec?'取消附加属性':'标记为附加属性（固定值与百分比同步生效）'}">特</button></div>`;
   }
   function combatModCell(item,attr) {
     const val=num(item.combatStats?.[attr]);
@@ -1104,6 +1333,11 @@
       ${seg.mode === 'weighted' ? `<div class="attack-segment-weight-list">${rows}</div><small class="field-hint">例：2 段权重 100、3 段权重 50 → 每次普攻 66.7% 打 2 段、33.3% 打 3 段，每段独立结算。</small>` : ''}
     </div>`;
   }
+  function specialEffectsEditor(item) {
+    const effects=Array.isArray(item.specialEffects)?item.specialEffects:[];
+    const rows=effects.map((effect,idx)=>`<div class="special-effect-row"><input data-special-effect-index="${idx}" value="${esc(effect?.text||'')}" placeholder="输入特殊效果展示文案（不参与战斗结算）"><button type="button" data-item-action="remove-special-effect" data-effect-index="${idx}" title="删除该特殊效果">×</button></div>`).join('');
+    return `<div class="editor-section-card special-effects-card"><div class="editor-card-subhead"><h4>特殊效果（展示文案）</h4><span class="field-hint">展示在装备卡片金色特殊效果区，不绑定战斗脚本</span></div><div class="special-effect-list">${rows||'<div class="field-hint">暂无特殊效果</div>'}</div><button type="button" class="special-effect-add-btn" data-item-action="add-special-effect">＋ 添加特殊效果</button></div>`;
+  }
   function editor(item) {
     const cp=item.combatProfile||{};
     const currentSet=itemSet(item);
@@ -1117,7 +1351,7 @@
     const qualityField=random?`<div class="random-quality-note is-compact"><b>随机品质</b><small>下方设权重</small></div>`:`<label>品质<select data-field="quality">${Object.keys(COLORS).map(x=>`<option ${item.quality===x?'selected':''}>${x}</option>`).join('')}</select></label>`;
     const valueField=random?'':`<label>价值（铜币）<input data-value="silver" type="number" min="0" step="1" value="${valueCopper(item)}" title="按整数铜币录入，例如 120 显示为 1 两 20 铜"></label>`;
     const metaSummary=[currentSet?`套装：${currentSet.name}`:'无套装',bindLabel(item.bind),`耐久 ${num(item.maxDurability)}`,num(item.enhance)?`强化 +${num(item.enhance)}`:'',!random&&valueCopper(item)?`${valueCopper(item)}铜`:'',num(item.scoreAdjustment)?`修正 ${num(item.scoreAdjustment)>0?'+':''}${num(item.scoreAdjustment)}`:''].filter(Boolean).join(' · ');
-    return `<div class="editor-head is-sticky"><div class="editor-head-title"><h2>编辑装备模板</h2>${liveMetricsHtml}</div><div class="editor-actions"><button data-item-action="preview">预览</button><button data-item-action="save" class="save-button">保存</button><button data-item-action="delete" class="danger">删除</button></div></div><div class="editor-hero-card"><div class="editor-hero-icon"><span class="large-thumb" style="background-image:url('${esc(iconUrl(item))}')"></span><div class="editor-hero-icon-btns"><button type="button" data-item-action="choose-icon">选图</button><button type="button" data-item-action="recrop" ${currentIcon?'':'disabled'}>裁剪</button></div></div><div class="editor-hero-fields"><div class="editor-hero-row1"><div class="editor-paste-field"><label>名称<input data-field="name" value="${esc(item.name)}"></label><button type="button" data-item-action="paste-name">粘贴</button></div><label>模式<select data-field="equipmentMode"><option value="fixed" ${!random?'selected':''}>固定装备</option><option value="random" ${random?'selected':''}>随机装备</option></select></label>${qualityField}</div><div class="editor-hero-row2"><label>目标槽位<select data-field="slot">${SLOT_DEFS.map(([v,n])=>`<option value="${v}" ${item.slot===v?'selected':''}>${n}</option>`).join('')}</select></label><label>武器手型<select data-field="handType"><option value="" ${!item.handType?'selected':''}>未指定</option><option ${item.handType==='主手'?'selected':''}>主手</option><option ${item.handType==='单手'?'selected':''}>单手</option><option ${item.handType==='双手'?'selected':''}>双手</option><option ${item.handType==='副手'?'selected':''}>副手</option></select></label>${isWeapon?weaponCategoryEditor(item):'<div class="editor-slot-placeholder"><small>兵器类别</small><span>非武器槽</span></div>'}<label>等级要求<input data-field="levelReq" type="number" min="0" value="${num(item.levelReq)}"></label></div></div></div><div class="editor-paste-field editor-description-field"><label>描述<textarea data-field="desc" rows="2">${esc(item.desc)}</textarea></label><button type="button" data-item-action="paste-desc">粘贴</button></div><h3>属性加成</h3>${statEditor(item)}${isWeapon?`<div class="editor-section-card"><h3>武器战斗参数</h3><div class="combat-fields-3col"><label>攻击速度（秒）<input data-combat="interval" type="number" min="0.2" step="0.05" value="${cp.interval??1.5}"></label><label>攻击距离（格）<input data-combat="range" type="number" min="1" max="5" step="1" value="${cp.range??1}"></label><label>伤害系数<input data-combat="power" type="number" min="0" step="0.05" value="${cp.power??1}"></label><label>外功构成 %<input data-combat="externalRatio" type="number" min="0" step="1" value="${cp.externalRatio??100}"></label><label>内功构成 %<input data-combat="internalRatio" type="number" min="0" step="1" value="${cp.internalRatio??0}"></label><label>破阵层数<input data-combat="breakLayers" type="number" min="0" max="2" step="1" value="${cp.breakLayers??0}"></label><label>额外外攻<input data-combat="externalPower" type="number" step="1" value="${cp.externalPower??0}"></label><label>额外内攻<input data-combat="internalPower" type="number" step="1" value="${cp.internalPower??0}"></label><label>攻击形态<select data-combat="area">${areaOptions}</select></label><label>目标数量<input data-combat="targetCount" type="number" min="1" max="9" step="1" value="${cp.targetCount??1}"></label><label>次目标倍率<input data-combat="secondaryMultiplier" type="number" min="0" step="0.05" value="${cp.secondaryMultiplier??0.7}"></label><div class="combat-bool-row"><label class="combat-bool-toggle"><input type="checkbox" data-combat-bool="canCrit" ${cp.canCrit!==false?'checked':''}><span>可以会心</span></label><label class="combat-bool-toggle"><input type="checkbox" data-combat-bool="canParry" ${cp.canParry!==false?'checked':''}><span>可以招架</span></label></div></div>${attackSegmentsEditor(item)}</div>`:''}<details class="editor-meta-drawer"${editorMetaOpen?' open':''}><summary><strong>套装与元数据</strong><span>${esc(metaSummary)}</span></summary><div class="editor-meta-grid"><label>所属套装<select data-field="setId"><option value="">不属于套装</option>${data.sets.map(set=>`<option value="${esc(set.id)}" ${item.setId===set.id?'selected':''}>${esc(set.name)}</option>`).join('')}</select></label><label>绑定<select data-field="bind"><option value="none" ${item.bind==='none'?'selected':''}>不绑定</option><option value="pickup" ${item.bind==='pickup'?'selected':''}>拾取绑定</option><option value="equip" ${item.bind==='equip'?'selected':''}>装备绑定</option></select></label><label>最大耐久<input data-field="maxDurability" type="number" min="1" value="${num(item.maxDurability)}"></label><label>强化等级<input data-field="enhance" type="number" min="0" value="${num(item.enhance)}"></label><label>评分修正值<input data-field="scoreAdjustment" type="number" step="1" value="${num(item.scoreAdjustment)}"></label>${valueField}<label class="editor-meta-id">物品 ID<input data-field="id" value="${esc(item.id)}" disabled></label></div><p class="set-manager-hint">套装部位与奖励请在顶栏“套装管理器”中统一维护。</p></details>`;
+    return `<div class="editor-head is-sticky"><div class="editor-head-title"><h2>编辑装备模板</h2>${liveMetricsHtml}</div><div class="editor-actions"><button data-item-action="duplicate" title="复制为新装备模板">复制</button><button data-item-action="preview">预览</button><button data-item-action="save" class="save-button">保存</button><button data-item-action="delete" class="danger">删除</button></div></div><div class="editor-hero-card"><div class="editor-hero-icon"><span class="large-thumb" style="background-image:url('${esc(iconUrl(item))}')"></span><div class="editor-hero-icon-btns"><button type="button" data-item-action="choose-icon">选图</button><button type="button" data-item-action="recrop" ${currentIcon?'':'disabled'}>裁剪</button></div></div><div class="editor-hero-fields"><div class="editor-hero-row1"><div class="editor-paste-field"><label>名称<input data-field="name" value="${esc(item.name)}"></label><button type="button" data-item-action="paste-name">粘贴</button></div><label>模式<select data-field="equipmentMode"><option value="fixed" ${!random?'selected':''}>固定装备</option><option value="random" ${random?'selected':''}>随机装备</option></select></label>${qualityField}</div><div class="editor-hero-row2"><label>目标槽位<select data-field="slot">${SLOT_DEFS.map(([v,n])=>`<option value="${v}" ${item.slot===v?'selected':''}>${n}</option>`).join('')}</select></label><label>武器手型<select data-field="handType"><option value="" ${!item.handType?'selected':''}>未指定</option><option ${item.handType==='主手'?'selected':''}>主手</option><option ${item.handType==='单手'?'selected':''}>单手</option><option ${item.handType==='双手'?'selected':''}>双手</option><option ${item.handType==='副手'?'selected':''}>副手</option></select></label>${isWeapon?weaponCategoryEditor(item):'<div class="editor-slot-placeholder"><small>兵器类别</small><span>非武器槽</span></div>'}<label>等级要求<input data-field="levelReq" type="number" min="0" value="${num(item.levelReq)}"></label></div></div></div><div class="editor-paste-field editor-description-field"><label>描述<textarea data-field="desc" rows="2">${esc(item.desc)}</textarea></label><button type="button" data-item-action="paste-desc">粘贴</button></div><h3>属性加成</h3>${statEditor(item)}${isWeapon?`<div class="editor-section-card"><h3>武器战斗参数</h3><div class="combat-fields-3col"><label>攻击速度（秒）<input data-combat="interval" type="number" min="0.2" step="0.05" value="${cp.interval??1.5}"></label><label>攻击距离（格）<input data-combat="range" type="number" min="1" max="5" step="1" value="${cp.range??1}"></label><label>伤害系数<input data-combat="power" type="number" min="0" step="0.05" value="${cp.power??1}"></label><label>外功构成 %<input data-combat="externalRatio" type="number" min="0" step="1" value="${cp.externalRatio??100}"></label><label>内功构成 %<input data-combat="internalRatio" type="number" min="0" step="1" value="${cp.internalRatio??0}"></label><label>破阵层数<input data-combat="breakLayers" type="number" min="0" max="2" step="1" value="${cp.breakLayers??0}"></label><label>额外外攻<input data-combat="externalPower" type="number" step="1" value="${cp.externalPower??0}"></label><label>额外内攻<input data-combat="internalPower" type="number" step="1" value="${cp.internalPower??0}"></label><label>攻击形态<select data-combat="area">${areaOptions}</select></label><label>目标数量<input data-combat="targetCount" type="number" min="1" max="9" step="1" value="${cp.targetCount??1}"></label><label>次目标倍率<input data-combat="secondaryMultiplier" type="number" min="0" step="0.05" value="${cp.secondaryMultiplier??0.7}"></label><div class="combat-bool-row"><label class="combat-bool-toggle"><input type="checkbox" data-combat-bool="canCrit" ${cp.canCrit!==false?'checked':''}><span>可以会心</span></label><label class="combat-bool-toggle"><input type="checkbox" data-combat-bool="canParry" ${cp.canParry!==false?'checked':''}><span>可以招架</span></label></div></div>${attackSegmentsEditor(item)}</div>`:''}${specialEffectsEditor(item)}<details class="editor-meta-drawer"${editorMetaOpen?' open':''}><summary><strong>套装与元数据</strong><span>${esc(metaSummary)}</span></summary><div class="editor-meta-grid"><label>所属套装<select data-field="setId"><option value="">不属于套装</option>${data.sets.map(set=>`<option value="${esc(set.id)}" ${item.setId===set.id?'selected':''}>${esc(set.name)}</option>`).join('')}</select></label><label>绑定<select data-field="bind"><option value="none" ${item.bind==='none'?'selected':''}>不绑定</option><option value="pickup" ${item.bind==='pickup'?'selected':''}>拾取绑定</option><option value="equip" ${item.bind==='equip'?'selected':''}>装备绑定</option></select></label><label>最大耐久<input data-field="maxDurability" type="number" min="1" value="${num(item.maxDurability)}"></label><label>强化等级<input data-field="enhance" type="number" min="0" value="${num(item.enhance)}"></label><label>评分修正值<input data-field="scoreAdjustment" type="number" step="1" value="${num(item.scoreAdjustment)}"></label>${valueField}<label class="editor-meta-id">物品 ID<input data-field="id" value="${esc(item.id)}" disabled></label></div><p class="set-manager-hint">套装部位与奖励请在顶栏“套装管理器”中统一维护。</p></details>`;
   }
   function itemAttributeMarkup(item) {
     const entries=[
@@ -1126,7 +1360,7 @@
       ...COMBAT_MOD_ATTRS.map(attr=>({group:'combatStats',key:attr,label:attr,value:num(item.combatStats?.[attr]),suffix:'%',isMod:true}))
     ].filter(entry=>entry.value!==0);
     const optionalKeys=new Set(item.randomInstance?.optionalKeys||[]);
-    const isAdditional=entry=>isRandomEquipment(item)?optionalKeys.has(specialAttributeKey(entry.group,entry.key)):isSpecialAttribute(item,entry.group,entry.key);
+    const isAdditional=entry=>isRandomEquipment(item)?optionalKeys.has(specialAttributeKey(entry.group,entry.key)):isSpecialAttributeOrPair(item,entry.group,entry.key);
     const renderEntry=entry=>`<div class="item-stat${entry.isMod?' is-mod':''}">◆${esc(entry.label)}：<b>${entry.value>0?'+':''}${fmt(entry.value)}${entry.suffix}</b></div>`;
     const base=entries.filter(entry=>!isAdditional(entry));
     const additional=entries.filter(entry=>isAdditional(entry));
@@ -1144,6 +1378,112 @@
       return `<div class="template-attribute-row"><span>${esc(def.label)}<small>${esc(def.kind)}</small></span><b class="template-attribute-rule ${rule.mode==='guaranteed'?'guaranteed':'chance'}">${ruleLabel}</b><span>${rule.mode==='guaranteed'?'—':`${fmt(chance)}%`}</span><span>${fmt(Math.round(range.min))} ～ ${fmt(Math.round(range.max))}</span></div>`;
     }).join('')||'<div class="item-muted">尚未配置随机属性。</div>';
   }
+  function simulateRandomDistribution(item, count = 500) {
+    const cacheKey=`${item.id}:${itemMetricsEpoch}:${sampleSimSeedBump}:${count}`;
+    if (sampleSimCache.has(cacheKey)) return sampleSimCache.get(cacheKey);
+    const config=normalizedRandomConfig(item);
+    const weightEntries=qualityWeightEntries(config);
+    const totalWeight=weightEntries.reduce((sum,e)=>sum+e.weight,0);
+    const qualityCounts=Object.fromEntries(Object.keys(COLORS).map(q=>[q,0]));
+    const activeDefs=RANDOM_ATTRIBUTE_DEFS.filter(def=>{
+      const r=config.attributes[def.group]?.[def.key];
+      return r&&(r.mode==='guaranteed'||r.mode==='chance');
+    });
+    const attrStats=new Map(activeDefs.map(def=>[`${def.group}:${def.key}`,{def,mode:config.attributes[def.group][def.key].mode,hits:0,sum:0,min:Infinity,max:-Infinity}]));
+    const scores=[];
+    const dpsValues=[];
+    const isWeapon=isWeaponSlot(item.slot);
+    const estimateDps=isWeapon?window.MudCombatEquipment?.estimateItemTheoreticalDps:null;
+    const fp=estimateDps?currentFormulaParams():null;
+    const baseSeed=((Date.now() ^ (sampleSimSeedBump*2654435761))>>>0)||1234567;
+    for (let i=0;i<count;i+=1) {
+      const inst=randomInstance(item,(baseSeed+i*7919)>>>0);
+      qualityCounts[inst.quality]=(qualityCounts[inst.quality]||0)+1;
+      scores.push(scoreItem(inst).total);
+      if (estimateDps) {
+        const d=estimateDps(inst,fp);
+        if (d&&Number.isFinite(d.dps)) dpsValues.push(d.dps);
+      }
+      activeDefs.forEach(def=>{
+        const val=num(inst[def.group]?.[def.key]);
+        if (val!==0) {
+          const st=attrStats.get(`${def.group}:${def.key}`);
+          st.hits+=1; st.sum+=val;
+          if (val<st.min) st.min=val;
+          if (val>st.max) st.max=val;
+        }
+      });
+    }
+    const summarize=arr=>{
+      if (!arr.length) return null;
+      const sorted=[...arr].sort((a,b)=>a-b);
+      const sum=sorted.reduce((s,v)=>s+v,0);
+      const p90Idx=Math.min(sorted.length-1,Math.floor(sorted.length*0.9));
+      return {
+        min:Math.round(sorted[0]*10)/10,
+        avg:Math.round((sum/sorted.length)*10)/10,
+        p90:Math.round(sorted[p90Idx]*10)/10,
+        max:Math.round(sorted[sorted.length-1]*10)/10
+      };
+    };
+    const qualities=weightEntries.filter(e=>e.weight>0||qualityCounts[e.quality]>0).map(e=>({
+      quality:e.quality,
+      count:qualityCounts[e.quality]||0,
+      actualPct:Math.round((qualityCounts[e.quality]||0)/count*1000)/10,
+      theoreticalPct:totalWeight>0?Math.round(e.weight/totalWeight*1000)/10:0
+    }));
+    const attributes=[...attrStats.values()].map(st=>({
+      label:st.def.label,
+      kind:st.def.kind,
+      mode:st.mode,
+      hitRate:Math.round(st.hits/count*1000)/10,
+      avg:st.hits?Math.round(st.sum/st.hits*10)/10:0,
+      min:st.hits?st.min:0,
+      max:st.hits?st.max:0
+    }));
+    const result={count,qualities,score:summarize(scores),dps:summarize(dpsValues),attributes};
+    sampleSimCache.set(cacheKey,result);
+    return result;
+  }
+  function templateWeaponCombatMarkup(item) {
+    if (!isWeaponSlot(item.slot)) return '';
+    const cp=item.combatProfile;
+    if (!cp||typeof cp!=='object') {
+      return `<section class="template-section template-combat-missing"><h3>武器战斗参数与攻击段数</h3><p class="field-hint">该武器尚未配置战斗参数（将按默认拳脚/基础参数兜底），建议进入编辑页补充。</p></section>`;
+    }
+    const seg=normalizeItemAttackSegments(cp.attackSegments);
+    const totalWeight=seg.weights.reduce((s,e)=>s+Math.max(0,num(e.weight)),0);
+    const expected=window.MudCombatEquipment?.expectedAttackSegments
+      ? window.MudCombatEquipment.expectedAttackSegments(seg)
+      : (seg.mode==='weighted'&&totalWeight>0?seg.weights.reduce((s,e)=>s+e.count*e.weight,0)/totalWeight:seg.fixedCount);
+    const segDesc=seg.mode==='weighted'
+      ? `${seg.weights.map(w=>`${w.count}段(${totalWeight>0?Math.round(w.weight/totalWeight*1000)/10:0}%)`).join(' / ')} · 期望 ${expected.toFixed(2)} 段`
+      : `固定 ${seg.fixedCount} 段`;
+    const pwr=cp.power===undefined||cp.power===null||cp.power===''?1:num(cp.power);
+    const extR=cp.externalRatio===undefined||cp.externalRatio===null||cp.externalRatio===''?100:num(cp.externalRatio);
+    const intR=cp.internalRatio===undefined||cp.internalRatio===null||cp.internalRatio===''?0:num(cp.internalRatio);
+    const areaText=cp.area&&cp.area!=='single'?`${AREA_LABELS[cp.area]||cp.area}×${num(cp.targetCount)||1}`:'单体';
+    const fields=[
+      ['攻击速度',`${fmt(cp.interval??1.5)} 秒`],
+      ['攻击距离',`${fmt(cp.range??1)} 格`],
+      ['伤害系数',`${fmt(pwr)}x`],
+      ['内外构成',`外 ${fmt(extR)}% / 内 ${fmt(intR)}%`],
+      ['破阵层数',`${fmt(num(cp.breakLayers))} 层`],
+      ['攻击形态',areaText],
+      ['会心 / 招架',`${cp.canCrit!==false?'可会心':'禁会心'} · ${cp.canParry!==false?'可招架':'禁招架'}`],
+      ['攻击段数',segDesc]
+    ];
+    if (num(cp.externalPower)||num(cp.internalPower)) {
+      fields.push(['额外攻强',`外 ${num(cp.externalPower)>=0?'+':''}${fmt(num(cp.externalPower))} / 内 ${num(cp.internalPower)>=0?'+':''}${fmt(num(cp.internalPower))}`]);
+    }
+    return `<section class="template-section"><h3>武器战斗参数与攻击段数</h3><div class="template-fixed-fields">${fields.map(([label,value])=>`<span><small>${label}</small><b>${esc(value)}</b></span>`).join('')}</div></section>`;
+  }
+  function templateDistributionMarkup(item) {
+    const sim=simulateRandomDistribution(item,500);
+    const qualityBars=sim.qualities.map(q=>`<div class="sim-quality-row"><span class="sim-quality-name" style="color:${COLORS[q.quality]}">${q.quality}</span><div class="sim-quality-bar-track"><span class="sim-quality-bar-fill" style="width:${Math.min(100,q.actualPct)}%;background:${COLORS[q.quality]}"></span></div><span class="sim-quality-stat">实测 <b>${fmt(q.actualPct)}%</b> (${q.count}) · 理论 ${fmt(q.theoreticalPct)}%</span></div>`).join('');
+    const attrRows=sim.attributes.map(a=>`<div class="sim-attr-row"><span>${esc(a.label)}</span><b class="template-attribute-rule ${a.mode==='guaranteed'?'guaranteed':'chance'}">${a.mode==='guaranteed'?'必出':'概率'}</b><span>${fmt(a.hitRate)}%</span><span>${a.hitRate>0?`均 ${fmt(a.avg)}（${fmt(a.min)}～${fmt(a.max)}）`:'未出现'}</span></div>`).join('')||'<div class="item-muted">未启用随机属性。</div>';
+    return `<section class="template-section template-sim-section"><div class="template-sim-head"><h3>${sim.count} 次模拟抽样分布</h3><button type="button" class="editor-mini-pill" data-item-action="resimulate-template">🎲 重新抽样 500 次</button></div><div class="sim-kpi-grid">${sim.score?`<div class="sim-kpi-card"><small>装备评分分布（LV40基准）</small><div class="sim-kpi-nums"><span>最低 <b>${fmt(sim.score.min)}</b></span><span>均值 <b>${fmt(sim.score.avg)}</b></span><span>P90 <b>${fmt(sim.score.p90)}</b></span><span>最高 <b>${fmt(sim.score.max)}</b></span></div></div>`:''}${sim.dps?`<div class="sim-kpi-card is-dps"><small>理论普攻 DPS 分布（单体·不含会心）</small><div class="sim-kpi-nums"><span>最低 <b>${fmt(sim.dps.min)}/s</b></span><span>均值 <b>${fmt(sim.dps.avg)}/s</b></span><span>P90 <b>${fmt(sim.dps.p90)}/s</b></span><span>最高 <b>${fmt(sim.dps.max)}/s</b></span></div></div>`:''}</div><div class="sim-quality-list">${qualityBars}</div><div class="sim-attr-table"><div class="sim-attr-row sim-attr-head"><span>属性</span><span>规则</span><span>实测出现率</span><span>实测数值（均值 / 区间）</span></div>${attrRows}</div></section>`;
+  }
   function templateView(item) {
     if (!item) return '<div class="item-empty">请选择装备模板。</div>';
     if (!isRandomEquipment(item)) return `<div class="middle-preview-head"><h2>装备模板</h2><button data-item-action="preview">查看预览</button></div><div class="template-fixed-note">固定装备的属性与品质全部预设，不会重新生成。</div>${card(item)}`;
@@ -1154,9 +1494,53 @@
     const qualityOptions=Object.keys(COLORS).map(quality=>{const weight=Math.max(0,num(config.qualityWeights?.[quality]));const enabled=weight>0;return `<button type="button" class="template-quality-button ${selected===quality?'active':''} ${enabled?'':'is-disabled'}" data-template-quality="${quality}" style="--quality-color:${COLORS[quality]}" ${enabled?'':'disabled'} aria-pressed="${selected===quality}" title="${enabled?'查看'+quality+'品质下的属性概率':'该品质权重为 0，无法查看'}"><b>${quality}</b><small>权重 ${fmt(weight)}</small></button>`;}).join('');
     const fixedSummary=[['目标槽位',SLOT_DEFS.find(([value])=>value===item.slot)?.[1]||'未分类'],['武器类型',item.handType||'未指定'],['兵器类别',item.weaponCategory||'—'],['等级要求',`LV ${num(item.levelReq)}`],['绑定',item.bind==='equip'?'装备绑定':item.bind==='pickup'?'拾取绑定':'不绑定'],['耐久',`${num(item.maxDurability)}/${num(item.maxDurability)}`]].map(([label,value])=>`<span><small>${label}</small><b>${esc(value)}</b></span>`).join('');
     const enabledQualityCount=qualityWeightEntries(config).filter(entry=>entry.weight>0).length||1;
-    return `<div class="template-view"><div class="middle-preview-head"><h2>装备模板</h2><button data-item-action="preview">查看实例预览</button></div><div class="template-mode-badge">随机装备模板</div><div class="template-fixed-fields">${fixedSummary}</div><section class="template-section"><h3>品质与价值</h3><div class="template-quality-controls"><div class="template-quality-picker"><span>查看品质</span><div class="template-quality-buttons" role="group" aria-label="查看品质">${qualityOptions}</div></div><span>标准价值 <b>${fmt(config.standardValue)}</b> 铜币</span><span>当前品质价值 <b>${fmt(Math.round(config.standardValue*(QUALITY_VALUE_MULTIPLIERS[selected]||1)))}</b> 铜币</span></div><p class="field-hint">品质权重决定生成概率；当前启用 ${enabledQualityCount} 档品质，属性范围会按品质顺序自动分档。</p></section><section class="template-section"><h3>随机属性规则</h3><div class="template-attribute-table"><div class="template-attribute-row template-attribute-head"><span>属性</span><span>出现规则</span><span>当前概率</span><span>当前数值范围</span></div>${templateAttributeRows(item,selected)}</div><p class="field-hint">最多概率词条：${config.maxOptional>0?config.maxOptional:'不限制'} 条。必出属性不计入上限。</p></section></div>`;
+    return `<div class="template-view"><div class="middle-preview-head"><h2>装备模板</h2><button data-item-action="preview">查看实例预览</button></div><div class="template-mode-badge">随机装备模板</div><div class="template-fixed-fields">${fixedSummary}</div>${templateWeaponCombatMarkup(item)}<section class="template-section"><h3>品质与价值</h3><div class="template-quality-controls"><div class="template-quality-picker"><span>查看品质</span><div class="template-quality-buttons" role="group" aria-label="查看品质">${qualityOptions}</div></div><span>标准价值 <b>${fmt(config.standardValue)}</b> 铜币</span><span>当前品质价值 <b>${fmt(Math.round(config.standardValue*(QUALITY_VALUE_MULTIPLIERS[selected]||1)))}</b> 铜币</span></div><p class="field-hint">品质权重决定生成概率；当前启用 ${enabledQualityCount} 档品质，属性范围会按品质顺序自动分档。</p></section><section class="template-section"><h3>随机属性规则</h3><div class="template-attribute-table"><div class="template-attribute-row template-attribute-head"><span>属性</span><span>出现规则</span><span>当前概率</span><span>当前数值范围</span></div>${templateAttributeRows(item,selected)}</div><p class="field-hint">最多概率词条：${config.maxOptional>0?config.maxOptional:'不限制'} 条。必出属性不计入上限。</p></section>${templateDistributionMarkup(item)}</div>`;
   }
   const bindLabel = bind => bind==='equip'?'装备后绑定':bind==='pickup'?'拾取后绑定':'不绑定';
+  function resolveRoleSlotForItem(item) {
+    if (!item) return '';
+    return isWeaponSlot(item.slot)?(item.handType==='副手'?'offWeapon':'mainWeapon'):item.slot;
+  }
+  function cardCompareMarkup(item) {
+    const targetSlot=resolveRoleSlotForItem(item);
+    const equippedId=targetSlot?data.equipped?.[targetSlot]:'';
+    const currentTemplateId=item?.templateId||item?.id;
+    if (!equippedId||equippedId===currentTemplateId) return '';
+    const equippedItem=resolvedEquippedItem(targetSlot,equippedId);
+    if (!equippedItem) return '';
+    const slotLabel=ROLE_SLOT_DEFS.find(([k])=>k===targetSlot)?.[1]||targetSlot;
+    const scoreDelta=Math.round((scoreItem(item).total-scoreItem(equippedItem).total)*10)/10;
+    const candDps=isWeaponSlot(item.slot)?itemTheoreticalDps(item):null;
+    const eqDps=isWeaponSlot(equippedItem.slot)?itemTheoreticalDps(equippedItem):null;
+    const dpsDelta=candDps&&eqDps?Math.round((candDps.dps-eqDps.dps)*10)/10:null;
+    const diffs=[];
+    NATIVE_ATTRS.forEach(a=>{
+      const d=Math.round((num(item.nativeStats?.[a])-num(equippedItem.nativeStats?.[a]))*100)/100;
+      if (d) diffs.push({label:a,delta:d,suffix:'',good:d>0});
+      const dp=Math.round((num(item.nativePercents?.[a])-num(equippedItem.nativePercents?.[a]))*100)/100;
+      if (dp) diffs.push({label:`${a}%`,delta:dp,suffix:'%',good:dp>0});
+    });
+    ATTRS.forEach(a=>{
+      const d=Math.round((num(item.stats?.[a])-num(equippedItem.stats?.[a]))*100)/100;
+      if (d) diffs.push({label:a,delta:d,suffix:'',good:d>0});
+      const dp=Math.round((num(item.statPercents?.[a])-num(equippedItem.statPercents?.[a]))*100)/100;
+      if (dp) diffs.push({label:`${a}%`,delta:dp,suffix:'%',good:dp>0});
+    });
+    COMBAT_MOD_ATTRS.forEach(a=>{
+      const d=Math.round((num(item.combatStats?.[a])-num(equippedItem.combatStats?.[a]))*100)/100;
+      if (d) diffs.push({label:COMBAT_MOD_SHORT[a]||a,delta:d,suffix:'%',good:d>0});
+    });
+    if (isWeaponSlot(item.slot)&&item.combatProfile&&equippedItem.combatProfile) {
+      const dInt=Math.round((num(item.combatProfile.interval,1.5)-num(equippedItem.combatProfile.interval,1.5))*100)/100;
+      if (dInt) diffs.push({label:'攻速',delta:dInt,suffix:'s',good:dInt<0});
+      const dRng=Math.round((num(item.combatProfile.range,1)-num(equippedItem.combatProfile.range,1))*100)/100;
+      if (dRng) diffs.push({label:'射程',delta:dRng,suffix:'格',good:dRng>0});
+      const dPwr=Math.round((num(item.combatProfile.power,1)-num(equippedItem.combatProfile.power,1))*100)/100;
+      if (dPwr) diffs.push({label:'系数',delta:dPwr,suffix:'x',good:dPwr>0});
+    }
+    const diffPills=diffs.slice(0,10).map(d=>`<span class="compare-diff-pill ${d.good?'is-up':'is-down'}">${esc(d.label)} ${d.delta>0?'+':''}${fmt(d.delta)}${d.suffix}</span>`).join('');
+    return `<div class="item-compare-card"><div class="item-compare-head"><span>对比已装备·${esc(slotLabel)}：<b style="color:${COLORS[equippedItem.quality]||COLORS.白}">${esc(displayName(equippedItem))}</b></span><span class="item-compare-kpis"><em class="${scoreDelta>0?'positive':scoreDelta<0?'negative':''}">评分 ${scoreDelta>0?'+':''}${fmt(scoreDelta)}</em>${dpsDelta!==null?`<em class="${dpsDelta>0?'positive':dpsDelta<0?'negative':''}">DPS ${dpsDelta>0?'+':''}${fmt(dpsDelta)}/s</em>`:''}</span></div>${diffPills?`<div class="item-compare-diffs">${diffPills}</div>`:'<div class="item-compare-same">核心属性与当前已穿装备持平</div>'}</div>`;
+  }
   function card(item) {
     const cp=item.combatProfile;
     const isWeapon=isWeaponSlot(item.slot);
@@ -1188,7 +1572,7 @@
     const cardIconMarkup=cardIcon?`<div class="item-card-icon" style="background-image:url('${esc(cardIcon)}')" role="img" aria-label="${esc(displayName(item))}图标"></div>`:'';
     const adjustmentMarkup = score.adjustment || item.scoreAdjustment ? `<small>修正 ${score.adjustment>=0?'+':''}${fmt(score.adjustment)}</small>` : '';
     const dpsCardMarkup = dpsInfo ? `<div class="item-card-dps-pill" title="LV${dpsInfo.baselineLevel}基准角色·单体·不含会心${dpsInfo.isApproximate?'（按必出词条中值估算）':''}"><span>理论普攻DPS</span><b>${dpsInfo.isApproximate?'≈':''}${fmt(dpsInfo.dps)}/s</b><small>LV${dpsInfo.baselineLevel}基准·不含会心</small></div>` : '';
-    return `<div class="item-card ${cardIcon?'has-icon':''}" style="--quality:${COLORS[item.quality]||COLORS.白}"><div class="item-card-head"><div class="item-card-intro">${cardIconMarkup}<div class="item-card-primary"><h2>${esc(displayName(item))}</h2><div class="item-meta"><div>${esc(bindLabel(item.bind))}</div><div class="item-level-require">需要${num(item.levelReq)}级</div><div>耐久度：${num(item.durability||item.maxDurability)}/${num(item.maxDurability)}</div></div></div></div>${weaponSummary}</div><p>${esc(item.desc||'暂无描述')}</p><hr>${itemAttributeMarkup(item)}${weaponCombatTags}${item.specialEffects?.length?`<div class="item-special-group"><div class="item-special-stat-title">特殊效果</div>${item.specialEffects.map(effect=>`<div class="item-special-stat">◆${esc(effect.text||'未命名效果')}</div>`).join('')}</div>`:''}${setBlock}<div class="item-score"><div class="item-score-main"><span>装备评分</span><b>${fmt(score.total+setScore)}</b>${adjustmentMarkup}</div>${dpsCardMarkup}${currencyMarkup(item)}</div><div class="item-actions"><button data-item-action="equip">装备</button><button disabled>丢弃</button></div></div>`;
+    return `<div class="item-card ${cardIcon?'has-icon':''}" style="--quality:${COLORS[item.quality]||COLORS.白}"><div class="item-card-head"><div class="item-card-intro">${cardIconMarkup}<div class="item-card-primary"><h2>${esc(displayName(item))}</h2><div class="item-meta"><div>${esc(bindLabel(item.bind))}</div><div class="item-level-require">需要${num(item.levelReq)}级</div><div>耐久度：${num(item.durability||item.maxDurability)}/${num(item.maxDurability)}</div></div></div></div>${weaponSummary}</div><p>${esc(item.desc||'暂无描述')}</p><hr>${itemAttributeMarkup(item)}${weaponCombatTags}${item.specialEffects?.length?`<div class="item-special-group"><div class="item-special-stat-title">特殊效果</div>${item.specialEffects.map(effect=>`<div class="item-special-stat">◆${esc(effect.text||'未命名效果')}</div>`).join('')}</div>`:''}${setBlock}${cardCompareMarkup(item)}<div class="item-score"><div class="item-score-main"><span>装备评分</span><b>${fmt(score.total+setScore)}</b>${adjustmentMarkup}</div>${dpsCardMarkup}${currencyMarkup(item)}</div><div class="item-actions"><button data-item-action="equip">装备</button><button data-item-action="duplicate" title="复制为新装备模板">复制</button></div></div>`;
   }
   function ratingBaselineMarkup() { const base=DEFAULT_RATING_BASELINE; return `<details class="rating-baseline"><summary>评分基准角色（固定尺子）</summary><p>所有装备的自动评分都放在同一套虚拟角色上计算，不受当前模拟角色影响。</p><div class="baseline-grid"><span>等级 LV ${base.level}</span><span>力道 ${base.force}</span><span>气劲 ${base.qi}</span><span>根骨 ${base.bone}</span><span>身法 ${base.dex}</span></div></details>`; }
   const ROLE_LEFT_SLOTS = [['head','头部'],['chest','衣服'],['inner','内甲'],['waist','腰部'],['legs','裤子'],['feet','鞋子']];
@@ -1197,7 +1581,9 @@
   const ROLE_SLOT_MONOGRAM = {mainWeapon:'主',offWeapon:'副',head:'头',chest:'衣',inner:'甲',wrists:'腕',waist:'腰',legs:'裤',feet:'鞋',bracelet:'镯',necklace:'链',ring1:'戒',ring2:'戒'};
   function characterSlotMarkup(slot,name,{isWeapon=false,blockedByTwoHand=false}={}) {
     const equippedId=data.equipped?.[slot];
+    const template=equippedId?data.items.find(x=>x.id===equippedId)||null:null;
     const item=resolvedEquippedItem(slot,equippedId);
+    const isRandomEquipped=Boolean(template&&isRandomEquipment(template));
     const icon=item?iconUrl(item):'';
     const qualityColor=COLORS[item?.quality]||COLORS.白;
     const itemLabel=item?displayName(item):(blockedByTwoHand?'双手占用':'空槽');
@@ -1210,7 +1596,7 @@
       ? `<span class="character-slot-item">${thumb}<span class="character-slot-text"><span class="character-slot-label">${esc(name)}</span><b class="character-slot-name" style="color:${qualityColor}">${esc(itemLabel)}</b>${subMeta}</span></span>`
       : `<span class="character-slot-item">${thumb}<span class="character-slot-text"><span class="character-slot-label">${esc(name)}</span><b class="character-slot-name">${esc(itemLabel)}</b></span></span>`;
     const actions=item
-      ? `<span class="character-slot-actions"><span class="character-slot-swap" role="button" tabindex="0" data-item-action="pick-slot" data-slot="${slot}" aria-label="更换${esc(name)}" title="更换装备">换</span><span class="character-slot-remove" role="button" tabindex="0" data-item-action="unequip" data-slot="${slot}" aria-label="卸下${esc(itemLabel)}" title="卸下">×</span></span>`
+      ? `<span class="character-slot-actions">${isRandomEquipped?`<span class="character-slot-reroll" role="button" tabindex="0" data-item-action="reroll-equipped" data-slot="${slot}" aria-label="重随${esc(itemLabel)}词条" title="重随该槽随机词条">🎲</span>`:''}<span class="character-slot-swap" role="button" tabindex="0" data-item-action="pick-slot" data-slot="${slot}" aria-label="更换${esc(name)}" title="更换装备">换</span><span class="character-slot-remove" role="button" tabindex="0" data-item-action="unequip" data-slot="${slot}" aria-label="卸下${esc(itemLabel)}" title="卸下">×</span></span>`
       : '';
     return `<button class="character-slot slot-${slot} ${isWeapon?'is-weapon':''} ${item?'is-filled':'is-empty'} ${blockedByTwoHand?'is-locked':''} ${icon?'has-icon':'no-icon'}" data-slot="${slot}"${item?` style="--slot-q:${qualityColor}"`:''} title="${esc(name)}${item?`：${esc(itemLabel)}（点击查看，点「换」换装）`:(blockedByTwoHand?'（当前主武器为双手武器）':'（点击打开装备选择器）')}"><span class="character-slot-content">${content}</span>${actions}</button>`;
   }
@@ -1252,12 +1638,12 @@
     const liveDps=roleBasicDps(stats);
     const dpsBanner=liveDps?`<div class="role-dps-card" title="对同级同四维白板标靶的单体非会心普攻秒伤"><div class="role-dps-main"><span>当前普攻 DPS</span><b>${fmt(liveDps.dps)}/s</b>${liveDps.deltaPct!==0?`<em class="${liveDps.deltaPct>0?'positive':'negative'}">${liveDps.deltaPct>0?'+':''}${fmt(liveDps.deltaPct)}%</em>`:''}</div><div class="role-dps-sub">${esc(liveDps.sourceLabel)}：${esc(liveDps.weaponName)} · ${fmt(liveDps.interval)}s · ${fmt(liveDps.expectedSegments)}段 · 对同级白板</div></div>`:'';
     const kpiStrip=`<div class="role-kpi-strip"><div class="score-total role-kpi-score">当前装备评分 <b>${fmt(equippedScore())}</b></div>${dpsBanner}</div>`;
-    return `<div class="slot-overview character-equipment-panel">${kpiStrip}<div class="slot-overview-head"><h3>13 槽装备总览 <em class="role-slot-count">${equippedCount}/13</em></h3><div class="slot-overview-actions"><span>点空槽选装 · 点已穿槽查看</span>${equippedCount?`<button type="button" class="role-clear-btn" data-item-action="unequip-all" title="卸下全部已穿装备">全卸</button>`:''}</div></div><div class="character-stage" aria-label="模拟角色装备槽位"><div class="role-paperdoll-body"><div class="role-slot-col is-left">${leftSlots}</div><div class="role-avatar-lane"><div class="character-avatar" aria-hidden="true"></div></div><div class="role-slot-col is-right">${rightSlots}${setTile}</div></div><div class="role-weapon-row">${weaponSlots}</div></div></div><div class="stats-panel">${characterEditor()}<div class="stat-head"><span>四维属性</span><span>基础</span><span>装备/套装</span><span>最终</span></div><div class="native-stat-group">${nativeRows}</div><div class="stat-head"><span>衍生属性</span><span>基础</span><span>装备/套装</span><span>最终</span></div><div class="derived-stat-group">${ATTRS.map(a=>`<div class="stat-row"><span>${a}</span><span>${fmt(stats.base[a])}</span><span class="${(stats.add[a]||0)>=0?'positive':'negative'}">${(stats.add[a]||0)>=0?'+':''}${fmt(stats.add[a]||0)}</span><b>${fmt(stats.final[a])}</b></div>`).join('')}</div>${modBlock}${ratingBaselineMarkup()}</div>`;
+    return `<div class="slot-overview character-equipment-panel">${kpiStrip}<div class="slot-overview-head"><h3>13 槽装备总览 <em class="role-slot-count">${equippedCount}/13</em></h3><div class="slot-overview-actions"><button type="button" class="role-sync-combat-btn" data-item-action="sync-to-combat-self" title="将当前 13 槽穿搭同步到战斗模拟「自己」（保留其等级与四维），并切换到战斗模拟页">⚔ 同步战斗·自己</button>${equippedCount?`<button type="button" class="role-clear-btn" data-item-action="unequip-all" title="卸下全部已穿装备">全卸</button>`:''}</div></div><div class="character-stage" aria-label="模拟角色装备槽位"><div class="role-paperdoll-body"><div class="role-slot-col is-left">${leftSlots}</div><div class="role-avatar-lane"><div class="character-avatar" aria-hidden="true"></div></div><div class="role-slot-col is-right">${rightSlots}${setTile}</div></div><div class="role-weapon-row">${weaponSlots}</div></div></div><div class="stats-panel">${characterEditor()}<div class="stat-head"><span>四维属性</span><span>基础</span><span>装备/套装</span><span>最终</span></div><div class="native-stat-group">${nativeRows}</div><div class="stat-head"><span>衍生属性</span><span>基础</span><span>装备/套装</span><span>最终</span></div><div class="derived-stat-group">${ATTRS.map(a=>`<div class="stat-row"><span>${a}</span><span>${fmt(stats.base[a])}</span><span class="${(stats.add[a]||0)>=0?'positive':'negative'}">${(stats.add[a]||0)>=0?'+':''}${fmt(stats.add[a]||0)}</span><b>${fmt(stats.final[a])}</b></div>`).join('')}</div>${modBlock}${ratingBaselineMarkup()}</div>`;
   }
   function characterEditor(){const c={...DEFAULT_CHARACTER,...(data.character||{})};return `<div class="role-stats-head"><h3>角色属性</h3><label class="manual-toggle"><input data-char="manual" type="checkbox" ${c.manual?'checked':''}><span>手动基础值模式</span></label></div><div class="character-grid"><label>等级<input data-char="level" type="number" value="${num(c.level)}"></label><label>力道<input data-char="force" type="number" value="${num(c.force)}"></label><label>气劲<input data-char="qi" type="number" value="${num(c.qi)}"></label><label>根骨<input data-char="bone" type="number" value="${num(c.bone)}"></label><label>身法<input data-char="dex" type="number" value="${num(c.dex)}"></label></div>${c.manual?`<div class="role-manual-grid">${ATTRS.map(a=>`<label>${a}<input data-char-base="${a}" type="number" value="${num(c.base?.[a])}"></label>`).join('')}</div>`:''}`;}
   function middlePreviewMarkup(item, displayItem) {
     return displayItem
-      ? `<div class="middle-preview-head"><h2>物品预览</h2><div class="preview-head-actions">${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成</button>':''}<button data-item-action="edit">编辑装备</button><button data-item-action="template">查看模板</button></div></div>${card(displayItem)}`
+      ? `<div class="middle-preview-head"><h2>物品预览</h2><div class="preview-head-actions">${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成</button>':''}<button data-item-action="duplicate">复制装备</button><button data-item-action="edit">编辑装备</button><button data-item-action="template">查看模板</button></div></div>${card(displayItem)}`
       : '<div class="item-empty">选择左侧装备查看物品卡片</div>';
   }
   function selectItemPreview(itemId,{force=true,menuPoint=null}={}) {
@@ -1267,7 +1653,7 @@
     if (isRandomEquipment(item)) previewItem(item,force);
     const middle=root.querySelector?.('.item-middle-panel');
     const workspace=root.querySelector?.('.item-workspace');
-    if (!hadOpenFilter && !setManagerOpen && !iconLibraryOpen && !iconChoiceOpen && middle && workspace) {
+    if (!hadOpenFilter && !setManagerOpen && !iconLibraryOpen && !iconChoiceOpen && !batchEditOpen && middle && workspace) {
       workspace.classList.remove('is-editing');
       root.querySelectorAll('.item-row.active').forEach(el=>el.classList.remove('active'));
       const escapedId=typeof CSS!=='undefined'&&CSS.escape?CSS.escape(String(itemId)):String(itemId).replace(/"/g,'\\"');
@@ -1279,7 +1665,7 @@
       const menu=root.querySelector('#item-context-menu');
       if (menu) {
         menu.hidden=true;
-        menu.innerHTML=`<button data-item-action="edit">编辑装备</button><button data-item-action="preview">查看预览</button><button data-item-action="template">查看模板</button>${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成实例</button>':''}`;
+        menu.innerHTML=`<button data-item-action="edit">编辑装备</button><button data-item-action="duplicate">复制装备</button><button data-item-action="preview">查看预览</button><button data-item-action="template">查看模板</button>${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成实例</button>':''}`;
         menu.querySelectorAll('[data-item-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.itemAction,b)));
       }
       if (menuPoint) requestAnimationFrame(()=>showItemMenu(menuPoint.x,menuPoint.y));
@@ -1403,10 +1789,12 @@
     }));
     root.querySelectorAll('[data-filter-clear]').forEach(button=>button.addEventListener('click',()=>{
       const key=button.dataset.filterClear;
-      if (key==='all') { filters={text:'',quality:[],slot:[],level:[],weaponCategory:[]}; quickHandType=''; quickSetId=''; openFilterKey=''; }
+      if (key==='all') { filters={text:'',quality:[],slot:[],level:[],weaponCategory:[]}; quickHandType=''; quickSetId=''; iconStatusFilter='all'; auditFilter='all'; openFilterKey=''; }
       else if (key==='text') filters.text='';
       else if (key==='handType') quickHandType='';
       else if (key==='setId') quickSetId='';
+      else if (key==='iconStatus') iconStatusFilter='all';
+      else if (key==='audit') auditFilter='all';
       else filters[key]=filterValues(key).filter(value=>value!==button.dataset.filterValue);
       render({resetLibrary:true,filterOpen:key==='all'?'':openFilterKey});
     }));
@@ -1434,6 +1822,57 @@
     root.querySelector('#item-quick-set')?.addEventListener('change',event=>{
       quickSetId=event.target.value;
       render({resetLibrary:true});
+    });
+    root.querySelector('#item-icon-status-filter')?.addEventListener('change',event=>{
+      iconStatusFilter=event.target.value||'all';
+      render({resetLibrary:true});
+    });
+    root.querySelector('#item-audit-filter')?.addEventListener('change',event=>{
+      auditFilter=event.target.value||'all';
+      render({resetLibrary:true});
+    });
+    root.querySelector('#set-manager-member-search')?.addEventListener('input',event=>{
+      const value=event.target.value;
+      const selStart=event.target.selectionStart, selEnd=event.target.selectionEnd;
+      setManagerQuery=value;
+      setManagerShowAllUnselected=false;
+      clearTimeout(setManagerSearchTimer);
+      setManagerSearchTimer=setTimeout(()=>{
+        render({modalFocus:'set-manager-member-search',selection:[selStart,selEnd]});
+      },120);
+    });
+    root.querySelector('#icon-library-search')?.addEventListener('input',event=>{
+      const value=event.target.value;
+      const selStart=event.target.selectionStart, selEnd=event.target.selectionEnd;
+      iconLibraryQuery=value;
+      clearTimeout(iconLibrarySearchTimer);
+      iconLibrarySearchTimer=setTimeout(()=>{
+        render({modalFocus:'icon-library-search',selection:[selStart,selEnd]});
+      },120);
+    });
+    root.querySelectorAll('[data-icon-lib-filter]').forEach(btn=>btn.addEventListener('click',()=>{
+      iconLibraryFilter=btn.dataset.iconLibFilter||'all';
+      render();
+    }));
+    root.querySelectorAll('[data-batch-enable]').forEach(input=>input.addEventListener('change',()=>{
+      batchDraft=batchDraft||defaultBatchDraft();
+      const k=input.dataset.batchEnable;
+      batchDraft[k]=input.checked;
+      if (k==='enableCloneRandomConfig'&&input.checked) batchDraft.enableCloneQualityWeights=false;
+      if (k==='enableCloneQualityWeights'&&input.checked) batchDraft.enableCloneRandomConfig=false;
+      render();
+    }));
+    root.querySelectorAll('[data-batch-value]').forEach(input=>{
+      const update=()=>{
+        batchDraft=batchDraft||defaultBatchDraft();
+        const k=input.dataset.batchValue;
+        batchDraft[k]=input.type==='number'?num(input.value):input.value;
+      };
+      if (input.type==='number') input.addEventListener('input',update);
+      input.addEventListener('change',()=>{
+        update();
+        if (input.dataset.batchValue==='attackSegmentsMode') render();
+      });
     });
     const libPane=root.querySelector('.item-library');
     libPane?.addEventListener('scroll',()=>{
@@ -1510,8 +1949,9 @@
     }
     root.querySelectorAll('[data-random-attr-mode]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;const [group,key]=input.dataset.randomAttrMode.split(':');const config=ensureRandomConfig(item);const previous=config.attributes[group]?.[key]||{};config.attributes[group][key]={mode:input.value,baseChance:num(previous.baseChance),min:num(previous.min),max:num(previous.max)};invalidatePreview(item.id);save();render();}));
     root.querySelectorAll('[data-random-attr-chance],[data-random-attr-min],[data-random-attr-max]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;const source=input.dataset.randomAttrChance||input.dataset.randomAttrMin||input.dataset.randomAttrMax;const [group,key]=source.split(':');const config=ensureRandomConfig(item);const rule=config.attributes[group][key]||{mode:'none',baseChance:0,min:0,max:0};if(input.dataset.randomAttrChance!==undefined)rule.baseChance=clamp(num(input.value),0,100);if(input.dataset.randomAttrMin!==undefined)rule.min=num(input.value);if(input.dataset.randomAttrMax!==undefined)rule.max=num(input.value);config.attributes[group][key]=rule;invalidatePreview(item.id);save();render();}));
-    root.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('change',()=>{const item=active();const field=input.dataset.field;const value=input.type==='number'?num(input.value):input.value;if(field==='setId'){data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==item.id);});item.setId=value;const target=data.sets.find(set=>set.id===value);if(target&&!target.itemIds.includes(item.id))target.itemIds.push(item.id);}else item[field]=value;if(field==='equipmentMode'){item.equipmentMode=value==='random'?'random':'fixed';if(item.equipmentMode==='random'){ensureRandomConfig(item);}else if(data.equippedInstances){Object.keys(data.equippedInstances).forEach(slot=>{const inst=data.equippedInstances[slot];if(inst&&(inst.templateId===item.id||inst.id===item.id))delete data.equippedInstances[slot];});}}if(field==='weaponCategory'){item.weaponCategory=WEAPON_CATEGORY_OPTIONS.includes(value)?value:'';delete item.legacyWeaponCategory;}if(field==='slot'&&!isWeaponSlot(value))item.weaponCategory='';if(field==='maxDurability')item.durability=item.maxDurability;if(field==='handType'){item.equipType=input.value==='双手'?'双手':'普通';}invalidatePreview(item.id);save();render();}));
-    root.querySelectorAll('[data-special-attribute]').forEach(button=>button.addEventListener('click',()=>{const item=active();if(!item||isRandomEquipment(item))return;item.specialAttributes=item.specialAttributes||{};const key=button.dataset.specialAttribute;if(item.specialAttributes[key])delete item.specialAttributes[key];else item.specialAttributes[key]=true;save();render();}));
+    root.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('change',()=>{const item=active();const field=input.dataset.field;const value=input.type==='number'?num(input.value):input.value;if(field==='setId'){data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==item.id);});item.setId=value;const target=data.sets.find(set=>set.id===value);if(target&&!target.itemIds.includes(item.id))target.itemIds.push(item.id);}else item[field]=value;if(field==='equipmentMode'){item.equipmentMode=value==='random'?'random':'fixed';if(item.equipmentMode==='random'){ensureRandomConfig(item);}else if(data.equippedInstances){Object.keys(data.equippedInstances).forEach(slot=>{const inst=data.equippedInstances[slot];if(inst&&(inst.templateId===item.id||inst.id===item.id))delete data.equippedInstances[slot];});}}if(field==='weaponCategory'){item.weaponCategory=WEAPON_CATEGORY_OPTIONS.includes(value)?value:'';delete item.legacyWeaponCategory;if(item.combatProfile&&typeof item.combatProfile==='object')item.combatProfile.weaponType=item.weaponCategory||'custom';}if(field==='slot'&&!isWeaponSlot(value))item.weaponCategory='';if(field==='maxDurability')item.durability=item.maxDurability;if(field==='handType'){item.equipType=input.value==='双手'?'双手':'普通';}invalidatePreview(item.id);save();render();}));
+    root.querySelectorAll('[data-special-attribute]').forEach(button=>button.addEventListener('click',()=>{const item=active();if(!item||isRandomEquipment(item))return;item.specialAttributes=item.specialAttributes||{};const key=button.dataset.specialAttribute;const pairKey=pairedSpecialAttributeKey(key);const isActive=Boolean(item.specialAttributes[key]||(pairKey&&item.specialAttributes[pairKey]));if(isActive){delete item.specialAttributes[key];if(pairKey)delete item.specialAttributes[pairKey];}else{item.specialAttributes[key]=true;if(pairKey)item.specialAttributes[pairKey]=true;}save();render();}));
+    root.querySelectorAll('[data-special-effect-index]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;item.specialEffects=Array.isArray(item.specialEffects)?item.specialEffects:[];const idx=num(input.dataset.specialEffectIndex);if(item.specialEffects[idx])item.specialEffects[idx]={...item.specialEffects[idx],text:input.value};save();render();}));
     root.querySelectorAll('[data-value]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;const amount=Math.max(0,Math.floor(num(input.value)));const value={...(item.value&&typeof item.value==='object'?item.value:{})};if(amount>0)value.silver=amount;else delete value.silver;if(Object.keys(value).length)item.value=value;else delete item.value;save();render();}));
     root.querySelectorAll('[data-stat]').forEach(input=>input.addEventListener('change',()=>{const item=active();item.stats[input.dataset.stat]=num(input.value);save();render();}));
     root.querySelectorAll('[data-native-stat]').forEach(input=>input.addEventListener('change',()=>{const item=active();item.nativeStats=item.nativeStats||{};item.nativeStats[input.dataset.nativeStat]=num(input.value);save();render();}));
@@ -1635,7 +2075,19 @@
     if(type==='preview'){viewMode='preview';if(isRandomEquipment(item))previewItem(item);root.querySelector('#item-context-menu')?.setAttribute('hidden','');render({resetMiddle:true});return;}
     if(type==='template'){viewMode='template';root.querySelector('#item-context-menu')?.setAttribute('hidden','');render({resetMiddle:true});return;}
     if(type==='regenerate'){if(item&&isRandomEquipment(item)){previewItem(item,true);viewMode='preview';root.querySelector('#item-context-menu')?.setAttribute('hidden','');render({resetMiddle:true});}return;}
-    if(type==='delete'){if(confirm(`确认删除“${displayName(item)}”？`)){data.items=data.items.filter(x=>x.id!==item.id);data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==item.id);});Object.keys(data.equipped).forEach(k=>{if(data.equipped[k]===item.id)delete data.equipped[k];});selectedId=data.items[0]?.id||'';save();render({resetMiddle:true});}return;}
+    if(type==='duplicate'){if(!item)return;const copy=JSON.parse(JSON.stringify(item));copy.id=id();copy.name=`${item.name||'未命名装备'} · 副本`;delete copy.instanceId;delete copy.templateId;delete copy.randomInstance;const srcIdx=data.items.findIndex(x=>x.id===item.id);if(srcIdx>=0)data.items.splice(srcIdx+1,0,copy);else data.items.unshift(copy);if(copy.setId){const targetSet=data.sets.find(s=>s.id===copy.setId);if(targetSet&&!targetSet.itemIds.includes(copy.id))targetSet.itemIds.push(copy.id);}selectedId=copy.id;viewMode='edit';root.querySelector('#item-context-menu')?.setAttribute('hidden','');save();render({resetMiddle:true});return;}
+    if(type==='delete'){if(!item)return;if(confirm(`确认删除“${displayName(item)}”？`)){data.items=data.items.filter(x=>x.id!==item.id);data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==item.id);});Object.keys(data.equipped||{}).forEach(k=>{if(data.equipped[k]===item.id){delete data.equipped[k];if(data.equippedInstances)delete data.equippedInstances[k];}});if(data.equippedInstances){Object.keys(data.equippedInstances).forEach(k=>{const inst=data.equippedInstances[k];if(inst&&(inst.templateId===item.id||inst.id===item.id))delete data.equippedInstances[k];});}invalidatePreview(item.id);selectedId=data.items[0]?.id||'';save();render({resetMiddle:true});}return;}
+    if(type==='reroll-equipped'){const slot=button?.dataset?.slot;const eqId=slot?data.equipped?.[slot]:'';const tmpl=eqId?data.items.find(x=>x.id===eqId):null;if(tmpl&&isRandomEquipment(tmpl)){data.equippedInstances=data.equippedInstances||{};data.equippedInstances[slot]=JSON.parse(JSON.stringify(randomInstance(tmpl)));save();render();}return;}
+    if(type==='resimulate-template'){sampleSimSeedBump+=1;render();return;}
+    if(type==='add-special-effect'){if(!item)return;item.specialEffects=Array.isArray(item.specialEffects)?item.specialEffects:[];item.specialEffects.push({text:''});save();render();return;}
+    if(type==='remove-special-effect'){if(!item)return;item.specialEffects=Array.isArray(item.specialEffects)?item.specialEffects:[];const idx=num(button?.dataset?.effectIndex);if(idx>=0&&idx<item.specialEffects.length)item.specialEffects.splice(idx,1);save();render();return;}
+    if(type==='toggle-set-only-selected'){setManagerOnlySelected=!setManagerOnlySelected;render();return;}
+    if(type==='show-more-set-members'){setManagerShowAllUnselected=true;render();return;}
+    if(type==='open-batch-edit'){batchDraft=defaultBatchDraft();batchEditOpen=true;render();return;}
+    if(type==='close-batch-edit'){batchEditOpen=false;render();return;}
+    if(type==='apply-batch-edit'){applyBatchEdit();return;}
+    if(type==='undo-batch-edit'){undoLastBatchEdit();return;}
+    if(type==='sync-to-combat-self'){save();if(typeof window.__mudCombatApplyItemSimEquipmentToSelf==='function'){window.__mudCombatApplyItemSimEquipmentToSelf();}return;}
     if(type==='equip'){equip(item);return;}
     if(type==='pick-slot'){openItemSlotPicker(button.dataset.slot);return;}
     if(type==='toggle-sort-dir'){sortDir=sortDir==='asc'?'desc':'asc';render({resetLibrary:true});return;}
@@ -1894,6 +2346,8 @@
       filters={text:'',quality:[],slot:[],level:[],weaponCategory:[]};
       quickHandType='';
       quickSetId='';
+      iconStatusFilter='all';
+      auditFilter='all';
     }
     render({resetMiddle:true});
     requestAnimationFrame(()=>{

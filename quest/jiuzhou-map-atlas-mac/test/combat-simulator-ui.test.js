@@ -1197,18 +1197,20 @@ test('顶部导航按战斗模拟→纸娃娃系统→物品模拟→公式与�
   assert.match(styles, /\.combat-inspector-tabs\s*\{[^}]*repeat\(4,\s*1fr\)/);
 });
 
-test('手机客户端预览暴击跳字强化（暴击标签/无感叹号/25px/960ms/1.5px微震屏/防裁切）且不影响桌面端', () => {
+test('手机客户端预览伤害飘字采用细体白字普伤 + 23px鲜红半粗正体暴击（极细黑边/无暴击标签/无闪光/保留1.5px微震屏）且不影响桌面端', () => {
   assert.equal(numericConstant('MOBILE_CRIT_FLOAT_MS'), 960);
   assert.equal(numericConstant('MOBILE_CRIT_SHAKE_MS'), 130);
   const spawn = functionSource('spawnCombatFloat');
-  assert.match(spawn, /badge\.textContent = '暴击'/);
+  assert.doesNotMatch(spawn, /combat-crit-badge/);
+  assert.doesNotMatch(spawn, /combat-crit-burst/);
+  assert.match(spawn, /num\.className = 'combat-crit-num'/);
   assert.match(spawn, /tag\.textContent = '招架'/);
   assert.doesNotMatch(spawn, /-\$\{formattedValue\}!/);
   assert.match(spawn, /triggerMobileCritShake\(geometry\.stage\)/);
   assert.match(spawn, /event\.animationName\.startsWith\('combat-float-rise'\)/);
   assert.match(functionSource('presentDamageResult'), /state\.clientPreview && !event\.crit\?\.success && event\.parry\?\.success/);
-  assert.match(styles, /\.client-preview-active \.combat-crit-num-wrap\s*\{[^}]*font-size:\s*25px;[^}]*overflow:\s*visible;/s);
-  assert.match(styles, /\.client-preview-active \.combat-crit-num-stroke,\s*#jiuzhou-map-atlas \.client-preview-active \.combat-crit-num-fill\s*\{[^}]*grid-area:\s*1 \/ 1;[^}]*padding:\s*0\.14em 0\.34em 0\.14em 0\.22em;/s);
+  assert.match(styles, /\.client-preview-active \.combat-float\.damage[\s\S]*?font-weight:\s*500;[\s\S]*?color:\s*#f5f5f5;/);
+  assert.match(styles, /\.client-preview-active \.combat-crit-num\s*\{[^}]*font-size:\s*23px;[^}]*font-weight:\s*600;[^}]*font-style:\s*normal;[^}]*color:\s*#ff3b30;[^}]*text-shadow:[^}]*-0\.6px 0 0/s);
   assert.match(styles, /\.client-preview-active \.combat-float\.crit \.combat-float-motion[\s\S]*animation:\s*combat-float-rise-crit\s+960ms/);
   assert.match(styles, /@keyframes combat-mobile-crit-shake\s*\{[\s\S]*?translate:\s*-1\.5px\s+0\.9px;[\s\S]*?translate:\s*1\.5px\s+-1\.05px;/);
 });

@@ -758,10 +758,10 @@ class Paperdoll2Storage {
   async deleteAssetNow(id, kind = 'weapon') {
     const safeId = safeAssetId(id);
     const location = this.assetLocation(kind);
-    if (location.kind === 'effect') {
+    if (location.kind === 'effect' || location.kind === 'weapon') {
       const {library} = await this.read();
       const timelines = [library.timeline, ...(library.timelineActions || []).map(action => action.timeline)];
-      if (timelines.some(timeline => (timeline?.effects || []).some(clip => clip.assetId === safeId))) {
+      if (location.kind === 'effect' && timelines.some(timeline => (timeline?.effects || []).some(clip => clip.assetId === safeId))) {
         throw new Error('特效素材正在被动作使用，请先移除对应特效实例');
       }
       const snapshots = [
@@ -769,8 +769,10 @@ class Paperdoll2Storage {
         ...(library.nodes || []).filter(node => node?.type === 'pose').map(node => node.snapshot),
         ...timelines.flatMap(timeline => timeline?.frames || [])
       ];
-      if (snapshots.some(snapshot => (snapshot?.attachments || []).some(att => att?.kind === 'effect' && att.assetId === safeId))) {
-        throw new Error('特效素材正在被骨骼姿势使用，请先移除对应特效实例');
+      if (snapshots.some(snapshot => (snapshot?.attachments || []).some(att => att?.kind === location.kind && att.assetId === safeId))) {
+        throw new Error(location.kind === 'effect'
+          ? '特效素材正在被骨骼姿势使用，请先移除对应特效实例'
+          : '武器素材正在被骨骼姿势或动作使用，请先移除对应武器实例');
       }
     }
     await fs.rm(path.join(location.directory, safeId + '.svg'), {force:true});

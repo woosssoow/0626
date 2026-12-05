@@ -162,42 +162,33 @@ app.whenReady().then(async () => {
       const clipRect = clipEl.getBoundingClientRect();
       const stageRect = stage.getBoundingClientRect();
       const badge = critNode.querySelector('.combat-crit-badge');
-      const wrap = critNode.querySelector('.combat-crit-num-wrap');
-      const stroke = critNode.querySelector('.combat-crit-num-stroke');
-      const fill = critNode.querySelector('.combat-crit-num-fill');
       const burst = critNode.querySelector('.combat-crit-burst');
+      const num = critNode.querySelector('.combat-crit-num');
       const motion = critNode.querySelector('.combat-float-motion');
 
-      const badgeRect = badge.getBoundingClientRect();
-      const wrapRect = wrap.getBoundingClientRect();
-      const strokeRect = stroke.getBoundingClientRect();
-      const fillRect = fill.getBoundingClientRect();
-      const wrapStyle = getComputedStyle(wrap);
-      const fillStyle = getComputedStyle(fill);
+      const numRect = num.getBoundingClientRect();
+      const numStyle = getComputedStyle(num);
       const motionStyle = getComputedStyle(motion);
       const critStyle = getComputedStyle(critNode);
 
       const snapshot = {
         sawShake,
         connectedBeforePause: critNode.isConnected,
-        badgeText: badge.textContent,
-        fillText: fill.textContent,
-        strokeText: stroke.textContent,
+        hasBadge: Boolean(badge),
         hasBurst: Boolean(burst),
-        fontSize: wrapStyle.fontSize,
-        fontStyle: wrapStyle.fontStyle,
+        numText: num.textContent,
+        color: numStyle.color,
+        textShadow: numStyle.textShadow,
+        webkitTextStrokeWidth: numStyle.webkitTextStrokeWidth,
+        fontSize: numStyle.fontSize,
+        fontWeight: numStyle.fontWeight,
+        fontStyle: numStyle.fontStyle,
         zIndex: critStyle.zIndex,
         motionDuration: motionStyle.animationDuration,
         motionName: motionStyle.animationName,
-        fillPaddingRight: parseFloat(fillStyle.paddingRight),
-        fillPaddingLeft: parseFloat(fillStyle.paddingLeft),
-        fillScrollOverflowX: fill.scrollWidth - fill.clientWidth,
-        strokeFillDeltaX: Math.abs(strokeRect.left - fillRect.left),
-        strokeFillDeltaW: Math.abs(strokeRect.width - fillRect.width),
         clipRect: { left: clipRect.left, right: clipRect.right, top: clipRect.top, bottom: clipRect.bottom },
         stageRect: { left: stageRect.left, right: stageRect.right, top: stageRect.top, bottom: stageRect.bottom },
-        wrapRect: { left: wrapRect.left, right: wrapRect.right, top: wrapRect.top, bottom: wrapRect.bottom },
-        badgeRect: { left: badgeRect.left, right: badgeRect.right, top: badgeRect.top, bottom: badgeRect.bottom }
+        numRect: { left: numRect.left, right: numRect.right, top: numRect.top, bottom: numRect.bottom }
       };
 
       // Pause battle so screenshot stays clean
@@ -213,24 +204,24 @@ app.whenReady().then(async () => {
       console.log('SCREENSHOT_SAVED:', SCREENSHOT_PATH);
     }
 
-    assert.equal(critCheck.badgeText, '暴击', 'crit badge text must be 暴击');
-    assert.ok(critCheck.fillText.startsWith('-'), 'crit value starts with -');
-    assert.ok(!critCheck.fillText.includes('!'), 'crit value must NOT contain !');
-    assert.equal(critCheck.strokeText, critCheck.fillText, 'stroke and fill text match');
-    assert.equal(critCheck.hasBurst, true, 'crit starburst present');
-    assert.equal(critCheck.fontSize, '25px', 'crit font size is 25px');
-    assert.equal(critCheck.fontStyle, 'italic', 'crit font style is italic');
+    assert.equal(critCheck.hasBadge, false, 'crit badge must be removed');
+    assert.equal(critCheck.hasBurst, false, 'crit starburst flash must be removed');
+    assert.ok(critCheck.numText.startsWith('-'), 'crit value starts with -');
+    assert.ok(!critCheck.numText.includes('!'), 'crit value must NOT contain !');
+    assert.equal(critCheck.color, 'rgb(255, 59, 48)', 'crit color must be red #ff3b30');
+    assert.notEqual(critCheck.textShadow, 'none', 'crit text must have thin hairline outline');
+    assert.equal(critCheck.webkitTextStrokeWidth, '0px', 'crit text must have 0px webkit stroke');
+    assert.equal(critCheck.fontSize, '23px', 'crit font size is 23px');
+    assert.equal(critCheck.fontWeight, '600', 'crit font weight is slender 600');
+    assert.equal(critCheck.fontStyle, 'normal', 'crit font style is upright normal');
     assert.equal(critCheck.zIndex, '30', 'crit z-index is 30');
     assert.equal(critCheck.motionDuration, '0.96s', 'crit duration is 960ms');
     assert.equal(critCheck.motionName, 'combat-float-rise-crit');
     assert.equal(critCheck.sawShake, true, 'stage micro-shake triggered on crit');
-    assert.ok(critCheck.fillPaddingRight >= 6, `expected generous right padding >= 6px, got ${critCheck.fillPaddingRight}`);
-    assert.ok(critCheck.fillScrollOverflowX <= 0.5, `fill text overflowed horizontally: ${critCheck.fillScrollOverflowX}`);
-    assert.ok(critCheck.strokeFillDeltaX <= 0.5 && critCheck.strokeFillDeltaW <= 0.5, 'stroke and fill align pixel-exact');
-    assert.ok(critCheck.wrapRect.left >= critCheck.clipRect.left, `crit left clipped: ${critCheck.wrapRect.left} < ${critCheck.clipRect.left}`);
-    assert.ok(critCheck.wrapRect.right <= critCheck.clipRect.right, `crit right clipped: ${critCheck.wrapRect.right} > ${critCheck.clipRect.right}`);
-    assert.ok(critCheck.badgeRect.top >= critCheck.clipRect.top, `crit badge top clipped: ${critCheck.badgeRect.top} < ${critCheck.clipRect.top}`);
-    assert.ok(critCheck.wrapRect.bottom <= critCheck.clipRect.bottom, `crit bottom clipped: ${critCheck.wrapRect.bottom} > ${critCheck.clipRect.bottom}`);
+    assert.ok(critCheck.numRect.left >= critCheck.clipRect.left, `crit left clipped: ${critCheck.numRect.left} < ${critCheck.clipRect.left}`);
+    assert.ok(critCheck.numRect.right <= critCheck.clipRect.right, `crit right clipped: ${critCheck.numRect.right} > ${critCheck.clipRect.right}`);
+    assert.ok(critCheck.numRect.top >= critCheck.clipRect.top, `crit top clipped: ${critCheck.numRect.top} < ${critCheck.clipRect.top}`);
+    assert.ok(critCheck.numRect.bottom <= critCheck.clipRect.bottom, `crit bottom clipped: ${critCheck.numRect.bottom} > ${critCheck.clipRect.bottom}`);
 
     // 2. Verify Parry float in Mobile Preview
     activePayload = scenarioParry;
@@ -251,10 +242,12 @@ app.whenReady().then(async () => {
       const parryNode = await until(() => document.querySelector('.combat-float.parry'), 'parry float spawned');
       const tag = parryNode.querySelector('.combat-parry-tag');
       const num = parryNode.querySelector('.combat-parry-num');
+      const parryStyle = getComputedStyle(parryNode);
       const motionStyle = getComputedStyle(parryNode.querySelector('.combat-float-motion'));
       return {
         tagText: tag?.textContent,
         numText: num?.textContent,
+        textShadow: parryStyle.textShadow,
         motionName: motionStyle.animationName,
         motionDuration: motionStyle.animationDuration
       };
@@ -262,6 +255,7 @@ app.whenReady().then(async () => {
     console.log('PARRY_CHECK:', JSON.stringify(parryCheck, null, 2));
     assert.equal(parryCheck.tagText, '招架');
     assert.ok(parryCheck.numText.startsWith('-'));
+    assert.notEqual(parryCheck.textShadow, 'none', 'parry float must have thin hairline outline');
     assert.equal(parryCheck.motionName, 'combat-float-rise-parry');
     assert.equal(parryCheck.motionDuration, '0.58s');
 

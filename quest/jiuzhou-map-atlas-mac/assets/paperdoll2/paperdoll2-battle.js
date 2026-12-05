@@ -196,10 +196,15 @@
       ...(targetId ? [{id:targetId, binding:targetBinding}] : []),
       ...otherTargetBindings.filter(item => item?.id && item?.binding)
     ];
+    const regions = Array.isArray(core.HIT_REGIONS) && core.HIT_REGIONS.length ? core.HIT_REGIONS : ['head', 'torso', 'lower'];
     const reactionDurationsByTarget = Object.fromEntries(targets.map(({id, binding}) => [id,
       Object.fromEntries(['hit', 'dodge', 'parry'].map(role => {
-        const clip = boundReactionClip(actionsById, binding, role, 'torso');
-        return [role, clip ? clipDuration(core, clip) : 0];
+        let maxDur = 0;
+        for (const region of regions) {
+          const clip = boundReactionClip(actionsById, binding, role, region);
+          if (clip) maxDur = Math.max(maxDur, clipDuration(core, clip));
+        }
+        return [role, maxDur];
       }))]));
 
     // Battle time and all action bars freeze while a PRO presentation plays,
@@ -622,8 +627,11 @@
       const duration = Math.max(0, finite(event.durationMs, fallbackDuration));
       clockMs = Math.max(clockMs, playback.startedAt + duration);
       if (playback.sequence) {
+        const fallbackOffset = actor.currentRoot && actor.anchor
+          ? {dx: actor.currentRoot.x - actor.anchor.x, dy: actor.currentRoot.y - actor.anchor.y}
+          : {dx:0, dy:0};
         for (const stage of playback.sequence.stages) {
-          emitStageImpacts(actor, playback, stage, core.lastKeyframeU(stage.clip.timeline));
+          emitStageImpacts(actor, playback, stage, core.lastKeyframeU(stage.clip.timeline), fallbackOffset);
         }
       } else if (playback.clip) {
         emitImpacts(actor, playback, core.lastKeyframeU(playback.clip.timeline));
@@ -711,7 +719,7 @@
       const contact = playback?.kind === 'attack' ? playback.contact : null;
       const target = contact && actors.get(contact.targetId);
       if (!target) return null;
-      const key = [actor.anchor.x, actor.anchor.y, actor.anchor.bodyHeight, actor.anchor.facing,
+      const key = [playback.clip?.id || '', actor.anchor.x, actor.anchor.y, actor.anchor.bodyHeight, actor.anchor.facing,
         target.anchor.x, target.anchor.y, target.anchor.bodyHeight].join(':');
       if (contact.geometryKey === key) return contact.knots;
       const lastU = core.lastKeyframeU(playback.clip.timeline);
@@ -997,8 +1005,11 @@
           actor.active.sequence ? actor.active.sequence.baseDurationMs : clipDuration(core, actor.active.clip));
         if (now - actor.active.startedAt > expectedMs) {
           if (actor.active.sequence) {
+            const fallbackOffset = actor.currentRoot && actor.anchor
+              ? {dx: actor.currentRoot.x - actor.anchor.x, dy: actor.currentRoot.y - actor.anchor.y}
+              : {dx:0, dy:0};
             for (const stage of actor.active.sequence.stages)
-              emitStageImpacts(actor, actor.active, stage, core.lastKeyframeU(stage.clip.timeline));
+              emitStageImpacts(actor, actor.active, stage, core.lastKeyframeU(stage.clip.timeline), fallbackOffset);
           } else if (actor.active.clip) {
             emitImpacts(actor, actor.active, core.lastKeyframeU(actor.active.clip.timeline));
           }
@@ -1036,7 +1047,7 @@
       let authoredTime = statusClip ? Math.max(0, now - actor.statusStartedAt)
         : playback ? playbackElapsed * timeScale : now;
       const end = Math.max(1, core.lastKeyframeTime(clip.timeline));
-      if (!playback && !statusClip) authoredTime %= end;
+      if ((!playback && !statusClip) || (statusClip && clip.timeline?.playback?.loop === 'loop')) authoredTime %= end;
       authoredTime = clamp(authoredTime, 0, end);
       const context = timelineContext(actor, playback);
       let data = core.evaluateTimeline(clip.timeline, authoredTime, context);
@@ -1232,8 +1243,8 @@
         const box = Array.isArray(asset.viewBox) && asset.viewBox.length === 4 && asset.viewBox.every(Number.isFinite)
           ? asset.viewBox : [0,0,100,100];
         const pivot = attachment.pivot || {x:.5, y:.5};
-        const left = box[0] - box[2] * finite(pivot.x, .5);
-        const top = box[1] - box[3] * finite(pivot.y, .5);
+        const left = -box[2] * finite(pivot.x, .5);
+        const top = -box[3] * finite(pivot.y, .5);
         const svg = source.cloneNode(true);
         svg.setAttribute('x', String(left));
         svg.setAttribute('y', String(top));
@@ -1504,7 +1515,7 @@
     const frame = pickRepresentativeFrame(core, action);
     const atts = (frame.attachments || []).filter(item => item.visible !== false).map(att => {
       const asset = getAsset(att.assetId);
-      return [att.assetId, asset?.sha256 || '', att.depthLayer || '', att.zIndex || 0, att.binding?.mode || '', att.binding?.socketId || '', att.transform?.x || 0, att.transform?.y || 0, att.transform?.rotation || 0, att.transform?.scaleX || 1, att.transform?.scaleY || 1, att.flipX ? 1 : 0, att.flipY ? 1 : 0];
+      return [att.assetId, asset?.sha256 || '', att.depthLayer || '', att.zIndex || 0, att.binding?.mode || '', att.binding?.socketId || '', att.transform?.x || 0, att.transform?.y || 0, att.transform?.rotation || 0, att.transform?.scaleX || 1, att.transform?.scaleY || 1, att.flipX ? 1 : 0, att.flipY ? 1 : 0, att.pivot?.x ?? '', att.pivot?.y ?? '', att.opacity ?? 1, att.gradient || null];
     });
     return JSON.stringify([action?.id || '', frame.pose || null, frame.visibility || null, atts]);
   }
@@ -1596,12 +1607,33 @@
             const pivot = att.pivot || asset.pivot || {x:0.5, y:0.5};
             const elSvg = doc.importNode(parsed.documentElement, true);
             const prefix = `pd-ap-att-${++pickerThumbSerial}-`;
+            const rootId = prefix + 'root';
+            const ids = new Map();
             for (const n of [elSvg, ...elSvg.querySelectorAll('[id]')]) {
               const oldId = n.getAttribute('id');
-              if (oldId) n.setAttribute('id', prefix + oldId);
+              if (oldId) {
+                const nextId = n === elSvg ? rootId : prefix + oldId;
+                ids.set(oldId, nextId);
+                n.setAttribute('id', nextId);
+              }
             }
-            elSvg.setAttribute('x', String(box[0] - box[2] * finite(pivot.x, 0.5)));
-            elSvg.setAttribute('y', String(box[1] - box[3] * finite(pivot.y, 0.5)));
+            elSvg.setAttribute('id', rootId);
+            const rewriteRef = val => String(val).replace(/url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g,
+              (m, q, id) => ids.has(id) ? `url(${q}#${ids.get(id)}${q})` : m);
+            for (const n of [elSvg, ...elSvg.querySelectorAll('*')]) {
+              for (const attr of [...n.attributes]) {
+                let v = rewriteRef(attr.value);
+                if ((attr.name === 'href' || attr.name === 'xlink:href') && v.startsWith('#') && ids.has(v.slice(1))) {
+                  v = '#' + ids.get(v.slice(1));
+                }
+                if (v !== attr.value) n.setAttributeNS(attr.namespaceURI, attr.name, v);
+              }
+              if (n.localName === 'style') {
+                n.textContent = rewriteRef(n.textContent);
+              }
+            }
+            elSvg.setAttribute('x', String(-box[2] * finite(pivot.x, 0.5)));
+            elSvg.setAttribute('y', String(-box[3] * finite(pivot.y, 0.5)));
             elSvg.setAttribute('width', String(box[2]));
             elSvg.setAttribute('height', String(box[3]));
             elSvg.setAttribute('overflow', 'visible');
@@ -1675,7 +1707,14 @@
     return labels[action?.category] || {label:'动作', cls:'pd-ap-role-full'};
   }
 
+  let activePickerCleanup = null;
+
   function closeActionPicker() {
+    if (activePickerCleanup) {
+      const fn = activePickerCleanup;
+      activePickerCleanup = null;
+      fn();
+    }
     if (activePickerBackdrop) {
       activePickerBackdrop.remove();
       activePickerBackdrop = null;
@@ -1781,9 +1820,17 @@
       }
     };
     const cleanupAndClose = () => {
+      activePickerCleanup = null;
       disconnectThumbObserver();
       doc.removeEventListener('keydown', onDocKeydown, true);
-      closeActionPicker();
+      if (activePickerBackdrop) {
+        activePickerBackdrop.remove();
+        activePickerBackdrop = null;
+      }
+    };
+    activePickerCleanup = () => {
+      disconnectThumbObserver();
+      doc.removeEventListener('keydown', onDocKeydown, true);
     };
 
     const choose = id => {

@@ -1,6 +1,6 @@
 {
   "name": "jiuzhou-map-atlas",
-  "version": "6.90.9",
+  "version": "6.91.5",
   "description": "MUD 策划工具（Mac 版）",
   "main": "main.js",
   "scripts": {

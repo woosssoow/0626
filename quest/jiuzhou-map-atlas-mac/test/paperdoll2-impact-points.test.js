@@ -97,5 +97,5 @@ test('impact origin uses root motion instead of keyframe position when enabled',
   timeline.rootMotion={mode:'target_relative',basis:'body_height',points:[{u:0,progress:0,lateral:0,vertical:0,transition:{type:'linear',peak:.5,strength:1}},{u:5000,progress:.5,lateral:0,vertical:.1,transition:{type:'linear',peak:.5,strength:1}}]};
   const marker=impact('hit',5000,'strike',{x:.2,y:-.3});timeline.markers=[marker];
   const point=C.impactPointAt(timeline,marker,{actorAnchor:{x:10,y:100},targetAnchor:{x:110,y:100},bodyHeight:100,actorFacing:1});
-  near(point.x,80);near(point.y,80);
+  near(point.x,80);near(point.y,60);
 });

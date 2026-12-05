@@ -829,3 +829,54 @@
   #paperdoll2-root .sf-timeline-details summary{align-items:flex-start;flex-wrap:wrap}
   #paperdoll2-root .sf-timeline-details summary small{flex-basis:100%;padding-left:24px}
 }
+/* v6.91.1 Skeleton & Timeline Upgrades (A2, A4, A5, B2, B4, B5, B6) */
+#paperdoll2-root .sf-stage-toggle{height:24px;padding:0 8px;border:1px solid var(--border);border-radius:5px;background:var(--card);color:var(--muted-foreground);font-size:11px;line-height:1;white-space:nowrap;cursor:pointer}
+#paperdoll2-root .sf-stage-toggle:hover:not(:disabled){border-color:var(--viz-series-1);color:var(--foreground)}
+#paperdoll2-root .sf-stage-toggle.sf-active{background:color-mix(in srgb,var(--viz-series-1) 24%,var(--card));border-color:var(--viz-series-1);color:var(--foreground);font-weight:600}
+#paperdoll2-root .sf-stage-pan-ready{cursor:grab}
+#paperdoll2-root .sf-foot-pin-ring{fill:none;stroke:#38e8cc;stroke-width:2;stroke-dasharray:3 2}
+#paperdoll2-root .sf-foot-pin-tip{fill:#38e8cc}
+#paperdoll2-root .sf-bone-reset-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0 8px}
+#paperdoll2-root .sf-bone-reset-actions button{padding:4px 4px;font-size:11px;white-space:nowrap}
+#paperdoll2-root .sf-attachment-clipboard-bar{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 6px}
+#paperdoll2-root .sf-attachment-clipboard-bar button{padding:4px 6px;font-size:11px}
+#paperdoll2-root .sf-weapon-quick-sockets{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 6px}
+#paperdoll2-root .sf-weapon-quick-sockets button{padding:4px 4px;font-size:11px;white-space:nowrap}
+#paperdoll2-root .sf-tree-thumb{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border-radius:4px;background:#14181b;border:1px solid rgba(255,255,255,.08);overflow:hidden;margin-right:4px}
+#paperdoll2-root .sf-tree-thumb svg{width:100%;height:100%;display:block}
+#paperdoll2-root .sf-pose-ref-badge{flex:none;padding:0 5px;border-radius:8px;background:rgba(56,232,204,.14);color:#6be8d4;font-size:10px;line-height:16px;font-variant-numeric:tabular-nums}
+#paperdoll2-root .sf-tree-dup{flex:none;width:22px;height:22px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--muted-foreground);font-size:12px;line-height:1;opacity:.55;cursor:pointer}
+#paperdoll2-root .sf-tree-row:hover .sf-tree-dup,#paperdoll2-root .sf-tree-row.sf-selected .sf-tree-dup,#paperdoll2-root .sf-tree-dup:focus{opacity:1;border-color:var(--border);background:var(--card);color:var(--foreground)}
+#paperdoll2-root .sf-weapon-gallery-count{font-size:11px;color:#8ea3ab;margin-left:auto;margin-right:8px}
+#paperdoll2-root .sf-weapon-gallery-card{display:flex;flex-direction:column;border:1px solid #2b3439;border-radius:8px;background:#1c2125;overflow:hidden}
+#paperdoll2-root .sf-weapon-gallery-card.sf-selected{border-color:#38e8cc}
+#paperdoll2-root .sf-weapon-card-main{border:0;border-radius:0;background:transparent}
+#paperdoll2-root .sf-weapon-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px 7px;border-top:1px solid #262e33;background:#171c20}
+#paperdoll2-root .sf-weapon-card-actions button{padding:3px 6px;font-size:11px;border-radius:4px}
+#paperdoll2-root .sf-duration-mode{margin-left:4px;height:24px;padding:0 4px;font-size:11px;width:auto!important;min-width:82px}
+#paperdoll2-root .sf-loop-default-field{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted-foreground);white-space:nowrap;cursor:pointer}
+#paperdoll2-root .sf-loop-default-field input{margin:0}
+#paperdoll2-root .sf-ab-loop-group{display:inline-flex;align-items:center;gap:3px;margin-left:2px}
+#paperdoll2-root .sf-ab-btn{height:24px;padding:0 6px;font-size:11px;border:1px solid var(--border);border-radius:4px;background:var(--card);color:var(--muted-foreground);white-space:nowrap;cursor:pointer}
+#paperdoll2-root .sf-ab-btn:hover{border-color:var(--viz-series-1);color:var(--foreground)}
+#paperdoll2-root .sf-ab-btn.sf-active{background:rgba(56,232,204,.18);border-color:#38e8cc;color:#7af5df;font-weight:600}
+#paperdoll2-root .sf-ab-btn.sf-ab-clear{border-color:#5a3b3b;color:#f59e9e}
+#paperdoll2-root .sf-ab-loop-overlay{position:absolute;inset:0;pointer-events:none;z-index:1}
+#paperdoll2-root .sf-ab-loop-bar{position:absolute;top:0;bottom:0;background:rgba(56,232,204,.13);border-left:1.5px solid #38e8cc;border-right:1.5px solid #38e8cc}
+#paperdoll2-root .sf-ab-tick{position:absolute;top:0;bottom:0;width:1.5px;background:#38e8cc;font-style:normal}
+#paperdoll2-root .sf-ab-tick b{position:absolute;top:1px;left:2px;font-size:9px;line-height:1;padding:1px 3px;border-radius:3px;background:#163833;color:#7af5df;font-weight:700}
+#paperdoll2-root .sf-timeline-keyframe-marker.sf-multi-selected span{box-shadow:0 0 0 2px #38e8cc,0 0 8px rgba(56,232,204,.65);background:#38e8cc}
+#paperdoll2-root .sf-peak-input.sf-peak-inactive{opacity:.22;pointer-events:none}
+#paperdoll2-root .sf-transition-curve-ctl{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
+#paperdoll2-root .sf-transition-curve{width:46px;height:20px;flex:none;border-radius:4px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.1)}
+#paperdoll2-root .sf-curve-guide{stroke:rgba(255,255,255,.16);stroke-width:1;stroke-dasharray:2 2}
+#paperdoll2-root .sf-curve-line{fill:none;stroke:#38e8cc;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#paperdoll2-root .sf-curve-peak-dot{fill:#ffe14b}
+#paperdoll2-root #sf-transition-strength{width:48px;margin:0}
+#paperdoll2-root #sf-transition-strength-val{font-size:10px;color:var(--muted-foreground);min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
+#paperdoll2-root .sf-next-pose-preview-dot{background:#f59e0b}
+#paperdoll2-root .sf-next-keyframe-pose{opacity:.36}
+#paperdoll2-root .sf-next-keyframe-label{fill:#fbbf24;font-size:10px;font-weight:600}
+#paperdoll2-root .sf-preview-outcome-ctl{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted-foreground)}
+#paperdoll2-root .sf-preview-outcome-ctl select{height:24px;padding:0 6px;font-size:11px;width:auto!important;min-width:92px}
+#paperdoll2-root .sf-target-reaction-active .sf-target-body-label{fill:#f87171;font-weight:600}

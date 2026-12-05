@@ -180,15 +180,32 @@
   function displayAngle(p,bone){const v=vector(p,bone),theta=deg(Math.atan2(v.y,v.x));let parent=0;if(bone==='lu'||bone==='ru'){const j=rig(p);parent=deg(Math.atan2(j.neck.y-j.hip.y,j.neck.x-j.hip.x));}else if(bone==='ll'||bone==='rl'||bone==='ls'||bone==='rs'){const chain=chains[defs[bone].chain],u=vector(p,chain.upper);parent=deg(Math.atan2(u.y,u.x));}return shortest(0,theta-parent);}
   function alignTorsoToView(p){
     if(Math.abs(Math.cos(rad(p.torsoPlane-p.yaw)))>=.0001)return;
-    const v=vector(p,'torso'),visibleLength=Math.hypot(v.x,v.y);
+    const prevTorso=p.torso,v=vector(p,'torso'),visibleLength=Math.hypot(v.x,v.y);
     p.torsoPlane=p.yaw;
-    if(visibleLength>.0001){p.torsoLen=visibleLength;p.torso=deg(Math.atan2(v.y,v.x));}
+    if(visibleLength>=12){
+      const nextTorso=deg(Math.atan2(v.y,v.x)),delta=shortest(nextTorso,prevTorso);
+      p.torsoLen=visibleLength;p.torso=nextTorso;
+      p.lu+=delta;p.ru+=delta;p.head+=delta;
+    }else if(visibleLength>.0001){
+      const nextTorso=deg(Math.atan2(v.y,v.x)),delta=shortest(nextTorso,prevTorso);
+      p.torso=nextTorso;
+      p.lu+=delta;p.ru+=delta;p.head+=delta;
+    }
   }
   function alignChainToView(p,chain){
     // Keep the authored plane whenever it can be edited through its inverse
     // projection. Only an edge-on plane needs a new editable view plane.
     if(Math.abs(projection(p,defs[chain.upper].chain))>=.0001)return;
-    const u=vector(p,chain.upper),v=vector(p,chain.lower),a=deg(Math.atan2(u.y,u.x)),b=deg(Math.atan2(v.y,v.x));p[chain.plane]=p.yaw;p[chain.upper+'Len']=Math.max(.001,Math.hypot(u.x,u.y));p[chain.lower+'Len']=Math.max(.001,Math.hypot(v.x,v.y));p[chain.upper]=a-parentAngle(p,chain.upper);p[chain.lower]=shortest(0,b-a);
+    const u=vector(p,chain.upper),v=vector(p,chain.lower),uLen=Math.hypot(u.x,u.y),vLen=Math.hypot(v.x,v.y);
+    const origUpper=Math.max(12,Number(p[chain.upper+'Len'])||35),origLower=Math.max(12,Number(p[chain.lower+'Len'])||35);
+    const a=uLen>=.001?deg(Math.atan2(u.y,u.x)):globalAngle(p,chain.upper);
+    const b=vLen>=.001?deg(Math.atan2(v.y,v.x)):globalAngle(p,chain.lower);
+    p[chain.plane]=p.yaw;
+    // Preserve true 3D bone lengths when a limb is severely foreshortened (< 12px)
+    // so edge-on limbs never collapse into a 0.001px dot.
+    p[chain.upper+'Len']=uLen>=12?uLen:(uLen>=1?Math.max(12,uLen):origUpper);
+    p[chain.lower+'Len']=vLen>=12?vLen:(vLen>=1?Math.max(12,vLen):origLower);
+    p[chain.upper]=a-parentAngle(p,chain.upper);p[chain.lower]=shortest(0,b-a);
   }
   function setDisplayAngle(p,bone,value){if(bone==='torso'){alignTorsoToView(p);const screenAngle=rad(value),k=Math.cos(rad(p.torsoPlane-p.yaw));p.torso=deg(Math.atan2(Math.sin(screenAngle),Math.cos(screenAngle)/(Math.abs(k)<.00001?(k<0?-.00001:.00001):k)));return;}const chain=chains[defs[bone].chain];alignChainToView(p,chain);let parent=0;if(bone===chain.upper&&(bone==='lu'||bone==='ru')){const j=rig(p);parent=deg(Math.atan2(j.neck.y-j.hip.y,j.neck.x-j.hip.x));}else if(bone===chain.lower){const v=vector(p,chain.upper);parent=deg(Math.atan2(v.y,v.x));}const screenAngle=rad(parent+value),angle=deg(Math.atan2(Math.sin(screenAngle),Math.cos(screenAngle)/safeProjection(p,defs[bone].chain)));p[bone]=angle-parentAngle(p,bone);}
   function setDisplayLength(p,bone,value){if(bone==='torso'){const a=rad(p.torso),k=Math.cos(rad(p.torsoPlane-p.yaw)),unit=Math.max(.1,Math.hypot(Math.cos(a)*k,Math.sin(a)));p.torsoLen=clamp(value,12,190)/unit;return;}const a=rad(globalAngle(p,bone)),k=projection(p,defs[bone].chain),unit=Math.max(.1,Math.hypot(Math.cos(a)*k,Math.sin(a)));p[bone+'Len']=clamp(value,12,190)/unit;}
@@ -207,6 +224,14 @@
     let dz=(Number.isFinite(Number(depth))?Number(depth):Number(fallback?.z))-origin.z;
     const maxReach=Math.max(.0001,l1+l2-.0001),minReach=Math.max(.0001,Math.abs(l1-l2)+.0001);
     if(Math.abs(dz)>maxReach)dz=clamp(dz,-maxReach,maxReach);
+    // If a Z-aligned limb leaves almost no planar freedom (< 4px), smoothly relax
+    // depth so dragging the wrist in side view is never frozen while preserving
+    // strict depth locking for normal angled limbs.
+    if(Math.sqrt(Math.max(0,maxReach*maxReach-dz*dz))<4){
+      const desiredPlanar=Math.min(planar,maxReach);
+      const maxAllowedDz=Math.sqrt(Math.max(0,maxReach*maxReach-desiredPlanar*desiredPlanar));
+      if(Math.abs(dz)>maxAllowedDz)dz=Math.sign(dz)*maxAllowedDz;
+    }
     const minPlanar=Math.sqrt(Math.max(0,minReach*minReach-dz*dz)),maxPlanar=Math.sqrt(Math.max(0,maxReach*maxReach-dz*dz));
     const radius=clamp(planar,minPlanar,Math.max(minPlanar,maxPlanar)),scale=radius/planar;
     return {x:origin.x+dx*scale,y:origin.y+dy*scale,z:origin.z+dz};
@@ -226,6 +251,11 @@
   function moveMiddleJointView(p,chain,target,referencePose,depth){
     const before=rig(p),origin=before[chain.root],middle=before[defs[chain.upper].b],reference=(referencePose?rig(referencePose):before)[chain.end],l1=p[chain.upper+'Len'];let dx=Number(target?.x)-origin.x,dy=Number(target?.y)-origin.y,dz=(Number.isFinite(Number(depth))?Number(depth):middle.z)-origin.z,planar=Math.hypot(dx,dy);
     if(planar<.000001){dx=middle.x-origin.x;dy=middle.y-origin.y;planar=Math.hypot(dx,dy)||1;}
+    if(Math.sqrt(Math.max(0,l1*l1-dz*dz))<4){
+      const desiredPlanar=Math.min(planar,Math.max(.0001,l1-.0001));
+      const maxDz=Math.sqrt(Math.max(0,l1*l1-desiredPlanar*desiredPlanar));
+      if(Math.abs(dz)>maxDz)dz=Math.sign(dz)*maxDz;
+    }
     const radius=Math.sqrt(Math.max(0,l1*l1-dz*dz)),scale=radius/planar,M={x:origin.x+dx*scale,y:origin.y+dy*scale,z:origin.z+dz},horizontal=Math.hypot(M.x-origin.x,M.z-origin.z),basePhi=horizontal>.000001?Math.atan2(M.z-origin.z,M.x-origin.x):rad(p[chain.plane]-p.yaw);let best=null;
     for(const add of [0,Math.PI]){
       const phi=basePhi+add,radial=(M.x-origin.x)*Math.cos(phi)+(M.z-origin.z)*Math.sin(phi),upperGlobal=deg(Math.atan2(M.y-origin.y,radial)),upperRad=rad(upperGlobal),plane=p.yaw+deg(phi),upper=upperGlobal-parentAngle(p,chain.upper),predicted={x:origin.x+Math.cos(upperRad)*l1*Math.cos(phi),y:origin.y+Math.sin(upperRad)*l1,z:origin.z+Math.cos(upperRad)*l1*Math.sin(phi)},endVector={x:reference.x-predicted.x,y:reference.y-predicted.y,z:reference.z-predicted.z},lowerGlobal=deg(Math.atan2(endVector.y,endVector.x*Math.cos(phi)+endVector.z*Math.sin(phi))),lower=shortest(0,lowerGlobal-upperGlobal),score=Math.abs(shortest(p[chain.plane],plane))+Math.abs(shortest(p[chain.upper],upper))+Math.abs(shortest(p[chain.lower],lower));
@@ -1118,8 +1148,8 @@
   function resolveRootMotion(motion,context={}){
     const start=context.actorAnchor||{x:0,y:0},end=context.targetAnchor||context.endAnchor||start,height=Math.max(.0001,Number(context.bodyHeight)||165),dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length,forward=context.actorForward||{x:1,y:0},forwardLength=Math.hypot(forward.x||0,forward.y||0)||1,fx=forward.x/forwardLength,fy=forward.y/forwardLength;
     if(motion.mode==='none')return {x:start.x,y:start.y,progress:0,lateral:0,vertical:0};
-    if(motion.mode==='actor_relative')return {x:start.x+fx*motion.progress*height+nx*motion.lateral*height,y:start.y+fy*motion.progress*height+ny*motion.lateral*height+motion.vertical*height,progress:motion.progress,lateral:motion.lateral,vertical:motion.vertical};
-    return {x:start.x+dx*motion.progress+nx*motion.lateral*height,y:start.y+dy*motion.progress+ny*motion.lateral*height+motion.vertical*height,progress:motion.progress,lateral:motion.lateral,vertical:motion.vertical};
+    if(motion.mode==='actor_relative')return {x:start.x+fx*motion.progress*height+nx*motion.lateral*height,y:start.y+fy*motion.progress*height+ny*motion.lateral*height-motion.vertical*height,progress:motion.progress,lateral:motion.lateral,vertical:motion.vertical};
+    return {x:start.x+dx*motion.progress+nx*motion.lateral*height,y:start.y+dy*motion.progress+ny*motion.lateral*height-motion.vertical*height,progress:motion.progress,lateral:motion.lateral,vertical:motion.vertical};
   }
   function resolveKeyframePosition(position,context={}){
     const start=context.actorAnchor||{x:0,y:0},end=context.targetAnchor||start,height=Math.max(.0001,Number(context.bodyHeight)||165),dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length,value=normalizeKeyframePosition(position);
@@ -1276,14 +1306,26 @@
             const stripped=stripHitReactionAction(action);
             delete action.reactionProfile;delete action.reactionRegion;action.timeline=stripped.timeline;
           }
-          if(lib.activeTimelineId===action.id)lib.timeline=copy(action.timeline);
+          if(lib.activeTimelineId===action.id){
+            if(op.preserveWorkingTimeline&&op.category!=='hit'){
+              lib.timeline=upgradeTimeline(lib.timeline);
+              lib.timeline.frames.forEach(frame=>delete frame.systemKey);
+            }else if(op.preserveWorkingTimeline&&op.category==='hit'){
+              const workingHit=normalizeHitReactionAction({...action,timeline:copy(lib.timeline)});
+              lib.timeline=copy(workingHit.timeline);
+            }else{
+              lib.timeline=copy(action.timeline);
+            }
+          }
           break;
         }
         case 'timeline.action.activeRole': {
           const action=lib.timelineActions.find(action=>action.id===op.id);assert(action?.category==='active','主动动作不存在');
           assert(ACTIVE_TIMELINE_ROLES.includes(op.activeRole),'请选择有效的主动动作类型');
           if(['startup','recovery'].includes(op.activeRole)){
-            assert(!(action.timeline?.markers||[]).some(marker=>marker.kind==='impact'),'起手与收招片段不能包含攻击点，请先删除攻击点');
+            const hasSavedImpact=(action.timeline?.markers||[]).some(marker=>marker.kind==='impact');
+            const hasWorkingImpact=lib.activeTimelineId===action.id&&(lib.timeline?.markers||[]).some(marker=>marker.kind==='impact');
+            assert(!hasSavedImpact&&!hasWorkingImpact,'起手与收招片段不能包含攻击点，请先删除攻击点');
           }
           action.activeRole=op.activeRole;
           break;

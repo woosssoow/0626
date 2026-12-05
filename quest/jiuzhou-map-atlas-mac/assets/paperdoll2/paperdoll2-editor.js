@@ -51,7 +51,9 @@
     timelineEffectId:null,timelineEffectDrag:null,timelineEffectFrameDrag:null,timelineEffectBarDrag:null,timelineEffectLibraryDrag:null,timelineEffectLibrarySearch:'',expandedEffectIds:new Set(),
     actionSidebarOpen:true,actionFilter:'all',collapsedActionCategories:new Set(),actionCategoryGroupExpanded:new Map(),
     comboOpen:false,comboPlaying:false,comboLoop:false,comboTime:0,comboRaf:0,comboConfig:{stanceId:'',startupId:'',strikeIds:[''],recoveryId:'',transitionMs:100},previewPreviousKeyframe:null,
-    handles:true,arrow:true,sideColors:true,undo:[],redo:[],generation:0,savedGeneration:0,persisting:false,timer:0,playing:false,playbackMode:null,previewSpeed:1,raf:0,turn:null,
+    handles:true,arrow:true,sideColors:true,alwaysShowJoints:false,lockBoneLengths:false,fkMode:false,pinLeftFoot:false,pinRightFoot:false,spacePanning:false,attachmentClipboard:null,
+    selectedFrameIds:new Set(),durationMode:'scale',previewNextKeyframe:false,loopRange:{startU:null,endU:null},previewOutcome:'none',
+    undo:[],redo:[],generation:0,savedGeneration:0,persisting:false,timer:0,playing:false,playbackMode:null,previewSpeed:1,raf:0,turn:null,
     // A sampler belongs to the current timeline revision.  All timeline
     // views share the sample for the current time so one RAF never evaluates
     // the pose independently in draw(), syncInputs() and the preview.
@@ -78,7 +80,7 @@
         <p class="sf-hint">点击姿势继续编辑；拖到项目上、下边缘可排序，拖到分组中间可移入组。组的眼睛影响子项目，眼睛不删除数据。</p>
       </aside>
       <main class="sf-center"><div id="sf-keyframe-edit-banner" class="sf-keyframe-edit-banner sf-panel" hidden role="region" aria-label="关键帧编辑返回条"><div class="sf-kf-banner-info"><span class="sf-kf-banner-badge">关键帧编辑</span><span id="sf-kf-banner-text" class="sf-kf-banner-text"></span></div><div class="sf-kf-banner-actions"><label id="sf-kf-prev-ref-wrap" class="sf-kf-prev-ref-toggle" hidden title="临时将时间轴里的上一关键帧作为浅蓝参考残影叠加在画布上，返回时间轴后自动恢复原参考设置"><input id="sf-kf-prev-ref" type="checkbox">显示上一关键帧作参考</label><button type="button" id="sf-kf-save-return" class="sf-primary">保存并返回时间轴</button><button type="button" id="sf-kf-cancel-return">放弃并返回</button></div></div><div class="sf-pose-meta sf-panel"><label>姿势名称<input id="sf-name" maxlength="80" aria-label="姿势名称"></label><label>保存到<select id="sf-destination" aria-label="姿势保存分组"></select></label></div>
-        <div class="sf-stage-wrap"><div class="sf-stage-tools"><div class="sf-stage-control-group"><label><input id="sf-arrow" type="checkbox" checked>朝向箭头</label><label title="在骨骼编辑画布用蓝／红区分左右四肢，并在手腕脚踝标注左／右；仅用于编辑辅助，不影响时间轴预览与战斗模拟"><input id="sf-side-colors" type="checkbox" checked>区分左右</label></div><div class="sf-stage-control-group"><button type="button" id="sf-ground-lock" role="switch" aria-checked="false" title="点击切换自动贴脚／锁定地面"><span class="sf-ground-switch" aria-hidden="true"></span><span id="sf-ground-mode-label">自动贴脚</span></button><div class="sf-reference-controls"><label title="浅蓝实线仅作参考，与当前人物使用同一地面和比例"><input id="sf-reference" type="checkbox">显示参考</label><label title="取消勾选后隐藏骨骼编辑锚点"><input id="sf-handles" type="checkbox" checked>显示锚点</label><select id="sf-reference-source" aria-label="参考来源" title="默认参考随当前转向；已保存姿势保留原动作和朝向。选择来源会显示参考。"><option value="default">默认参考</option><option value="pose">已保存姿势</option></select><select id="sf-reference-pose" class="sf-frame-pose-source" aria-label="选择参考姿势" aria-hidden="true" tabindex="-1" hidden></select><button type="button" id="sf-reference-pose-toggle" class="sf-reference-pose-toggle" aria-label="选择参考姿势" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-frame-pose-picker" hidden><span id="sf-reference-pose-label">暂无已保存姿势</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><button type="button" id="sf-fit">适应画布</button></div></div>
+        <div class="sf-stage-wrap"><div class="sf-stage-tools"><div class="sf-stage-control-group"><label><input id="sf-arrow" type="checkbox" checked>朝向箭头</label><label title="在骨骼编辑画布用蓝／红区分左右四肢，并在手腕脚踝标注左／右；仅用于编辑辅助，不影响时间轴预览与战斗模拟"><input id="sf-side-colors" type="checkbox" checked>区分左右</label><label title="选中单根骨骼时仍保留全部关节点显示，方便连续摆姿势"><input id="sf-all-joints" type="checkbox">常显关节</label><label title="隐藏长度拉伸方点并锁定当前骨骼长度，防止摆姿势时误改身体比例"><input id="sf-lock-lengths" type="checkbox">锁定骨长</label></div><div class="sf-stage-control-group"><button type="button" id="sf-fk-mode" class="sf-stage-toggle" aria-pressed="false" title="开启后拖动肘／膝关节做纯 FK 旋转（整条手臂/腿及绑定武器刚性一起转动）">纯 FK 旋转</button><button type="button" id="sf-pin-left-foot" class="sf-stage-toggle" aria-pressed="false" title="钉住左脚踝位置：拖动腰胯下蹲或移动重心时左腿自动 IK 保持踩地">钉左脚</button><button type="button" id="sf-pin-right-foot" class="sf-stage-toggle" aria-pressed="false" title="钉住右脚踝位置：拖动腰胯下蹲或移动重心时右腿自动 IK 保持踩地">钉右脚</button><button type="button" id="sf-ground-lock" role="switch" aria-checked="false" title="点击切换自动贴脚／锁定地面"><span class="sf-ground-switch" aria-hidden="true"></span><span id="sf-ground-mode-label">自动贴脚</span></button><div class="sf-reference-controls"><label title="浅蓝实线仅作参考，与当前人物使用同一地面和比例"><input id="sf-reference" type="checkbox">显示参考</label><label title="取消勾选后隐藏骨骼编辑锚点"><input id="sf-handles" type="checkbox" checked>显示锚点</label><select id="sf-reference-source" aria-label="参考来源" title="默认参考随当前转向；已保存姿势保留原动作和朝向。选择来源会显示参考。"><option value="default">默认参考</option><option value="pose">已保存姿势</option></select><select id="sf-reference-pose" class="sf-frame-pose-source" aria-label="选择参考姿势" aria-hidden="true" tabindex="-1" hidden></select><button type="button" id="sf-reference-pose-toggle" class="sf-reference-pose-toggle" aria-label="选择参考姿势" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-frame-pose-picker" hidden><span id="sf-reference-pose-label">暂无已保存姿势</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><button type="button" id="sf-fit">适应画布</button></div></div>
           <div class="sf-stage-canvas"><svg id="sf-stage" role="img" aria-label="火柴人骨骼编辑画布"></svg><svg id="sf-socket-flash" aria-hidden="true"></svg></div><div id="sf-hidden" class="sf-hidden-note" hidden>当前姿势已隐藏，点击眼睛重新显示</div>
           <div id="sf-stage-footer" class="sf-stage-footer"><div class="sf-stage-legend"><span id="sf-node-mode" class="sf-node-mode">全部关节点 · 点击节点显示相关控制</span><span id="sf-side-legend" class="sf-side-legend"><i class="sf-side-chip sf-side-left"></i>左肢<i class="sf-side-chip sf-side-right"></i>右肢</span><span><i class="sf-dot"></i>圆点调姿势／角度</span><span><i class="sf-square"></i>方点调长度</span><span><i class="sf-diamond"></i>菱形调弧度</span><span id="sf-reference-hint" hidden>参考残影</span></div><div class="sf-zoom-controls" role="group" aria-label="画布视图缩放" title="在画布内滚动鼠标滚轮缩放，范围 25%～400%"><button type="button" id="sf-zoom-out" aria-label="缩小视图">−</button><output id="sf-zoom-value" aria-label="当前视图缩放">100%</output><button type="button" id="sf-zoom-in" aria-label="放大视图">＋</button><button type="button" id="sf-zoom-reset" title="回到 100% 并居中">重置</button></div></div></div>
         <div class="sf-facing sf-panel"><div class="sf-row"><strong>身体转向</strong><output id="sf-facing-value"></output><label class="sf-yaw-toggle" title="关闭时范围 -90°～+90°；开启后支持 -180°～+180° 全周 360° 转向"><input id="sf-allow-full-yaw" type="checkbox">允许 360°</label><button type="button" id="sf-turn">预览 180° 转身</button></div>
@@ -88,10 +90,12 @@
         <div class="sf-panel-title sf-inspector-heading sf-layers-title sf-weapon-title"><button type="button" id="sf-weapon-collapse" class="sf-attachment-collapse" aria-label="收起武器层" aria-expanded="true" aria-controls="sf-weapon-body"><span class="sf-layer-chevron" aria-hidden="true">▾</span><strong>武器层</strong></button><button type="button" id="sf-weapon-eye" class="sf-icon" aria-label="武器层总显隐"></button></div>
         <div id="sf-weapon-body" class="sf-attachment-body">
         <div class="sf-weapon-library"><label>已导入素材<select id="sf-weapon-library" aria-label="选择已导入武器素材"></select></label><button type="button" id="sf-weapon-add">添加到姿势</button></div>
-        <div class="sf-weapon-tools"><button type="button" id="sf-weapon-import">导入 SVG</button><button type="button" id="sf-weapon-rename-asset">素材改名</button><button type="button" id="sf-weapon-transform" title="Command+T / Ctrl+T">自由变换</button><input id="sf-weapon-file" type="file" accept=".svg,image/svg+xml" hidden></div>
+        <div class="sf-weapon-tools"><button type="button" id="sf-weapon-gallery-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-weapon-gallery">素材画廊</button><button type="button" id="sf-weapon-import">导入 SVG</button><button type="button" id="sf-weapon-rename-asset">素材改名</button><button type="button" id="sf-weapon-delete-asset" class="sf-danger" title="从素材库删除当前选中的武器 SVG 文件（自动检查引用）">删素材</button><button type="button" id="sf-weapon-transform" title="Command+T / Ctrl+T">自由变换</button><input id="sf-weapon-file" type="file" accept=".svg,image/svg+xml" hidden></div>
+        <div class="sf-attachment-clipboard-bar"><button type="button" id="sf-copy-attachments" title="复制当前姿势的全部武器与特效附件，以便粘贴到其他姿势">复制姿势附件</button><button type="button" id="sf-paste-attachments" disabled title="将剪贴板中的附件粘贴到当前姿势">粘贴附件</button></div>
         <div id="sf-weapons" class="sf-layers sf-weapons" role="list" aria-label="武器实例"></div>
         <div id="sf-weapon-editor" class="sf-weapon-editor" hidden>
           <div class="sf-number-row"><label>实例名称<input id="sf-weapon-name" type="text" maxlength="80"></label><label>资源<select id="sf-weapon-asset"></select></label></div>
+          <div class="sf-weapon-quick-sockets" role="group" aria-label="快捷装配挂点"><button type="button" data-weapon-quick-socket="rw" title="绑定并贴紧右手腕，随右手深度排序">右手 rw</button><button type="button" data-weapon-quick-socket="lw" title="绑定并贴紧左手腕，随左手深度排序">左手 lw</button><button type="button" data-weapon-quick-socket="back" title="背负于躯干后方（深度层级：身体后方）">背后</button><button type="button" id="sf-weapon-swap-hand" title="在左手腕与右手腕间切换并自动水平镜像">左右手互换</button></div>
           <label>绑定方式<select id="sf-weapon-binding"><option value="free">自由摆放</option><option value="bone">跟随骨骼</option></select></label>
           <label id="sf-weapon-socket-field">跟随挂点<select id="sf-weapon-socket">${socketOptions}</select></label>
           <label id="sf-weapon-pin-field" class="sf-pin-socket-toggle"><input id="sf-weapon-pin-socket" type="checkbox">锚点贴紧挂点（锁定偏移为 0）</label>
@@ -131,6 +135,7 @@
         <div class="sf-panel-title sf-inspector-heading"><strong>骨骼属性</strong></div>
         <label>当前骨骼<select id="sf-bone">${Object.entries(C.labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
         <div class="sf-number-row"><label>关节角度 °<input id="sf-angle" type="number" step="1" min="-180" max="180"></label><label>画面长度 px<input id="sf-length" type="number" min="12" max="190" step="1"></label></div>
+        <div class="sf-bone-reset-actions"><button type="button" id="sf-reset-bone-len" title="将当前选中骨骼恢复为标准长度">恢复当前骨长</button><button type="button" id="sf-reset-all-lens" title="将全身骨骼长度恢复为标准比例（保留当前角度与弯折）">全身标准比例</button><button type="button" id="sf-reset-root" title="将人物根节点 (X, Y) 归零回画布中心">根节点归零</button></div>
         <label class="sf-bend-label">肘／膝弯折<output id="sf-bend-value"></output><input id="sf-bend" type="range" min="-179" max="179" step="1"></label>
         <div id="sf-bend-scale" class="sf-scale"><span>−179°</span><span>0° 伸直</span><span>+179°</span></div><button id="sf-flip" type="button">切换弯折方向</button>
         <label class="sf-curve-label">骨段弧度<output id="sf-curve-value"></output><input id="sf-curve" type="range" min="-30" max="30" step="0.5" aria-label="骨段弧度"></label><div class="sf-curve-actions"><button id="sf-curve-natural" type="button">轻微弧度</button><button id="sf-curve-straight" type="button">拉直骨段</button></div>
@@ -169,7 +174,7 @@
         </div>
       </aside>
       <div class="sf-timeline-main">
-    <div class="sf-timeline-preview-layout"><section class="sf-timeline-preview sf-panel" aria-label="预览"><div class="sf-panel-title"><div class="sf-preview-title"><strong>预览</strong><label class="sf-check"><input id="sf-preview-previous" type="checkbox">显示上一关键帧</label><div class="sf-reference-action-controls"><label class="sf-check"><input id="sf-preview-reference-action" type="checkbox">显示参考动作</label><select id="sf-reference-action" aria-label="选择参考动作" title="选择要叠加预览的已保存动作"></select></div></div><span class="sf-preview-status">姿势跟随关键帧位置；启用根部位移后以根部位移为准，A/B 固定为左右参考点</span></div><div class="sf-preview-stage-wrap"><svg id="sf-timeline-preview" role="img" aria-label="时间轴预览"></svg><div class="sf-preview-help">上方显示当前关键帧的骨骼姿势；未启用根部位移时，拖动骨骼姿势或黄色“当前关键帧位置点”可以编辑关键帧位置。主动动作的紫色菱形为可自由拖动的攻击点；近战点显示目标对应受击部位（头部／躯干／下盘）中心对齐线，远程点不做贴身校准。蓝色“我方 A”和红色“敌方 B”是固定的左右位置标注。</div></div><div class="sf-preview-legend"><span><i class="sf-anchor-dot sf-anchor-ally"></i>我方 A：固定位置标记</span><span><i class="sf-anchor-dot sf-anchor-enemy"></i>敌方 B：固定位置标记</span><span><i class="sf-pose-preview-dot"></i>当前关键帧姿势</span><span><i class="sf-previous-pose-preview-dot"></i>上一关键帧姿势</span><span><i class="sf-reference-action-preview-dot"></i>参考动作</span><span><i class="sf-keyframe-dot"></i>关键帧位置点／根部位移结果</span><span><i class="sf-attack-point-dot"></i>近战／远程攻击点（可拖动）</span><span><i class="sf-target-body-dot"></i>目标参考身体</span></div></section><aside class="sf-timeline-inspector sf-panel" aria-label="位置参考设置">
+    <div class="sf-timeline-preview-layout"><section class="sf-timeline-preview sf-panel" aria-label="预览"><div class="sf-panel-title"><div class="sf-preview-title"><strong>预览</strong><label class="sf-check"><input id="sf-preview-previous" type="checkbox">显示上一关键帧</label><label class="sf-check" title="在预览画布用琥珀色虚影叠加下一关键帧姿势，方便双向洋葱皮对照"><input id="sf-preview-next" type="checkbox">显示下一关键帧</label><div class="sf-reference-action-controls"><label class="sf-check"><input id="sf-preview-reference-action" type="checkbox">显示参考动作</label><select id="sf-reference-action" aria-label="选择参考动作" title="选择要叠加预览的已保存动作"></select></div><label class="sf-preview-outcome-ctl" title="联调预览：选择命中／闪避／招架后，越过攻击点时敌方 B 实时播放对应部位反应动作，并按触发条件过滤特效"><span>对招预览</span><select id="sf-preview-outcome" aria-label="敌方 B 对招预览结果"><option value="none">静立·全特效</option><option value="hit">命中受击</option><option value="dodge">闪避反应</option><option value="parry">招架反应</option></select></label></div><span class="sf-preview-status">姿势跟随关键帧位置；启用根部位移后以根部位移为准，A/B 固定为左右参考点</span></div><div class="sf-preview-stage-wrap"><svg id="sf-timeline-preview" role="img" aria-label="时间轴预览"></svg><div class="sf-preview-help">上方显示当前关键帧的骨骼姿势；未启用根部位移时，拖动骨骼姿势或黄色“当前关键帧位置点”可以编辑关键帧位置。主动动作的紫色菱形为可自由拖动的攻击点；近战点显示目标对应受击部位（头部／躯干／下盘）中心对齐线，远程点不做贴身校准。蓝色“我方 A”和红色“敌方 B”是固定的左右位置标注。</div></div><div class="sf-preview-legend"><span><i class="sf-anchor-dot sf-anchor-ally"></i>我方 A：固定位置标记</span><span><i class="sf-anchor-dot sf-anchor-enemy"></i>敌方 B：固定位置标记</span><span><i class="sf-pose-preview-dot"></i>当前关键帧姿势</span><span><i class="sf-previous-pose-preview-dot"></i>上一关键帧姿势</span><span><i class="sf-next-pose-preview-dot"></i>下一关键帧姿势</span><span><i class="sf-reference-action-preview-dot"></i>参考动作</span><span><i class="sf-keyframe-dot"></i>关键帧位置点／根部位移结果</span><span><i class="sf-attack-point-dot"></i>近战／远程攻击点（可拖动）</span><span><i class="sf-target-body-dot"></i>目标参考身体</span></div></section><aside class="sf-timeline-inspector sf-panel" aria-label="位置参考设置">
         <div class="sf-reference-panel-head">
           <strong>位置参考</strong>
           <button type="button" id="sf-reference-panel-toggle" class="sf-reference-panel-toggle sf-sidebar-collapse-btn" aria-label="展开位置参考" aria-expanded="false" aria-controls="sf-reference-panel-body" title="展开位置参考">‹</button>
@@ -195,7 +200,8 @@
           <label id="sf-hit-region-field" class="sf-inline-field sf-action-category-field" hidden><span id="sf-hit-region-label">对应部位</span><select id="sf-hit-region" aria-label="当前动作对应部位"><option value="head">头部受击</option><option value="torso">躯干受击</option><option value="lower">下盘受击</option></select></label>
           <div id="sf-action-weapons-field" class="sf-inline-field sf-action-weapons-field" role="group" aria-label="适用武器类别（可多选）"><span>适用武器</span><div id="sf-action-weapons" class="sf-weapon-tag-pills">${weaponCategories.map(cat=>`<button type="button" class="sf-weapon-tag-pill" data-action-weapon-tag="${cat}" aria-pressed="false">${esc(weaponCategoryShortLabels[cat]||cat)}</button>`).join('')}</div></div>
           <button type="button" id="sf-rename-current-action" class="sf-action-rename-button" title="修改当前所选动作的名称">修改动作名</button>
-          <label class="sf-inline-field sf-duration-field">预览时长<input id="sf-duration" type="number" min="50" max="60000" step="10"><span class="sf-unit">ms</span></label>
+          <label class="sf-inline-field sf-duration-field">预览时长<input id="sf-duration" type="number" min="50" max="60000" step="10"><span class="sf-unit">ms</span><select id="sf-duration-mode" class="sf-duration-mode" aria-label="修改总时长时的关键帧处理方式" title="等比缩放：所有帧随总时长同步缩放；保留原毫秒：保持既有关键帧与特效的绝对毫秒位置，只在尾部增减留白"><option value="scale">等比缩放</option><option value="pad">保留原毫秒</option></select></label>
+          <label class="sf-inline-check sf-loop-default-field" title="控制该动作在战斗与编辑器中的默认循环属性（受击动作固定不循环）"><input id="sf-loop-default" type="checkbox">默认循环</label>
         </div>
         <p id="sf-action-category-hint" class="sf-hint sf-action-category-hint">类别供战斗系统识别；动作名和自定义分组只用于查找。持续姿态新建时默认循环，播放设置仍可单独调整。</p>
         <div class="sf-timeline-group sf-keyframe-group">
@@ -218,6 +224,7 @@
               <button type="button" id="sf-play" class="sf-nle-btn sf-nle-btn-play sf-play-button" aria-label="播放" title="播放（空格）"><span id="sf-play-icon" aria-hidden="true"></span></button>
               <button type="button" id="sf-next-frame" class="sf-nle-btn sf-nav-button" aria-label="下一个关键帧" title="下一个关键帧"><span aria-hidden="true">${nextIcon}</span></button>
               <button type="button" id="sf-loop" class="sf-nle-btn sf-loop-button" aria-label="循环播放：关闭" title="循环播放：关闭" aria-pressed="false"><span id="sf-loop-icon" aria-hidden="true">${loopIcon}</span></button>
+              <div class="sf-ab-loop-group" role="group" aria-label="A-B 区间循环"><button type="button" id="sf-loop-set-a" class="sf-ab-btn" title="将当前游标设为循环起点 A">设A</button><button type="button" id="sf-loop-set-b" class="sf-ab-btn" title="将当前游标设为循环终点 B">设B</button><button type="button" id="sf-loop-clear-ab" class="sf-ab-btn sf-ab-clear" hidden title="清除 A-B 区间循环">清AB</button></div>
               <output id="sf-time-value" class="sf-nle-timecode"></output>
             </div>
             <div class="sf-nle-transport-right">
@@ -259,10 +266,11 @@
                   <div id="sf-timeline-keyframe-lane" class="sf-nle-lane sf-timeline-keyframe-row"></div>
                 </div>
                 <div class="sf-nle-row sf-nle-transition-row">
-                  <div class="sf-nle-head sf-nle-transition-head"><span>过渡</span><select id="sf-transition" aria-label="当前段过渡方式"><option value="smooth">平滑</option><option value="linear">匀速</option><option value="peak">速度峰值</option><option value="hold">保持</option></select></div>
+                  <div class="sf-nle-head sf-nle-transition-head"><span>过渡</span><select id="sf-transition" aria-label="当前段过渡方式"><option value="smooth">平滑</option><option value="linear">匀速</option><option value="peak">速度峰值</option><option value="hold">保持</option></select><div class="sf-transition-curve-ctl" title="拖动调节当前段缓动强度（0%～100%）"><svg id="sf-transition-curve" class="sf-transition-curve" viewBox="0 0 56 22" aria-hidden="true"></svg><input id="sf-transition-strength" type="range" min="0" max="100" step="5" value="100" aria-label="当前段缓动强度"><output id="sf-transition-strength-val">100%</output></div></div>
                   <div id="sf-timeline-segment-lane" class="sf-nle-lane sf-timeline-segments"></div>
                 </div>
                 <div class="sf-nle-track-overlay sf-nle-main-overlay" aria-hidden="true">
+                  <div id="sf-ab-loop-overlay" class="sf-ab-loop-overlay"></div>
                   <div id="sf-timeline-guides" class="sf-timeline-guides"></div>
                   <i class="sf-timeline-cursor"></i>
                 </div>
@@ -358,6 +366,25 @@
         </div>
       </div>
     </div>
+    <div id="sf-weapon-gallery" class="sf-frame-pose-picker sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="武器素材库">
+      <div class="sf-frame-pose-modal sf-tl-effect-modal">
+        <div class="sf-frame-pose-modal-head">
+          <div class="sf-frame-pose-modal-title-row">
+            <strong>武器素材库</strong>
+            <span id="sf-weapon-gallery-count" class="sf-weapon-gallery-count">0 个素材</span>
+            <button type="button" id="sf-weapon-gallery-close" class="sf-frame-pose-close-btn" aria-label="关闭武器素材库" title="关闭（Esc）">✕</button>
+          </div>
+          <div class="sf-frame-pose-picker-tools">
+            <input id="sf-weapon-gallery-search" type="search" placeholder="搜索武器素材名称…" aria-label="搜索武器素材">
+            <button type="button" id="sf-weapon-gallery-import" class="sf-tl-effect-tool-btn">导入 SVG</button>
+          </div>
+        </div>
+        <div id="sf-weapon-gallery-grid" class="sf-frame-pose-gallery sf-weapon-gallery-grid" role="listbox" aria-label="武器素材列表"></div>
+        <div class="sf-tl-effect-library-foot">
+          <span class="sf-tl-effect-library-hint">点击武器卡片直接添加到当前姿势；支持改名或删除未被引用的 SVG 素材。</span>
+        </div>
+      </div>
+    </div>
     <div id="sf-timeline-context-menu" class="sf-context-menu" role="menu" hidden></div>
     <div id="sf-tl-effect-context-menu" class="sf-context-menu sf-tl-effect-context-menu" role="menu" hidden></div>
     <footer class="sf-status" id="sf-status" role="status" aria-live="polite"></footer><button id="sf-retry" type="button" hidden>重试保存</button>
@@ -372,7 +399,16 @@
     dialog.showModal();requestAnimationFrame(()=>{const input=q('dialog-body').querySelector('input,select');input?.focus();input?.select?.();});
   });}
   const cancel={value:'cancel',label:'取消'};
-  function history(){const entry={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId};if(JSON.stringify(state.undo.at(-1))!==JSON.stringify(entry)){state.undo.push(entry);if(state.undo.length>60)state.undo.shift();}state.redo=[];}
+  function history(){
+    const payload={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),keyframeEditSession:C.copy(state.keyframeEditSession),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId};
+    const sig=JSON.stringify(payload);
+    if(state.undo.at(-1)?._sig!==sig){
+      payload._sig=sig;
+      state.undo.push(payload);
+      if(state.undo.length>60)state.undo.shift();
+    }
+    state.redo=[];
+  }
   function invalidateTimelineSample(){state.timelineSampler=null;state.timelineSamplerGeneration=-1;state.sampleCache=null;}
   function changed(message){if(state.timeDirty)state.sampledAttachmentTransforms=null;state.generation++;invalidateTimelineSample();state.lib.draft.pose.yaw=C.clamp(state.lib.draft.pose.yaw,-180,180);state.lib.activeTimelineId=state.timelineActionId||state.lib.activeTimelineId;schedule();render();if(message)notice(message);}
   function apply(ops,message){history();state.lib=C.applyOperations(state.lib,ops);changed(message);}
@@ -411,15 +447,62 @@
     finally{state.persisting=false;syncStatus();}
   }
   async function flush(){while(state.persisting)await new Promise(r=>setTimeout(r,20));return persist();}
-  function poseDirty(){const d=state.poseDraftBeforePreview||state.lib.draft;if(d.sourceId===null&&JSON.stringify(d)===blankDraftJson)return false;const n=state.lib.nodes.find(n=>n.id===d.sourceId);return !n||n.name!==d.name||n.parentId!==d.parentId||JSON.stringify(n.snapshot)!==JSON.stringify(C.snapshot(d.pose,d.visibility,d.attachments));}
+  const blankDraftSnapJson=JSON.stringify(C.snapshot());
+  function poseDirty(){
+    const d=state.poseDraftBeforePreview||state.lib.draft;
+    if(d.sourceId===null&&(JSON.stringify(d)===blankDraftJson||(d.name==='未命名姿势'&&JSON.stringify(C.snapshot(d.pose,d.visibility,d.attachments))===blankDraftSnapJson)))return false;
+    const n=state.lib.nodes.find(n=>n.id===d.sourceId);
+    return !n||n.name!==d.name||n.parentId!==d.parentId||JSON.stringify(n.snapshot)!==JSON.stringify(C.snapshot(d.pose,d.visibility,d.attachments));
+  }
+  function poseRefCountMap(){
+    const counts=new Map();
+    const activeId=state.timelineActionId;
+    for(const action of state.lib.timelineActions||[]){
+      const tl=action.id===activeId?state.lib.timeline:action.timeline;
+      for(const frame of tl?.frames||[]){
+        if(frame.poseId)counts.set(frame.poseId,(counts.get(frame.poseId)||0)+1);
+      }
+    }
+    return counts;
+  }
+  function poseUsageStats(poseIds){
+    const idSet=poseIds instanceof Set?poseIds:new Set(Array.isArray(poseIds)?poseIds:[poseIds]);
+    const actions=new Set();let frameCount=0;
+    const activeId=state.timelineActionId;
+    for(const action of state.lib.timelineActions||[]){
+      const tl=action.id===activeId?state.lib.timeline:action.timeline;
+      let hit=0;
+      for(const frame of tl?.frames||[]){
+        if(frame.poseId&&idSet.has(frame.poseId))hit++;
+      }
+      if(hit){actions.add(action.name||action.id);frameCount+=hit;}
+    }
+    return {actions,frameCount};
+  }
   async function savePose(asNew=false){
     if(!state.ready||state.blocked)return false;stop();const d=state.lib.draft;
-    if(!d.name.trim()){notice('请先输入姿势名称',true);q('name').focus();return false;}
-    if(asNew){const answer=await modal('另存为新姿势',`<label>新姿势名称<input name="name" maxlength="80" required value="${esc((d.name+' 副本').slice(0,80))}"></label>`,[{value:'save',label:'保存新姿势',primary:true},cancel]);if(answer.result!=='save')return false;history();d.name=answer.values.name.trim();d.sourceId=null;}else history();
-    const id=d.sourceId||uid('pose');d.name=d.name.trim();d.sourceId=id;
+    let nextName=String(d.name||'').trim();
+    if(!asNew&&!nextName){notice('请先输入姿势名称',true);q('name').focus();return false;}
+    let nextSourceId=d.sourceId;
+    if(asNew){
+      const answer=await modal('另存为新姿势',`<label>新姿势名称<input name="name" maxlength="80" required value="${esc(((nextName||'新姿势')+' 副本').slice(0,80))}"></label>`,[{value:'save',label:'保存新姿势',primary:true},cancel]);
+      if(answer.result!=='save')return false;
+      nextName=String(answer.values.name||'').trim();
+      if(!nextName){notice('姿势名称不能为空',true);return false;}
+      nextSourceId=null;
+    }
+    history();
+    const id=nextSourceId||uid('pose');
+    d.name=nextName;d.sourceId=id;
     state.lib=C.applyOperations(state.lib,[{type:'pose.save',id,name:d.name,parentId:d.parentId,snapshot:C.snapshot(d.pose,d.visibility,d.attachments)}]);
+    if(asNew&&state.keyframeEditSession)state.keyframeEditSession.relinkedPoseId=id;
     state.timeDirty=false;state.sampledAttachmentTransforms=null;
-    state.selected=id;reveal(id);changed();const ok=await flush();if(ok)notice('已保存“'+d.name+'” · 已同步关联关键帧的骨骼、显隐与特效');return ok;
+    state.selected=id;reveal(id);changed();const ok=await flush();
+    if(ok){
+      const usage=poseUsageStats(id);
+      notice(usage.frameCount?`已保存“${d.name}” · 已同步 ${usage.actions.size} 个动作中 ${usage.frameCount} 个关联关键帧`:'已保存“'+d.name+'”');
+    }
+    return ok;
   }
   async function guard(){if(!poseDirty())return true;const answer=await modal('当前姿势尚未保存到姿势库','<p>工作草稿已自动保存。切换前可将当前动作保存到姿势库。</p>',[{value:'save',label:'保存后继续',primary:true},{value:'discard',label:'放弃本次姿势修改'},cancel]);if(answer.result==='save')return savePose();return answer.result==='discard';}
   function reveal(id){let n=state.lib.nodes.find(n=>n.id===id);while(n?.parentId){n=state.lib.nodes.find(p=>p.id===n.parentId);if(n)n.expanded=true;}}
@@ -427,20 +510,41 @@
   function selectedGroup(){const n=state.lib.nodes.find(n=>n.id===state.selected);return n?.type==='group'?n.id:n?.parentId??state.lib.draft.parentId;}
   function searchTokens(rawQuery){return String(rawQuery||'').trim().toLowerCase().split(/\s+/).filter(Boolean);}
   function matchesSearchTokens(haystack,tokens){if(!tokens.length)return true;const text=String(haystack||'').toLowerCase();return tokens.every(token=>text.includes(token));}
+  let treeThumbObserver=null;
+  function disconnectTreeThumbObserver(){if(treeThumbObserver){treeThumbObserver.disconnect();treeThumbObserver=null;}}
   function renderTree(){
     const treeEl=q('tree'),prevScrollTop=treeEl?treeEl.scrollTop:0;
+    disconnectTreeThumbObserver();
     const rawQuery=q('search').value.trim(),tokens=searchTokens(rawQuery),query=Boolean(tokens.length),lib=state.lib,shown=new Set();
+    const refCounts=poseRefCountMap();
     if(query)for(const n of lib.nodes)if(matchesSearchTokens(C.pathName(lib,n.id),tokens)){shown.add(n.id);let p=n.parentId;while(p){shown.add(p);p=lib.nodes.find(n=>n.id===p)?.parentId;}}
     function rows(parent,depth){return lib.nodes.filter(n=>n.parentId===parent&&(!query||shown.has(n.id))).map(n=>{
       const visible=C.effectiveVisible(lib,n.id),children=lib.nodes.filter(c=>c.parentId===n.id),isGroup=n.type==='group';
-      return `<div class="sf-tree-row ${isGroup?'sf-tree-group':'sf-tree-pose'}${depth?' sf-nested':''}${n.id===state.selected?' sf-selected':''}${visible?'':' sf-muted'}" role="treeitem" ${isGroup?`aria-expanded="${query||n.expanded}"`:''} aria-selected="${n.id===state.selected}" aria-level="${depth+1}" data-node="${esc(n.id)}" draggable="true" style="--sf-depth:${depth}" title="${esc(C.pathName(lib,n.id))}">
+      const refs=isGroup?0:(refCounts.get(n.id)||0);
+      return `<div class="sf-tree-row ${isGroup?'sf-tree-group':'sf-tree-pose'}${depth?' sf-nested':''}${n.id===state.selected?' sf-selected':''}${visible?'':' sf-muted'}" role="treeitem" ${isGroup?`aria-expanded="${query||n.expanded}"`:''} aria-selected="${n.id===state.selected}" aria-level="${depth+1}" data-node="${esc(n.id)}" draggable="true" style="--sf-depth:${depth}" title="${esc(C.pathName(lib,n.id)+(refs?` · 被 ${refs} 个关键帧引用`:''))}">
         <button type="button" class="sf-icon sf-tree-eye" data-eye="${esc(n.id)}" aria-label="${n.visible?'隐藏':'显示'}${esc(n.name)}" aria-pressed="${n.visible}" title="${n.visible?'隐藏':'显示'}${visible?'':'（可能被上级组隐藏）'}">${eye(n.visible)}</button>
         <button type="button" class="sf-fold" ${isGroup?`data-fold="${esc(n.id)}" aria-label="${n.expanded?'折叠':'展开'}${esc(n.name)}"`:'disabled tabindex="-1"'}>${isGroup?(query||n.expanded?'▾':'▸'):''}</button>
-        <button type="button" class="sf-node-label" data-open="${esc(n.id)}"><span class="sf-node-name">${esc(n.name)}</span>${isGroup?`<small>${children.length}</small>`:''}</button></div>${isGroup&&(query||n.expanded)?rows(n.id,depth+1):''}`;
+        <button type="button" class="sf-node-label" data-open="${esc(n.id)}">${isGroup?'':`<span class="sf-tree-thumb" data-tree-pose-thumb="${esc(n.id)}" aria-hidden="true"></span>`}<span class="sf-node-name">${esc(n.name)}</span>${isGroup?`<small>${children.length}</small>`:refs?`<small class="sf-pose-ref-badge" title="被 ${refs} 个关键帧引用">引${refs}</small>`:''}</button>${isGroup?'':`<button type="button" class="sf-tree-dup" data-pose-duplicate="${esc(n.id)}" aria-label="复制姿势 ${esc(n.name)}" title="复制一份“${esc(n.name)}”">⧉</button>`}</div>${isGroup&&(query||n.expanded)?rows(n.id,depth+1):''}`;
     }).join('');}
     treeEl.innerHTML=rows(null,0)||`<p class="sf-empty">${query?'没有匹配项目':'还没有保存的姿势。<br>先在画布中摆动作，再点击“保存姿势”。'}</p>`;
     treeEl.insertAdjacentHTML('beforeend','<button class="sf-root-drop" type="button" data-root-drop>根目录 · 拖到此处移出分组</button>');
     treeEl.scrollTop=prevScrollTop;
+    const poseById=new Map(lib.nodes.filter(n=>n.type==='pose').map(n=>[n.id,n]));
+    const thumbBoxes=[...treeEl.querySelectorAll('[data-tree-pose-thumb]')];
+    let treeThumbSerial=0;
+    const fillTreeThumb=box=>{
+      const node=poseById.get(box.dataset.treePoseThumb);if(!node?.snapshot||box.dataset.hydrated==='1')return;
+      box.dataset.hydrated='1';
+      box.replaceChildren(getCachedPoseThumbSvg(node.snapshot,'tree-'+(++treeThumbSerial),true));
+    };
+    if(thumbBoxes.length){
+      if(typeof IntersectionObserver==='function'){
+        treeThumbObserver=new IntersectionObserver(entries=>{
+          for(const entry of entries){if(!entry.isIntersecting)continue;treeThumbObserver?.unobserve(entry.target);fillTreeThumb(entry.target);}
+        },{root:treeEl,rootMargin:'120px 0px'});
+        thumbBoxes.forEach((box,idx)=>{if(idx<16)fillTreeThumb(box);else treeThumbObserver.observe(box);});
+      }else thumbBoxes.slice(0,40).forEach(fillTreeThumb);
+    }
     q('master-eye').innerHTML=eye(lib.rootVisible&&lib.nodes.every(n=>n.visible));q('master-eye').setAttribute('aria-pressed',String(lib.rootVisible&&lib.nodes.every(n=>n.visible)));
     for(const id of ['rename','move','delete'])q(id).disabled=!lib.nodes.some(n=>n.id===state.selected);
     const dest=q('destination');if(document.activeElement!==dest){dest.innerHTML=groupOptions();dest.value=lib.draft.parentId||'';}
@@ -515,7 +619,7 @@
       poseAssetToggle.title=(curPoseEffectAsset?tlEffectAssetPathName(curPoseEffectAsset.id):poseEffectLabel)+' · 点击打开统一特效库更换素材';
       poseAssetToggle.disabled=state.playing||state.blocked;
     }
-    for(const [key,value] of Object.entries({'effect-name':selected.name,'effect-asset':selected.assetId,'effect-binding':selected.binding.mode,'effect-socket':selected.binding.socketId||C.attachmentSocketIds?.[0]||'rw','effect-depth-layer':selected.depthLayer||(selected.zIndex<0?'behind_body':'in_front_of_body'),'effect-x':selected.transform.x,'effect-y':selected.transform.y,'effect-rotation':selected.transform.rotation,'effect-z':selected.zIndex,'effect-scale-x':selected.transform.scaleX,'effect-scale-y':selected.transform.scaleY,'effect-pivot-x':selected.pivot.x,'effect-pivot-y':selected.pivot.y}))setInput(key,value);
+    for(const [key,value] of Object.entries({'effect-name':selected.name,'effect-asset':selected.assetId,'effect-binding':selected.binding.mode,'effect-socket':selected.binding.socketId||'rw','effect-depth-layer':selected.depthLayer||(selected.zIndex<0?'behind_body':'in_front_of_body'),'effect-x':selected.transform.x,'effect-y':selected.transform.y,'effect-rotation':selected.transform.rotation,'effect-z':selected.zIndex,'effect-scale-x':selected.transform.scaleX,'effect-scale-y':selected.transform.scaleY,'effect-pivot-x':selected.pivot.x,'effect-pivot-y':selected.pivot.y}))setInput(key,value);
     const effectFollowOpt=q('effect-depth-layer')?.querySelector('option[value="follow_socket"]');if(effectFollowOpt)effectFollowOpt.disabled=selected.binding.mode!=='bone';
     for(const key of ['flip-x','flip-y','locked'])q('effect-'+key).checked=selected[key==='flip-x'?'flipX':key==='flip-y'?'flipY':'locked']===true;
     const effectIsBone=selected.binding.mode==='bone',effectPinned=effectIsBone&&selected.binding.pinToSocket===true;
@@ -545,7 +649,16 @@
     librarySelect.disabled=state.viewMode!=='skeleton'||!assetIds.length||!state.ready||state.blocked;
     q('weapon-add').disabled=state.viewMode!=='skeleton'||!assetIds.length||!state.ready||state.blocked||state.playing;
     q('weapon-rename-asset').disabled=state.viewMode!=='skeleton'||!assetIds.length||!state.ready||state.blocked||state.playing;
+    if(q('weapon-delete-asset'))q('weapon-delete-asset').disabled=state.viewMode!=='skeleton'||!assetIds.length||!state.ready||state.blocked||state.playing;
+    if(q('weapon-gallery-open'))q('weapon-gallery-open').disabled=state.viewMode!=='skeleton'||!state.ready||state.blocked||state.playing;
+    if(q('copy-attachments'))q('copy-attachments').disabled=state.viewMode!=='skeleton'||!allAttachments.length||!state.ready||state.blocked||state.playing;
+    if(q('paste-attachments')){
+      const clipCount=state.attachmentClipboard?.length||0;
+      q('paste-attachments').disabled=state.viewMode!=='skeleton'||!clipCount||!state.ready||state.blocked||state.playing;
+      q('paste-attachments').textContent=clipCount?`粘贴附件 (${clipCount})`:'粘贴附件';
+    }
     q('weapon-import').disabled=state.viewMode!=='skeleton'||!state.ready||state.blocked||state.playing;
+    if(q('weapon-gallery')&&!q('weapon-gallery').hidden)renderWeaponGallery();
     q('weapon-transform').disabled=!selectedWeapon()||state.playing||state.blocked||selectedWeapon()?.locked;
     q('weapon-eye').disabled=state.viewMode!=='skeleton'||state.playing||state.blocked;
     q('weapons').innerHTML=attachments.map(item=>`<div class="sf-layer sf-weapon-row${item.id===state.weaponId?' sf-selected':''}${item.visible?'':' sf-muted'}" role="listitem" data-weapon-row="${esc(item.id)}">
@@ -558,7 +671,7 @@
     const assetSelect=q('weapon-asset');
     assetSelect.innerHTML=assetIds.map(asset=>`<option value="${esc(asset.id)}">${esc(asset.name||asset.id)}</option>`).join('')||'<option value="">资源缺失</option>';
     if(!assetIds.some(asset=>asset.id===item.assetId))assetSelect.insertAdjacentHTML('beforeend',`<option value="${esc(item.assetId)}">${esc(item.assetId)}（缺失）</option>`);
-    setInput('weapon-name',item.name);setInput('weapon-asset',item.assetId);setInput('weapon-binding',item.binding.mode);setInput('weapon-socket',item.binding.socketId||C.attachmentSocketIds?.[0]||'rw');setInput('weapon-depth-layer',item.depthLayer||(item.zIndex<0?'behind_body':'in_front_of_body'));setInput('weapon-x',item.transform.x);setInput('weapon-y',item.transform.y);setInput('weapon-rotation',item.transform.rotation);setInput('weapon-z',item.zIndex);setInput('weapon-scale-x',item.transform.scaleX);setInput('weapon-scale-y',item.transform.scaleY);setInput('weapon-pivot-x',item.pivot.x);setInput('weapon-pivot-y',item.pivot.y);
+    setInput('weapon-name',item.name);setInput('weapon-asset',item.assetId);setInput('weapon-binding',item.binding.mode);setInput('weapon-socket',item.binding.socketId||'rw');setInput('weapon-depth-layer',item.depthLayer||(item.zIndex<0?'behind_body':'in_front_of_body'));setInput('weapon-x',item.transform.x);setInput('weapon-y',item.transform.y);setInput('weapon-rotation',item.transform.rotation);setInput('weapon-z',item.zIndex);setInput('weapon-scale-x',item.transform.scaleX);setInput('weapon-scale-y',item.transform.scaleY);setInput('weapon-pivot-x',item.pivot.x);setInput('weapon-pivot-y',item.pivot.y);
     const weaponFollowOpt=q('weapon-depth-layer')?.querySelector('option[value="follow_socket"]');if(weaponFollowOpt)weaponFollowOpt.disabled=item.binding.mode!=='bone';
     q('weapon-flip-x').checked=item.flipX===true;q('weapon-flip-y').checked=item.flipY===true;q('weapon-locked').checked=item.locked===true;
     const isBone=item.binding.mode==='bone',isPinned=isBone&&item.binding.pinToSocket===true;
@@ -613,7 +726,11 @@
   }
   function jumpKeyframe(direction){const target=keyframeTarget(direction);if(target===null)return;seekU(target);}
   function segmentAt(u=timelineU()){
-    const frames=state.lib.timeline.frames;let index=0;for(let i=0;i<frames.length-1;i++){if(u>=frames[i].u&&u<=frames[i+1].u){index=i;break;}if(u>frames[i+1].u)index=i+1;}
+    const frames=state.lib.timeline.frames;let index=0;
+    for(let i=0;i<frames.length-1;i++){
+      if(u>=frames[i].u&&(u<frames[i+1].u||i===frames.length-2)){index=i;break;}
+      if(u>=frames[i+1].u)index=i+1;
+    }
     const a=frames[Math.min(index,frames.length-1)],b=frames[Math.min(index+1,frames.length-1)];return {index,a,b,hasNext:Boolean(b&&b!==a)};
   }
   function exactFrameAt(u=timelineU()){const phase=Math.round(u);return state.lib.timeline.frames.find(frame=>frame.u===phase)||null;}
@@ -666,32 +783,65 @@
     const sampler=getTimelineSampler(),sampled=sampler?.evaluateTimeline?sampler.evaluateTimeline({u:phase}):C.evaluateTimeline(state.lib.timeline,{u:phase}),poseId=sampled.poseId||null,poseNode=poseNodeFor(poseId),sampledAttachments=attachmentsForSample(sampled),attachments=poseNode?C.linkedAttachments(sampledAttachments,poseNode.snapshot.attachments):sampledAttachments,frame={u:phase,...C.snapshot(sampled.pose,sampled.visibility,attachments),poseId,position:C.normalizeKeyframePosition(sampled.position),transition:C.normalizeTransition(sampled.from?.transition)};
     state.lib.timeline.frames.push(frame);state.lib.timeline.frames.sort((a,b)=>a.u-b.u);invalidateTimelineSample();return frame;
   }
+  function renderTransitionCurve(transition){
+    const svgEl=q('transition-curve');if(!svgEl)return;
+    const t=C.normalizeTransition(transition),W=56,H=22,padX=4,padY=3,innerW=W-padX*2,innerH=H-padY*2;
+    const pts=[];
+    for(let i=0;i<=20;i++){
+      const x=i/20,y=typeof C.easingProgress==='function'?C.easingProgress(x,t):x;
+      pts.push(`${(padX+x*innerW).toFixed(1)},${(padY+(1-C.clamp(y,0,1))*innerH).toFixed(1)}`);
+    }
+    const peakDot=t.type==='peak'?`<circle cx="${(padX+t.peak*innerW).toFixed(1)}" cy="${(padY+(1-C.clamp(C.easingProgress(t.peak,t),0,1))*innerH).toFixed(1)}" r="2.2" class="sf-curve-peak-dot"/>`:'';
+    svgEl.innerHTML=`<line x1="${padX}" y1="${padY+innerH}" x2="${padX+innerW}" y2="${padY}" class="sf-curve-guide"/><polyline points="${pts.join(' ')}" class="sf-curve-line"/>${peakDot}`;
+  }
+  function renderAbLoopOverlay(){
+    const overlay=q('ab-loop-overlay');if(!overlay)return;
+    const {startU,endU}=state.loopRange||{},basis=state.lib.timeline?.timeBasis||C.TIMELINE_BASIS;
+    const hasA=Number.isFinite(startU),hasB=Number.isFinite(endU);
+    if(!hasA&&!hasB){overlay.innerHTML='';return;}
+    const parts=[];
+    if(hasA&&hasB&&endU>startU){
+      const left=C.clamp(startU/basis*100,0,100),width=C.clamp((endU-startU)/basis*100,0,100-left);
+      parts.push(`<div class="sf-ab-loop-bar" style="left:${left}%;width:${width}%"></div>`);
+    }
+    if(hasA)parts.push(`<i class="sf-ab-tick sf-ab-tick-a" style="left:${C.clamp(startU/basis*100,0,100)}%"><b>A</b></i>`);
+    if(hasB)parts.push(`<i class="sf-ab-tick sf-ab-tick-b" style="left:${C.clamp(endU/basis*100,0,100)}%"><b>B</b></i>`);
+    overlay.innerHTML=parts.join('');
+  }
+  function clearTimelineSelectionAndLoop(){
+    state.selectedFrameIds.clear();
+    state.loopRange={startU:null,endU:null};
+  }
   function renderFrames(){
     const tl=state.lib.timeline,u=timelineU(),segment=segmentAt(u),frames=tl.frames;
+    C.ensureTimelineFrameIds(tl);
+    const validIds=new Set(frames.map(f=>f.id));
+    for(const id of [...state.selectedFrameIds])if(!validIds.has(id))state.selectedFrameIds.delete(id);
     const systemLabel=frame=>C.HIT_REACTION_FRAMES.find(item=>item.key===frame.systemKey)?.label||'';
     renderNleRuler(tl.duration);
-    if(q('nle-frame-count'))q('nle-frame-count').textContent=`${frames.length} 帧`;
-    q('frames').innerHTML=frames.map(f=>`<button type="button" data-frame="${f.u}" aria-pressed="${Math.round(u)===f.u}" title="${f.systemKey?'受击系统帧时间固定；点击定位':'点击定位关键帧；双击修改关键帧百分比'}">◆ ${systemLabel(f)?esc(systemLabel(f))+' · ':''}${Math.round(f.u/tl.timeBasis*tl.duration)} ms (${Math.round(f.u/tl.timeBasis*100)}%) · ${esc(poseLabelFor(f))}</button>`).join('');
+    if(q('nle-frame-count'))q('nle-frame-count').textContent=`${frames.length} 帧${state.selectedFrameIds.size>1?` · 已选 ${state.selectedFrameIds.size}`:''}`;
+    q('frames').innerHTML=frames.map(f=>`<button type="button" data-frame="${f.u}" aria-pressed="${Math.round(u)===f.u}" class="${state.selectedFrameIds.has(f.id)&&state.selectedFrameIds.size>1?'sf-multi-selected':''}" title="${f.systemKey?'受击系统帧时间固定；点击定位':'点击定位关键帧；Shift/⌘ 多选；双击修改百分比'}">◆ ${systemLabel(f)?esc(systemLabel(f))+' · ':''}${Math.round(f.u/tl.timeBasis*tl.duration)} ms (${Math.round(f.u/tl.timeBasis*100)}%) · ${esc(poseLabelFor(f))}</button>`).join('');
     const lastFrameU=frames.length?frames[frames.length-1].u:0;
     const activeAction=activeTimelineAction();
     const masterBarLabel=`${activeAction?.name||tl.name} · ${Math.round(lastFrameU/tl.timeBasis*tl.duration)} ms`;
     const keyframeMarkers=frames.map(frame=>{
-      const percent=frame.u/tl.timeBasis*100,ms=Math.round(frame.u/tl.timeBasis*tl.duration),active=Math.round(u)===frame.u,attackMarker=attackPointMarkerForFrame(frame),hasAttackPoint=Boolean(attackMarker);
+      const percent=frame.u/tl.timeBasis*100,ms=Math.round(frame.u/tl.timeBasis*tl.duration),active=Math.round(u)===frame.u,multi=state.selectedFrameIds.has(frame.id)&&state.selectedFrameIds.size>1,attackMarker=attackPointMarkerForFrame(frame),hasAttackPoint=Boolean(attackMarker);
       const attackType=hasAttackPoint?C.attackPointType(attackMarker):null,attackRegion=hasAttackPoint?C.attackPointRegion(attackMarker):null;
       const attackName=attackType==='ranged'?'远程':`近战·${C.HIT_REGION_LABELS[attackRegion]||'躯干'}`;
       const label=`${ms} ms (${Math.round(percent)}%) 关键帧${hasAttackPoint?`，有${attackName}攻击点`:''}`;
       const fixed=Boolean(frame.systemKey),fixedLabel=systemLabel(frame);
-      return `<button type="button" class="sf-timeline-keyframe-marker${active?' sf-active':''}${hasAttackPoint?' sf-has-attack-point':''}${attackType==='ranged'?' sf-ranged-attack-point':''}${fixed?' sf-system-frame sf-system-'+esc(frame.systemKey):''}" style="left:${Math.max(1.4,Math.min(98.6,percent))}%" data-timeline-frame="${frame.u}" aria-pressed="${active}" aria-label="定位到 ${fixedLabel?fixedLabel+'，':''}${label}" title="${fixed?'受击系统帧 · '+fixedLabel+' · 时间固定':'点击定位到 '+label}"><span aria-hidden="true"></span></button>`;
+      return `<button type="button" class="sf-timeline-keyframe-marker${active?' sf-active':''}${multi?' sf-multi-selected':''}${hasAttackPoint?' sf-has-attack-point':''}${attackType==='ranged'?' sf-ranged-attack-point':''}${fixed?' sf-system-frame sf-system-'+esc(frame.systemKey):''}" style="left:${Math.max(1.4,Math.min(98.6,percent))}%" data-timeline-frame="${frame.u}" data-frame-id="${esc(frame.id)}" aria-pressed="${active}" aria-label="定位到 ${fixedLabel?fixedLabel+'，':''}${label}" title="${fixed?'受击系统帧 · '+fixedLabel+' · 时间固定':'点击定位 / Shift 或 ⌘ 多选成组拖动 · '+label}"><span aria-hidden="true"></span></button>`;
     }).join('');
     const timelineSegments=frames.slice(0,-1).map((frame,i)=>{
-      const next=frames[i+1],width=(next.u-frame.u)/tl.timeBasis*100,peak=Math.round((frame.transition?.peak??.5)*100);
+      const next=frames[i+1],width=(next.u-frame.u)/tl.timeBasis*100,normT=C.normalizeTransition(frame.transition),peak=Math.round((normT.peak??.5)*100),isPeak=normT.type==='peak';
       const fromMs=Math.round(frame.u/tl.timeBasis*tl.duration),toMs=Math.round(next.u/tl.timeBasis*tl.duration);
-      return `<div class="sf-timeline-segment" style="width:${width}%"><span class="sf-segment-label">${fromMs}→${toMs}ms</span><input class="sf-peak-input" type="range" min="5" max="95" step="1" value="${peak}" data-peak-from="${frame.u}" aria-label="${fromMs} 到 ${toMs} ms 的速度峰值点"></div>`;
+      return `<div class="sf-timeline-segment${isPeak?' sf-segment-peak':''}" style="width:${width}%"><span class="sf-segment-label">${fromMs}→${toMs}ms</span><input class="sf-peak-input${isPeak?'':' sf-peak-inactive'}" type="range" min="5" max="95" step="1" value="${peak}" data-peak-from="${frame.u}" aria-label="${fromMs} 到 ${toMs} ms 的速度峰值点"${isPeak?'':' disabled title="当前段过渡为“速度峰值”时可调节峰值位置"'}></div>`;
     }).join('');
     const keyframeLane=q('timeline-keyframe-lane'),segmentLane=q('timeline-segment-lane');
     if(keyframeLane)keyframeLane.innerHTML=`<div class="sf-nle-master-bar" style="left:0%;width:${Math.max(2,lastFrameU/tl.timeBasis*100)}%"><span>${esc(masterBarLabel)}</span></div>${keyframeMarkers}`;
     if(segmentLane)segmentLane.innerHTML=timelineSegments||'<div class="sf-nle-empty-seg">添加第 2 个关键帧后可调节段间过渡滑块</div>';
     q('timeline-guides').innerHTML=frames.map(frame=>{const percent=frame.u/tl.timeBasis*100,active=Math.round(u)===frame.u;return `<i class="sf-timeline-keyframe-guide${active?' sf-active':''}" style="left:${Math.max(1.4,Math.min(98.6,percent))}%" data-keyframe-guide="${frame.u}"></i>`;}).join('');
+    renderAbLoopOverlay();
     q('marker-list').innerHTML=tl.markers.map(marker=>`<button type="button" class="sf-marker-chip" data-marker-u="${marker.u}" title="定位到 ${marker.name}"><span>${esc(marker.name)}</span><small>${Math.round(marker.u/tl.timeBasis*tl.duration)} ms</small><b data-delete-marker="${esc(marker.id)}" aria-label="删除${esc(marker.name)}">×</b></button>`).join('')||'<span class="sf-marker-empty">暂无标记</span>';
     renderTimelineEffectAxis();
     setTimelineCursor(u);
@@ -1134,8 +1284,9 @@
   }
   function setTimelineTimeFromPointer(event){
     const tl=state.lib.timeline,u=timelineUFromPointer(event);
+    if(state.timeDirty){try{history();record();}catch(_){}}
     state.time=C.clamp(u/tl.timeBasis*tl.duration,0,tl.duration);
-    applySampledPose(sampleTimeline(state.time));state.timeDirty=false;clearFramePosePreview();setTimelineCursor(u);draw();drawTimelinePreview();syncInputs();syncStatus();
+    applySampledPose(sampleTimeline(state.time));state.timeDirty=false;clearFramePosePreview();setTimelineCursor(u);if(state.viewMode==='timeline')drawTimelinePreview();else draw();syncInputs();syncStatus();
   }
   function showTimelineContextMenu(event,context){
     const menu=q('timeline-context-menu');if(!menu)return;
@@ -1220,13 +1371,25 @@
   const POSE_THUMB_CACHE_LIMIT=800;
   let poseThumbObserver=null;
   function disconnectPoseThumbObserver(){if(poseThumbObserver){poseThumbObserver.disconnect();poseThumbObserver=null;}}
+  function visibleRigPoints(pose,visibility){
+    const rig=C.rig(pose),pts=[];
+    if(visibility?.head!==false&&rig.head)pts.push(rig.head);
+    if(visibility?.torso!==false){if(rig.hip)pts.push(rig.hip);if(rig.neck)pts.push(rig.neck);}
+    for(const bone of C.boneKeys){
+      if(visibility?.[bone]===false)continue;
+      const def=C.defs[bone];
+      if(rig[def.a])pts.push(rig[def.a]);
+      if(rig[def.b])pts.push(rig[def.b]);
+    }
+    return pts.length?pts:Object.values(rig);
+  }
   function poseThumbSignature(snapshot,small){
-    const atts=(snapshot?.attachments||[]).filter(item=>item.visible!==false).map(att=>[att.assetId,state.assets[att.assetId]?.sha256||'',att.depthLayer||'',att.zIndex||0,att.binding?.mode||'',att.binding?.socketId||'',att.transform?.x||0,att.transform?.y||0,att.transform?.rotation||0,att.transform?.scaleX||1,att.transform?.scaleY||1,att.flipX?1:0,att.flipY?1:0]);
+    const atts=(snapshot?.attachments||[]).filter(item=>item.visible!==false).map(att=>[att.assetId,state.assets[att.assetId]?.sha256||'',att.depthLayer||'',att.zIndex||0,att.binding?.mode||'',att.binding?.socketId||'',att.transform?.x||0,att.transform?.y||0,att.transform?.rotation||0,att.transform?.scaleX||1,att.transform?.scaleY||1,att.flipX?1:0,att.flipY?1:0,att.pivot?.x??'',att.pivot?.y??'',att.opacity??1,att.gradient||null]);
     return JSON.stringify([small?1:0,snapshot?.pose||null,snapshot?.visibility||null,atts]);
   }
   function renderPoseThumbnailSvg(snapshot,thumbId,small=false){
     const pose=snapshot?.pose||C.base,visibility=snapshot?.visibility||C.defaultVisibility(),attachments=(snapshot?.attachments||[]).filter(item=>item.visible!==false);
-    const rig=C.rig(pose),visPts=Object.entries(rig).filter(([id])=>visibility[id]!==false).map(([,pt])=>pt),pts=visPts.length?visPts:Object.values(rig);
+    const pts=visibleRigPoints(pose,visibility);
     let minX=Math.min(...pts.map(p=>p.x))-24,maxX=Math.max(...pts.map(p=>p.x))+24,minY=Math.min(...pts.map(p=>p.y))-32,maxY=Math.max(...pts.map(p=>p.y))+14;
     for(const att of attachments){
       const w=weaponWorld(att,pose);if(!w)continue;
@@ -1267,7 +1430,9 @@
       }
       poseThumbCache.set(key,cached);
     }
-    return cached.cloneNode(true);
+    const clone=cached.cloneNode(true);
+    isolateSvgIds(clone);
+    return clone;
   }
   function renderFramePoseTree(){
     const popup=q('frame-pose-picker');if(popup.hidden)return;
@@ -1676,18 +1841,24 @@
     let engagePos={progress:!hasStartup&&firstStrike?defaultStrikeAnchor:0,lateral:0,vertical:0};
     let prevEnd=null;
 
+    const authoredPosOf=data=>{
+      if(data?.rootMotion&&data.rootMotion.mode&&data.rootMotion.mode!=='none'){
+        return {progress:Number(data.rootMotion.progress)||0,lateral:Number(data.rootMotion.lateral)||0,vertical:Number(data.rootMotion.vertical)||0};
+      }
+      return {...C.normalizeKeyframePosition(data?.position)};
+    };
     const evalStagePos=(st,t,data)=>{
       if(st.kind.startsWith('stance'))return {progress:0,lateral:0,vertical:0};
-      if(st.kind==='startup')return {...C.normalizeKeyframePosition(data.position)};
+      if(st.kind==='startup')return authoredPosOf(data);
       if(st.kind==='strike'){
         const role=activeRoleValue(st.action);
-        const pos=C.normalizeKeyframePosition(data.position);
+        const pos=authoredPosOf(data);
         if(role==='full')return pos;
-        return {progress:engagePos.progress+pos.progress,lateral:engagePos.lateral+pos.lateral,vertical:engagePos.vertical+pos.vertical};
+        return {progress:engagePos.progress+pos.progress,lateral:engagePos.lateral+pos.lateral,vertical:pos.vertical};
       }
       if(st.kind==='recovery'){
         const firstAuthored=C.normalizeKeyframePosition(st.action.timeline.frames[0]?.position);
-        const curAuthored=C.normalizeKeyframePosition(data.position);
+        const curAuthored=authoredPosOf(data);
         const p=st.durationMs>0?C.clamp(t/st.durationMs,0,1):1;
         const smooth=p*p*(3-2*p);
         return {
@@ -1896,8 +2067,9 @@
     const role=category==='active'&&activeRoles.includes(answer.values.activeRole)?answer.values.activeRole:'full';
     if(category==='active'&&['startup','recovery'].includes(role)&&(state.lib.timeline.markers||[]).some(m=>m.kind==='impact')){notice('起手与收招片段不能包含攻击点，请先删除攻击点或选择完整/攻击类型',true);return false;}
     stop();try{if(state.timeDirty)record();}catch(error){notice(error.message,true);return false;}
+    const sourceAction=activeTimelineAction();
     const copyWeapons=C.normalizeActionWeaponCategories?C.normalizeActionWeaponCategories(sourceAction?.weaponCategories):[];
-    history();const timeline=C.upgradeTimeline(C.copy(state.lib.timeline)),id=uid('timeline'),sourceAction=activeTimelineAction();timeline.name=name;let entry={id,name,category,parentId:sourceAction?.parentId??null,...(category==='active'&&role!=='full'?{activeRole:role}:{}),reactionRegion:sourceAction?.reactionRegion,...(copyWeapons.length?{weaponCategories:copyWeapons}:{}),timeline:C.copy(timeline)};if(category==='hit')entry=C.normalizeHitReactionAction(entry);else if(category==='dodge'||category==='parry'){if(!C.HIT_REGIONS.includes(entry.reactionRegion))delete entry.reactionRegion;}else delete entry.reactionRegion;
+    history();const timeline=C.upgradeTimeline(C.copy(state.lib.timeline)),id=uid('timeline');timeline.name=name;let entry={id,name,category,parentId:sourceAction?.parentId??null,...(category==='active'&&role!=='full'?{activeRole:role}:{}),reactionRegion:sourceAction?.reactionRegion,...(copyWeapons.length?{weaponCategories:copyWeapons}:{}),timeline:C.copy(timeline)};if(category==='hit')entry=C.normalizeHitReactionAction(entry);else if(category==='dodge'||category==='parry'){if(!C.HIT_REGIONS.includes(entry.reactionRegion))delete entry.reactionRegion;}else delete entry.reactionRegion;
     state.lib.timeline=C.copy(entry.timeline);state.lib.timelineActions=[entry,...actions];state.timelineActionId=id;state.lib.activeTimelineId=id;
     changed('已另存为动作“'+name+'”');return flush();
   }
@@ -1911,7 +2083,8 @@
     const name=String(answer.values.name||'').trim();if(!name){notice('动作名称不能为空',true);return false;}
     const category=String(answer.values.category||'');if(!validActionCategory(category)){notice('请选择动作类别',true);return false;}
     const role=category==='active'&&activeRoles.includes(answer.values.activeRole)?answer.values.activeRole:undefined;
-    if(category==='active'&&['startup','recovery'].includes(role)&&(action.timeline?.markers||[]).some(m=>m.kind==='impact')){notice('起手与收招片段不能包含攻击点，请先删除攻击点',true);return false;}
+    const activeMarkers=action.id===state.timelineActionId?(state.lib.timeline?.markers||[]):(action.timeline?.markers||[]);
+    if(category==='active'&&['startup','recovery'].includes(role)&&activeMarkers.some(m=>m.kind==='impact')){notice('起手与收招片段不能包含攻击点，请先删除攻击点',true);return false;}
     if(name===action.name&&category===action.category&&role===action.activeRole)return true;
     history();action.name=name;action.category=category;action.timeline.name=name;
     if(category==='active'){if(role&&role!=='full')action.activeRole=role;else delete action.activeRole;}else delete action.activeRole;
@@ -1922,7 +2095,16 @@
       else delete action.reactionRegion;
       action.timeline.frames.forEach(frame=>delete frame.systemKey);
     }
-    if(action.id===state.timelineActionId){state.lib.timeline=C.copy(action.timeline);state.time=Math.min(state.time,state.lib.timeline.duration);}
+    if(action.id===state.timelineActionId){
+      state.lib.timeline.name=name;
+      if(category==='hit'){
+        const norm=C.normalizeHitReactionAction({...action,timeline:C.copy(state.lib.timeline)});
+        state.lib.timeline=C.copy(norm.timeline);
+      }else{
+        (state.lib.timeline.frames||[]).forEach(frame=>delete frame.systemKey);
+      }
+      state.time=Math.min(state.time,state.lib.timeline.duration);
+    }
     changed('动作已重命名为“'+name+'”');return flush();
   }
   function createTimelineAction(name,category,activeRole='full',customDuration=null){
@@ -1940,7 +2122,7 @@
     const id=uid('timeline');
     let entry={id,name,category,parentId,...(category==='active'&&role!=='full'?{activeRole:role}:{}),timeline:C.copy(timeline)};
     if(category==='hit')entry=C.normalizeHitReactionAction(entry);
-    state.lib.timeline=C.copy(entry.timeline);state.lib.timelineActions=[entry,...(state.lib.timelineActions||[])].slice(0,MAX_ACTIONS);state.timelineActionId=id;state.lib.activeTimelineId=id;state.timelineEffectId=null;state.time=0;state.timeDirty=false;state.sampledAttachmentTransforms=null;clearFramePosePreview();Object.assign(state.lib.draft,C.copy(source));
+    state.lib.timeline=C.copy(entry.timeline);state.lib.timelineActions=[entry,...(state.lib.timelineActions||[])].slice(0,MAX_ACTIONS);state.timelineActionId=id;state.lib.activeTimelineId=id;state.timelineEffectId=null;clearTimelineSelectionAndLoop();state.time=0;state.timeDirty=false;state.sampledAttachmentTransforms=null;clearFramePosePreview();Object.assign(state.lib.draft,C.copy(source));
     changed(`已新建${actionSystemLabel(entry)}“${name}”（${entry.timeline.duration} ms）`);
   }
   async function requestCreateTimelineAction(){
@@ -1967,7 +2149,7 @@
       const answer=await modal('当前动作尚未保存','<p>切换动作会放弃当前动作自上次保存后的修改。</p>',[{value:'save',label:'保存后切换',primary:true},{value:'discard',label:'放弃修改'},cancel]);
       if(answer.result==='save'){if(!await saveTimelineAction())return false;}else if(answer.result!=='discard')return false;
     }
-    history();const timeline=C.upgradeTimeline(action.timeline);state.lib.timeline=timeline;state.lib.activeTimelineId=id;state.timelineActionId=id;state.timelineEffectId=null;state.time=0;state.timeDirty=false;state.sampledAttachmentTransforms=null;clearFramePosePreview();Object.assign(state.lib.draft,C.copy(timeline.frames[0]));changed('已切换动作“'+action.name+'”');return true;
+    history();const timeline=C.upgradeTimeline(action.timeline);state.lib.timeline=timeline;state.lib.activeTimelineId=id;state.timelineActionId=id;state.timelineEffectId=null;clearTimelineSelectionAndLoop();state.time=0;state.timeDirty=false;state.sampledAttachmentTransforms=null;clearFramePosePreview();const firstFrame=timeline.frames[0];if(firstFrame)Object.assign(state.lib.draft,C.copy({pose:firstFrame.pose,visibility:firstFrame.visibility,attachments:firstFrame.attachments||[]}));changed('已切换动作“'+action.name+'”');return true;
   }
   function setActionPickerOpen(open,restoreFocus=false){
     const popup=q('action-picker'),toggle=q('action-picker-toggle'),workspace=q('timeline-workspace'),collapseBtn=q('action-sidebar-collapse');
@@ -2021,10 +2203,11 @@
       const role=category==='active'&&activeRoles.includes(answer.values.activeRole)?answer.values.activeRole:'full';
       const prevRole=activeRoleValue(action);
       if(category!==action.category||(category==='active'&&role!==prevRole)){
-        if(category==='active'&&(role==='startup'||role==='recovery')&&(action.timeline?.markers||[]).some(m=>m.kind==='impact')){
+        const checkMarkers=id===state.timelineActionId?(state.lib.timeline?.markers||[]):(action.timeline?.markers||[]);
+        if(category==='active'&&(role==='startup'||role==='recovery')&&checkMarkers.some(m=>m.kind==='impact')){
           notice('起手与收招片段不允许包含攻击点，请先删除该动作中的攻击点',true);return;
         }
-        apply([{type:'timeline.action.category',id,category,...(category==='active'?{activeRole:role}:{})}],'动作类型已设为“'+(category==='active'?`${actionCategoryLabel(category)} · ${activeRoleLabel(role)}`:actionCategoryLabel(category))+'”');await flush();
+        apply([{type:'timeline.action.category',id,category,preserveWorkingTimeline:true,...(category==='active'?{activeRole:role}:{})}],'动作类型已设为“'+(category==='active'?`${actionCategoryLabel(category)} · ${activeRoleLabels[role]||role}`:actionCategoryLabel(category))+'”');await flush();
       }
     }else if(choice.result==='rename'){
       const promise=modal('重命名动作',`<label>动作名称<input name="name" maxlength="80" required value="${esc(action.name)}"></label><label>系统类别<select name="category" required>${actionCategoryOptions(action.category)}</select></label><label data-modal-active-role-wrap${action.category==='active'?'':' hidden'}>时间轴类型<select name="activeRole">${activeRoleOptions(activeRoleValue(action))}</select></label>${actionCategoryMigrationHint(action)}`,[{value:'rename',label:'保存名称',primary:true},cancel]);
@@ -2033,13 +2216,31 @@
       if(answer.result!=='rename')return;const name=String(answer.values.name||'').trim(),category=String(answer.values.category||'');if(!name){notice('动作名称不能为空',true);return;}if(!validActionCategory(category)){notice('请选择动作类别',true);return;}
       const role=category==='active'&&activeRoles.includes(answer.values.activeRole)?answer.values.activeRole:'full';
       const prevRole=activeRoleValue(action);
-      if(category==='active'&&(role==='startup'||role==='recovery')&&(action.timeline?.markers||[]).some(m=>m.kind==='impact')){
+      const checkMarkers=id===state.timelineActionId?(state.lib.timeline?.markers||[]):(action.timeline?.markers||[]);
+      if(category==='active'&&(role==='startup'||role==='recovery')&&checkMarkers.some(m=>m.kind==='impact')){
         notice('起手与收招片段不允许包含攻击点，请先删除该动作中的攻击点',true);return;
       }
       if(name!==action.name||category!==action.category||(category==='active'&&role!==prevRole)){
         history();action.name=name;action.category=category;
         if(category==='active'&&role!=='full')action.activeRole=role;else delete action.activeRole;
-        action.timeline.name=name;if(action.id===state.timelineActionId)state.lib.timeline.name=name;changed('动作已更新为“'+name+'”');await flush();
+        action.timeline.name=name;
+        if(category==='hit')Object.assign(action,C.normalizeHitReactionAction(action));
+        else{
+          delete action.reactionProfile;
+          if(category==='dodge'||category==='parry'){if(!C.HIT_REGIONS.includes(action.reactionRegion))delete action.reactionRegion;}
+          else delete action.reactionRegion;
+          (action.timeline.frames||[]).forEach(frame=>delete frame.systemKey);
+        }
+        if(action.id===state.timelineActionId){
+          state.lib.timeline.name=name;
+          if(category==='hit'){
+            const norm=C.normalizeHitReactionAction({...action,timeline:C.copy(state.lib.timeline)});
+            state.lib.timeline=C.copy(norm.timeline);
+          }else{
+            (state.lib.timeline.frames||[]).forEach(frame=>delete frame.systemKey);
+          }
+        }
+        changed('动作已更新为“'+name+'”');await flush();
       }
     }else if(choice.result==='delete'){
       if((state.lib.timelineActions||[]).length<=1){notice('至少保留一个动作',true);return;}
@@ -2047,7 +2248,7 @@
       const answer=await modal('删除动作',`<p>删除动作“${esc(action.name)}”？可用撤销恢复。${dirty?'当前动作的未保存修改也会被放弃。':''}</p>`,[{value:'delete',label:'删除动作',primary:true},cancel]);
       if(answer.result!=='delete')return;
       history();state.lib=C.applyOperations(state.lib,[{type:'timeline.action.delete',id}]);
-      if(active){state.timelineActionId=state.lib.activeTimelineId;state.time=0;state.timeDirty=false;state.sampledAttachmentTransforms=null;clearFramePosePreview();Object.assign(state.lib.draft,C.copy(state.lib.timeline.frames[0]));}
+      if(active){state.timelineActionId=state.lib.activeTimelineId;state.time=0;state.timeDirty=false;state.sampledAttachmentTransforms=null;clearFramePosePreview();const f0=state.lib.timeline.frames[0];if(f0)Object.assign(state.lib.draft,C.copy({pose:f0.pose,visibility:f0.visibility,attachments:f0.attachments||[]}));}
       changed('已删除动作“'+action.name+'”');
     }
   }
@@ -2131,12 +2332,21 @@
     const pct=Math.round(session.frameU/C.TIMELINE_BASIS*100);
     const findTargetFrame=()=>(state.lib.timeline.frames||[]).find(f=>(session.frameId&&f.id===session.frameId)||f.u===session.frameU)||null;
     let returnNotice='';
+    const restoreSafePreviousDraft=prevDraft=>{
+      if(!prevDraft)return false;
+      const safe=C.copy(prevDraft);
+      if(safe.sourceId&&!state.lib.nodes.some(n=>n.id===safe.sourceId&&n.type==='pose'))safe.sourceId=null;
+      if(safe.parentId&&!state.lib.nodes.some(n=>n.id===safe.parentId&&n.type==='group'))safe.parentId=null;
+      state.lib.draft=safe;
+      state.selected=safe.sourceId;
+      return true;
+    };
     if(!session.isIndependent||d.sourceId){
       const ok=await savePose(false);
       if(!ok)return;
       const savedNode=poseNodeFor(state.lib.draft.sourceId);
       const targetFrame=findTargetFrame();
-      if(session.isIndependent&&savedNode&&targetFrame){
+      if(savedNode&&targetFrame&&(session.isIndependent||session.relinkedPoseId===savedNode.id||savedNode.id!==session.poseId)){
         history();
         targetFrame.poseId=savedNode.id;
         targetFrame.pose=C.copy(savedNode.snapshot.pose);
@@ -2156,15 +2366,12 @@
         targetFrame.poseId=null;
         invalidateTimelineSample();
       }
-      if(session.previousDraft){
-        state.lib.draft=C.copy(session.previousDraft);
-        state.selected=state.lib.draft.sourceId;
-      }
+      restoreSafePreviousDraft(session.previousDraft);
       returnNotice=`已将修改写回第 ${pct}% 独立关键帧并返回时间轴`;
     }
     state.keyframeEditSession=null;
     setViewMode('timeline');
-    const targetTime=C.clamp(Math.round(session.frameU/state.lib.timeline.timeBasis*state.lib.timeline.duration),0,state.lib.timeline.duration);
+    const targetTime=C.clamp(session.frameU/state.lib.timeline.timeBasis*state.lib.timeline.duration,0,state.lib.timeline.duration);
     state.time=targetTime;
     invalidateTimelineSample();
     applySampledPose(sampleTimeline(state.time));
@@ -2177,8 +2384,11 @@
     if(!session)return;
     stop();
     if(session.previousDraft){
-      state.lib.draft=C.copy(session.previousDraft);
-      state.selected=state.lib.draft.sourceId;
+      const safe=C.copy(session.previousDraft);
+      if(safe.sourceId&&!state.lib.nodes.some(n=>n.id===safe.sourceId&&n.type==='pose'))safe.sourceId=null;
+      if(safe.parentId&&!state.lib.nodes.some(n=>n.id===safe.parentId&&n.type==='group'))safe.parentId=null;
+      state.lib.draft=safe;
+      state.selected=safe.sourceId;
     }else if(!session.isIndependent&&poseNodeFor(session.poseId)){
       const node=poseNodeFor(session.poseId);
       state.lib.draft={...C.copy(node.snapshot),name:node.name,parentId:node.parentId,sourceId:node.id};
@@ -2191,32 +2401,54 @@
     state.timeDirty=false;
     state.sampledAttachmentTransforms=null;
     setViewMode('timeline');
-    state.time=C.clamp(Math.round(session.timeMs),0,state.lib.timeline.duration);
+    state.time=C.clamp(Number(session.timeMs)||0,0,state.lib.timeline.duration);
     invalidateTimelineSample();
     applySampledPose(sampleTimeline(state.time));
+    state.generation++;schedule();
     render();
     notice('已放弃本次修改并返回时间轴');
   }
   function setViewMode(mode){
     const nextMode=mode==='timeline'?'timeline':'skeleton';
     if(nextMode!==state.viewMode&&state.playing){if(state.turn)stop();else pauseTimelinePlayback('');}
-    if(nextMode==='timeline'){state.weaponDrag=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;state.keyframeEditSession=null;}
-    if(nextMode==='timeline'&&state.viewMode!=='timeline')state.poseDraftBeforePreview=C.copy(state.lib.draft);
+    if(nextMode==='timeline'){
+      if(state.keyframeEditSession&&state.viewMode==='skeleton'){
+        const s=state.keyframeEditSession;
+        if(s.previousDraft){
+          const safe=C.copy(s.previousDraft);
+          if(safe.sourceId&&!state.lib.nodes.some(n=>n.id===safe.sourceId&&n.type==='pose'))safe.sourceId=null;
+          if(safe.parentId&&!state.lib.nodes.some(n=>n.id===safe.parentId&&n.type==='group'))safe.parentId=null;
+          state.lib.draft=safe;
+          state.selected=safe.sourceId;
+        }
+      }
+      state.weaponDrag=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;
+      state.effectGradientDrawMode=false;state.effectGradientDrag=null;
+      state.keyframeEditSession=null;
+    }
+    if(nextMode==='timeline'&&state.viewMode!=='timeline'){
+      state.poseDraftBeforePreview=C.copy(state.lib.draft);
+      state.timeDirty=false;
+      applySampledPose(sampleTimeline(state.time));
+    }
     if(nextMode==='skeleton'&&state.viewMode==='timeline'&&state.poseDraftBeforePreview){
       state.lib.draft=state.poseDraftBeforePreview;
       state.poseDraftBeforePreview=null;
       state.sampledAttachmentTransforms=null;
+      state.timeDirty=false;
     }
     if(nextMode!=='skeleton')clearSocketFlash();
     if(nextMode!==state.viewMode&&!q('frame-pose-picker').hidden)setFramePosePickerOpen(false);
     if(nextMode!==state.viewMode&&!q('tl-effect-library').hidden)setTimelineEffectLibraryOpen(false);
+    if(nextMode!==state.viewMode&&q('weapon-gallery')&&!q('weapon-gallery').hidden)setWeaponGalleryOpen(false);
+    if(nextMode!=='skeleton'){state.spacePanning=false;svg.classList.remove('sf-stage-pan-ready');}
     state.viewMode=nextMode;
     q('skeleton-view').hidden=state.viewMode!=='skeleton';q('timeline-view').hidden=state.viewMode!=='timeline';
     q('pose-actions').hidden=state.viewMode!=='skeleton';q('timeline-actions').hidden=state.viewMode!=='timeline';
     q('view-skeleton').classList.toggle('sf-active',state.viewMode==='skeleton');q('view-timeline').classList.toggle('sf-active',state.viewMode==='timeline');
     q('view-skeleton').setAttribute('aria-selected',String(state.viewMode==='skeleton'));
     q('view-timeline').setAttribute('aria-selected',String(state.viewMode==='timeline'));
-    render();
+    render({forceAll:true});
     if(state.viewMode==='timeline')requestAnimationFrame(drawTimelinePreview);
     else requestAnimationFrame(()=>{const rect=svg.getBoundingClientRect();if(rect.width){state.width=Math.max(240,rect.width);state.height=Math.max(300,rect.height);draw();}});
   }
@@ -2229,7 +2461,22 @@
     q('timeline-view').querySelector('.sf-timeline-preview-layout').classList.toggle('sf-reference-open',open);
     requestAnimationFrame(drawTimelinePreview);
   }
-  function render(){renderTree();renderLayers();renderWeapons();renderFrames();renderTimelineEffectInspector();if(!q('tl-effect-library').hidden)renderTimelineEffectLibrary();renderReferences();renderFramePoses();renderTimelineActions();renderReferenceActions();syncInputs();syncNodeFocus();if(state.viewMode==='timeline')drawTimelinePreview();else draw();syncStatus();}
+  let initialDomRendered=false;
+  function render(options={}){
+    const all=!state.ready||!initialDomRendered||options.forceAll===true;
+    if(state.ready)initialDomRendered=true;
+    renderWeapons();
+    if(all||state.viewMode==='skeleton'){
+      renderTree();renderLayers();renderReferences();
+    }
+    if(all||state.viewMode==='timeline'){
+      renderFrames();renderTimelineEffectInspector();renderFramePoses();renderTimelineActions();renderReferenceActions();
+    }
+    if(!q('tl-effect-library').hidden)renderTimelineEffectLibrary();
+    syncInputs();syncNodeFocus();
+    if(state.viewMode==='timeline')drawTimelinePreview();else draw();
+    syncStatus();
+  }
   function setInput(id,value){if(document.activeElement!==q(id))q(id).value=String(value);}
   function syncInputs(){const p=current(),d=state.lib.draft,tl=state.lib.timeline,isTorso=state.bone==='torso',chain=isTorso?null:C.chains[C.defs[state.bone].chain],segment=segmentAt(),sampled=sampleTimeline(state.time),motion=sampled.rootMotion||C.rootMotionAt(tl,timelineU()),exact=exactFrameAt(),position=exact?framePosition(exact):sampled.position;
     const fullYaw=state.lib.editor?.allowFullYaw===true;
@@ -2247,8 +2494,18 @@
     syncReferencePosePicker();
     const yawLabel=Math.abs(p.yaw)>=172?'背面':p.yaw<-98?'左后侧':p.yaw<-82?'左侧面':p.yaw>98?'右后侧':p.yaw>82?'右侧面':Math.abs(p.yaw)<8?'正面':p.yaw<0?'左前侧':'右前侧';
     q('facing-value').textContent=yawLabel+' · '+Math.round(p.yaw)+'°';
-    const hitReaction=activeTimelineAction()?.category==='hit',playbackEnd=Math.round(timelinePlaybackEnd());setInput('duration',tl.duration);q('playback-speed').querySelectorAll('[data-playback-speed]').forEach(button=>{const active=Math.abs(Number(button.dataset.playbackSpeed)-(state.previewSpeed||1))<1e-7;button.setAttribute('aria-pressed',String(active));button.classList.toggle('sf-active',active);button.disabled=state.playing;});q('time').max=String(tl.duration);setInput('time',Math.round(state.time));q('time-value').textContent=`${Math.round(state.time)} / ${tl.duration} ms · ${Math.round(timelineU()/tl.timeBasis*100)}%`+(playbackEnd!==tl.duration?` (末帧 ${playbackEnd}ms)`:'')+(hitReaction?' · 固定':'');
-    const transition=segment.a?.transition||C.normalizeTransition();q('transition').value=transition.type;
+    const hitReaction=activeTimelineAction()?.category==='hit',playbackEnd=Math.round(timelinePlaybackEnd());setInput('duration',tl.duration);if(q('duration-mode')){q('duration-mode').value=state.durationMode||'scale';q('duration-mode').disabled=state.playing||hitReaction;}if(q('loop-default')){q('loop-default').checked=tl.playback?.loop==='loop';q('loop-default').disabled=state.playing||state.blocked||hitReaction;}q('playback-speed').querySelectorAll('[data-playback-speed]').forEach(button=>{const active=Math.abs(Number(button.dataset.playbackSpeed)-(state.previewSpeed||1))<1e-7;button.setAttribute('aria-pressed',String(active));button.classList.toggle('sf-active',active);button.disabled=!state.ready||state.blocked;});q('time').max=String(tl.duration);setInput('time',Math.round(state.time));q('time-value').textContent=`${Math.round(state.time)} / ${tl.duration} ms · ${Math.round(timelineU()/tl.timeBasis*100)}%`+(playbackEnd!==tl.duration?` (末帧 ${playbackEnd}ms)`:'')+(hitReaction?' · 固定':'');
+    const transition=C.normalizeTransition(segment.a?.transition);q('transition').value=transition.type;
+    const strPct=Math.round((transition.strength??1)*100);
+    if(q('transition-strength')){setInput('transition-strength',strPct);q('transition-strength').disabled=state.playing||!segment.hasNext||transition.type==='linear'||transition.type==='hold';}
+    if(q('transition-strength-val'))q('transition-strength-val').textContent=strPct+'%';
+    renderTransitionCurve(transition);
+    const hasA=Number.isFinite(state.loopRange?.startU),hasB=Number.isFinite(state.loopRange?.endU);
+    if(q('loop-set-a')){q('loop-set-a').classList.toggle('sf-active',hasA);q('loop-set-a').textContent=hasA?`A:${Math.round(state.loopRange.startU/tl.timeBasis*100)}%`:'设A';}
+    if(q('loop-set-b')){q('loop-set-b').classList.toggle('sf-active',hasB);q('loop-set-b').textContent=hasB?`B:${Math.round(state.loopRange.endU/tl.timeBasis*100)}%`:'设B';}
+    if(q('loop-clear-ab'))q('loop-clear-ab').hidden=!hasA&&!hasB;
+    if(q('preview-next'))q('preview-next').checked=state.previewNextKeyframe===true;
+    if(q('preview-outcome'))q('preview-outcome').value=state.previewOutcome||'none';
     if(q('jump-start'))q('jump-start').disabled=state.playing||state.time<=0;
     const refAction=selectedReferenceAction();
     if(q('apply-ref-last-pose')){
@@ -2263,6 +2520,13 @@
     const timelinePlaying=state.playing&&!state.turn,loopEnabled=tl.playback?.loop==='loop',loopPlaying=timelinePlaying&&state.playbackMode==='loop';q('play-icon').innerHTML=playIcon(timelinePlaying);q('play').setAttribute('aria-label',timelinePlaying?'暂停':'播放');q('play').title=timelinePlaying?'暂停（空格）':'播放（空格）';q('loop').classList.toggle('sf-active',loopEnabled);q('loop').setAttribute('aria-pressed',String(loopEnabled));q('loop').setAttribute('aria-label',loopPlaying?'循环播放：暂停':loopEnabled?'循环播放：播放':'循环播放：开始');q('loop').title=loopPlaying?'循环播放：暂停':loopEnabled?'循环播放：播放':'循环播放：开始';q('turn').textContent=state.turn?'停止转身':(fullYaw?'预览 360° 转身':'预览 180° 转身');
     const previous=keyframeTarget(-1),next=keyframeTarget(1);q('prev-frame').disabled=state.playing||previous===null;q('next-frame').disabled=state.playing||next===null;
     for(const id of ['facing','angle','length','bend','curve','curve-natural','bone','record','duration','flip','transition','motion-mode','motion-progress','motion-lateral','motion-vertical','record-motion','marker-name','marker-kind','add-marker','frame-pose','frame-progress','frame-lateral','frame-vertical','record-frame-position'])q(id).disabled=state.playing;
+    q('length').disabled=state.playing||state.lockBoneLengths;
+    if(q('all-joints'))q('all-joints').checked=state.alwaysShowJoints;
+    if(q('lock-lengths'))q('lock-lengths').checked=state.lockBoneLengths;
+    if(q('fk-mode')){q('fk-mode').classList.toggle('sf-active',state.fkMode);q('fk-mode').setAttribute('aria-pressed',String(state.fkMode));q('fk-mode').disabled=state.playing||state.blocked;}
+    if(q('pin-left-foot')){q('pin-left-foot').classList.toggle('sf-active',state.pinLeftFoot);q('pin-left-foot').setAttribute('aria-pressed',String(state.pinLeftFoot));q('pin-left-foot').disabled=state.playing||state.blocked;}
+    if(q('pin-right-foot')){q('pin-right-foot').classList.toggle('sf-active',state.pinRightFoot);q('pin-right-foot').setAttribute('aria-pressed',String(state.pinRightFoot));q('pin-right-foot').disabled=state.playing||state.blocked;}
+    for(const id of ['reset-bone-len','reset-all-lens','reset-root'])if(q(id))q(id).disabled=state.playing||state.blocked;
     q('duration').disabled=state.playing||hitReaction;
     q('bend').disabled=state.playing||isTorso;q('flip').disabled=state.playing||isTorso;
     q('frame-pose').disabled=state.playing||!exact;q('frame-pose-picker-toggle').disabled=state.playing||!exact;q('record-frame-position').disabled=state.playing||!exact;
@@ -2339,6 +2603,16 @@
       if(node.localName==='style')scopeStyle(node);
     }
   }
+  const parsedSvgTemplateCache=new Map();
+  function parsedSvgTemplate(svgText){
+    if(!svgText)return null;
+    if(parsedSvgTemplateCache.has(svgText))return parsedSvgTemplateCache.get(svgText);
+    const parsed=new DOMParser().parseFromString(svgText,'image/svg+xml'),source=parsed.documentElement;
+    if(!source||source.localName!=='svg')return null;
+    if(parsedSvgTemplateCache.size>250)parsedSvgTemplateCache.clear();
+    parsedSvgTemplateCache.set(svgText,source);
+    return source;
+  }
   function weaponSvgNode(attachment,worldValue,map,scaleFactor=1,extraClass=''){
     const effect=attachmentKind(attachment)==='effect',asset=state.assets[attachment.assetId],group=el('g',{class:`${effect?'sf-effect':'sf-weapon'} ${extraClass}`.trim(),'data-weapon':attachment.id,'data-weapon-asset':attachment.assetId,'aria-label':attachment.name||(effect?'特效':'武器')}),point=map({x:worldValue.x,y:worldValue.y});
     if(effect){group.setAttribute('data-effect',attachment.id);group.setAttribute('opacity',String(C.clamp(Number(attachment.opacity??1),0,1)));}
@@ -2346,8 +2620,8 @@
     group.setAttribute('transform',`translate(${point.x} ${point.y}) rotate(${worldValue.rotation||0}) scale(${(worldValue.scaleX??1)*scaleFactor*flipX} ${(worldValue.scaleY??1)*scaleFactor*flipY})`);
     if(!asset?.svg){group.append(el('rect',{x:-35,y:-8,width:70,height:16,rx:5,class:'sf-weapon-missing'}));return group;}
     try{
-      const parsed=new DOMParser().parseFromString(asset.svg,'image/svg+xml'),source=parsed.documentElement;if(!source||source.localName!=='svg')throw new Error('SVG 根元素无效');
-      const viewBox=assetViewBox(asset),pivot=attachment.pivot||{x:.5,y:.5},localX=viewBox[0]-viewBox[2]*pivot.x,localY=viewBox[1]-viewBox[3]*pivot.y,copyRoot=document.importNode(source,true);copyRoot.setAttribute('x',String(localX));copyRoot.setAttribute('y',String(localY));copyRoot.setAttribute('width',String(viewBox[2]));copyRoot.setAttribute('height',String(viewBox[3]));copyRoot.setAttribute('overflow','visible');isolateSvgIds(copyRoot);
+      const source=parsedSvgTemplate(asset.svg);if(!source)throw new Error('SVG 根元素无效');
+      const viewBox=assetViewBox(asset),pivot=attachment.pivot||{x:.5,y:.5},localX=-viewBox[2]*pivot.x,localY=-viewBox[3]*pivot.y,copyRoot=document.importNode(source,true);copyRoot.setAttribute('x',String(localX));copyRoot.setAttribute('y',String(localY));copyRoot.setAttribute('width',String(viewBox[2]));copyRoot.setAttribute('height',String(viewBox[3]));copyRoot.setAttribute('overflow','visible');isolateSvgIds(copyRoot);
       if(effect&&attachment.gradient?.enabled){
         const id='sf-effect-alpha-'+(++renderedSvgSerial),gradientId=id+'-gradient',maskId=id+'-mask',start=attachment.gradient.start||{x:0,y:.5},end=attachment.gradient.end||{x:1,y:.5};
         const defs=el('defs'),linear=el('linearGradient',{id:gradientId,gradientUnits:'userSpaceOnUse',x1:localX+viewBox[2]*start.x,y1:localY+viewBox[3]*start.y,x2:localX+viewBox[2]*end.x,y2:localY+viewBox[3]*end.y});
@@ -2360,7 +2634,7 @@
     return group;
   }
   function weaponCorners(attachment,worldValue,scaleFactor=1){
-    const viewBox=assetViewBox(state.assets[attachment.assetId]),pivot=attachment.pivot||{x:.5,y:.5},localX=viewBox[0]-viewBox[2]*pivot.x,localY=viewBox[1]-viewBox[3]*pivot.y,local=[ [localX,localY],[localX+viewBox[2],localY],[localX+viewBox[2],localY+viewBox[3]],[localX,localY+viewBox[3]] ],angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=(worldValue.scaleX??1)*scaleFactor*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY??1)*scaleFactor*(attachment.flipY===true?-1:1);
+    const viewBox=assetViewBox(state.assets[attachment.assetId]),pivot=attachment.pivot||{x:.5,y:.5},localX=-viewBox[2]*pivot.x,localY=-viewBox[3]*pivot.y,local=[ [localX,localY],[localX+viewBox[2],localY],[localX+viewBox[2],localY+viewBox[3]],[localX,localY+viewBox[3]] ],angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=(worldValue.scaleX??1)*scaleFactor*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY??1)*scaleFactor*(attachment.flipY===true?-1:1);
     return local.map(([x,y])=>({x:worldValue.x+(x*sx)*cos-(y*sy)*sin,y:worldValue.y+(x*sx)*sin+(y*sy)*cos}));
   }
   function drawWeaponSelection(target,attachment,worldValue,map,scaleFactor=1){
@@ -2392,12 +2666,12 @@
     target.append(group);
   }
   function effectGradientWorldPoint(attachment,worldValue,point){
-    const box=assetViewBox(state.assets[attachment.assetId]),pivot=attachment.pivot||{x:.5,y:.5},localX=box[0]+box[2]*(point.x-pivot.x),localY=box[1]+box[3]*(point.y-pivot.y),angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=(worldValue.scaleX||1)*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY||1)*(attachment.flipY===true?-1:1);
+    const box=assetViewBox(state.assets[attachment.assetId]),pivot=attachment.pivot||{x:.5,y:.5},localX=box[2]*(point.x-pivot.x),localY=box[3]*(point.y-pivot.y),angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=(worldValue.scaleX||1)*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY||1)*(attachment.flipY===true?-1:1);
     return{x:worldValue.x+localX*sx*cos-localY*sy*sin,y:worldValue.y+localX*sx*sin+localY*sy*cos};
   }
   function effectGradientLocalPoint(attachment,worldValue,point){
     const box=assetViewBox(state.assets[attachment.assetId]),pivot=attachment.pivot||{x:.5,y:.5},angle=-C.rad(worldValue.rotation||0),dx=point.x-worldValue.x,dy=point.y-worldValue.y,sx=(worldValue.scaleX||1)*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY||1)*(attachment.flipY===true?-1:1);
-    return{x:C.clamp(((dx*Math.cos(angle)-dy*Math.sin(angle))/(sx||1)-box[0])/box[2]+pivot.x,0,1),y:C.clamp(((dx*Math.sin(angle)+dy*Math.cos(angle))/(sy||1)-box[1])/box[3]+pivot.y,0,1)};
+    return{x:C.clamp(((dx*Math.cos(angle)-dy*Math.sin(angle))/(sx||1))/box[2]+pivot.x,0,1),y:C.clamp(((dx*Math.sin(angle)+dy*Math.cos(angle))/(sy||1))/box[3]+pivot.y,0,1)};
   }
   function drawEffectGradientGuide(target,attachment,worldValue,map){
     if(!state.effectGradientDrawMode||selectedEffect()?.id!==attachment.id||!attachment.gradient?.enabled)return;
@@ -2418,20 +2692,39 @@
     return null;
   }
   function nodeVisible(kind,id){
+    if(state.lockBoneLengths&&kind==='stretch')return false;
+    if(state.alwaysShowJoints&&kind==='joint')return true;
     const focus=state.nodeFocus;if(!focus)return kind==='joint';
     if(focus.type==='bone')return kind==='stretch'||kind==='curve'?id===focus.id:focus.id==='torso'&&(id==='neck'||id==='hip')||C.handleDefs[id]?.bone===focus.id;
     if(focus.type==='head')return kind==='joint'&&id==='head';
     return (kind==='joint'&&(id==='neck'||id==='hip'))||((kind==='stretch'||kind==='curve')&&id==='torso');
   }
   function syncNodeFocus(){
-    const focus=state.nodeFocus,label=!focus?'全部关节点 · 点击节点显示相关控制':focus.type==='bone'?(C.labels[focus.id]+'相关节点 · 点击空白显示关节点'):focus.type==='head'?'头部相关节点 · 点击空白显示关节点':'躯干相关节点 · 点击空白显示关节点';
-    q('node-mode').textContent=label;q('node-mode').dataset.focus=focus?focus.type:'all';
+    const focus=state.nodeFocus,base=!focus?'全部关节点 · 点击节点显示相关控制':focus.type==='bone'?(C.labels[focus.id]+'相关节点 · 点击空白显示关节点'):focus.type==='head'?'头部相关节点 · 点击空白显示关节点':'躯干相关节点 · 点击空白显示关节点';
+    const tags=[];
+    if(state.fkMode)tags.push('纯 FK 旋转');
+    if(state.pinLeftFoot&&state.pinRightFoot)tags.push('双脚已钉');
+    else if(state.pinLeftFoot)tags.push('左脚已钉');
+    else if(state.pinRightFoot)tags.push('右脚已钉');
+    if(state.lockBoneLengths)tags.push('骨长锁定');
+    q('node-mode').textContent=tags.length?`${base} · [${tags.join(' / ')}]`:base;
+    q('node-mode').dataset.focus=focus?focus.type:'all';
+    svg.classList.toggle('sf-fk-active',state.fkMode);
   }
-  function fit(){if(state.drag)return;const points=[],floorY=C.groundY(state.lib,current()),reference=C.referenceSnapshot(state.lib,current(),floorY).pose;
-    // Include the reference bounds in both states so its switch never changes scale.
-    for(const p of [current(),...state.lib.timeline.frames.map(f=>f.pose),reference]){
+  function fit(){if(state.drag||state.sliderActive)return;const points=[],floorY=C.groundY(state.lib,current()),reference=C.referenceSnapshot(state.lib,current(),floorY).pose;
+    // In Skeleton Mode, fit only to the current pose, its attachments, and reference
+    // so unrelated timeline actions cannot shrink or shift the stage.
+    const poses=state.viewMode==='timeline'?[current(),...state.lib.timeline.frames.map(f=>f.pose),reference]:[current(),reference];
+    for(const p of poses){
       const j=C.rig(p);for(const [id,pt]of Object.entries(j)){const radius=Math.hypot(pt.x-p.x,pt.z)+(id==='head'?C.bodyProfile.headRadius+15:0),verticalPadding=id==='head'?C.bodyProfile.headRadius+3:22;points.push({x:p.x-radius,y:pt.y-verticalPadding},{x:p.x+radius,y:pt.y+verticalPadding});}
       for(const bone of ['torso',...C.boneKeys]){const g=C.curveGeometry(p,bone,j),radius=Math.hypot(g.control.x-p.x,g.control.z);points.push({x:p.x-radius,y:g.control.y},{x:p.x+radius,y:g.control.y});}
+    }
+    if(state.viewMode==='skeleton'){
+      for(const att of currentAttachments()){
+        if(att.visible===false)continue;
+        const w=weaponWorld(att);if(!w)continue;
+        for(const c of weaponCorners(att,w))points.push({x:c.x,y:c.y});
+      }
     }
     const bottom=Math.max(225,floorY+90,...points.map(p=>p.y+40)),top=Math.min(-145,...points.map(p=>p.y)),left=Math.min(-105,...points.map(p=>p.x)),right=Math.max(105,...points.map(p=>p.x));
     const topInset=root.querySelector('.sf-stage-tools').offsetHeight+16,bottomInset=q('stage-footer').offsetHeight+12;
@@ -2450,9 +2743,7 @@
     const offset=(axis,size)=>reset?0:C.clamp((anchor[axis]-size/2-(anchor[axis]-size/2-editor[axis==='x'?'zoomOffsetX':'zoomOffsetY']*size)*ratio)/size,-20,20);
     const patch={zoomPercent:zoom,zoomOffsetX:offset('x',state.width),zoomOffsetY:offset('y',state.height)};
     if(Object.keys(patch).every(key=>patch[key]===editor[key]))return;
-    if(!wheel||!state.wheelTimer)history();
-    if(wheel){clearTimeout(state.wheelTimer);state.wheelTimer=setTimeout(()=>{state.wheelTimer=0;},250);}
-    // View settings share the structured editor.update path; poses and keyframes stay intact.
+    // View zoom is navigation, not an edit; keep Undo/Redo stack intact.
     state.lib=C.applyOperations(state.lib,[{type:'editor.update',patch}]);state.generation++;schedule();draw();syncStatus();
   }
   svg.addEventListener('wheel',e=>{
@@ -2562,6 +2853,12 @@
           svg.append(badge);
         }
       }
+      for(const [footId,pinned,visKey] of [['la',state.pinLeftFoot,'ls'],['ra',state.pinRightFoot,'rs']]){
+        if(!pinned||!vis[visKey]||!j[footId])continue;
+        const fp=screen(j[footId]),gPin=el('g',{class:'sf-foot-pin-marker','data-foot-pin':footId,'pointer-events':'none'});
+        gPin.append(el('circle',{cx:fp.x,cy:fp.y,r:11.5,class:'sf-foot-pin-ring'}),el('polygon',{points:`${fp.x},${fp.y-16} ${fp.x+4},${fp.y-11} ${fp.x-4},${fp.y-11}`,class:'sf-foot-pin-tip'}));
+        svg.append(gPin);
+      }
     }
     if(state.arrow){const a=screen({x:p.x,y:floorY+28}),b=screen({x:p.x+78*Math.sin(C.rad(p.yaw)),y:floorY+28+36*Math.cos(C.rad(p.yaw))}),theta=Math.atan2(b.y-a.y,b.x-a.x),g=el('g',{class:'sf-facing-arrow','data-annotation':'facing'});
       g.append(el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y}));for(const sign of [-1,1])g.append(el('line',{x1:b.x,y1:b.y,x2:b.x-8*Math.cos(theta+sign*.45),y2:b.y-8*Math.sin(theta+sign*.45)}));const text=el('text',{x:(a.x+b.x)/2,y:Math.max(a.y,b.y)+20,'text-anchor':'middle'});text.textContent=Math.abs(p.yaw)>=172?'背面朝你':Math.abs(p.yaw)<8?'正面朝你':'正面朝向';g.append(text);svg.append(g);}
@@ -2604,20 +2901,56 @@
     timelineSvg.append(group);
     const label=el('text',{x:origin.x,y:60,'text-anchor':'middle',class:'sf-reference-action-label','pointer-events':'none'});label.textContent='参考动作 · '+action.name;timelineSvg.append(label);
   }
-  function buildEnemyReferenceMetrics({actorX,targetX,groundY,bodyHeight}){
-    const reference=targetBodyReference(),pose=reference.pose,visibility=reference.visibility,rig=C.rig(pose);
+  const reactionSamplerCache={id:null,source:null,sampler:null};
+  function reactionSamplerFor(action){
+    if(!action||!C.createTimelineSampler)return null;
+    if(reactionSamplerCache.id!==action.id||reactionSamplerCache.source!==action.timeline){
+      reactionSamplerCache.id=action.id;reactionSamplerCache.source=action.timeline;
+      reactionSamplerCache.sampler=C.createTimelineSampler(action.timeline);
+    }
+    return reactionSamplerCache.sampler;
+  }
+  function previewReactionForEnemy({actorX,targetX,groundY,bodyHeight,width}){
+    const outcome=state.previewOutcome;
+    if(!outcome||outcome==='none')return null;
+    const tl=state.lib.timeline,curU=timelineU();
+    const impacts=[...(tl.markers||[])].filter(m=>m.kind==='impact'&&m.u<=curU).sort((a,b)=>a.u-b.u);
+    const trigger=impacts.at(-1);
+    if(!trigger)return null;
+    const region=typeof C.attackPointRegion==='function'?C.attackPointRegion(trigger):'torso';
+    const candidates=(state.lib.timelineActions||[]).filter(a=>a.category===outcome&&a.timeline?.frames?.length);
+    if(!candidates.length)return null;
+    const picked=candidates.find(a=>a.reactionRegion===region)||candidates.find(a=>!a.reactionRegion)||candidates[0];
+    const sampler=reactionSamplerFor(picked);if(!sampler)return null;
+    const elapsedMs=Math.max(0,(curU-trigger.u)/tl.timeBasis*(tl.duration||1500));
+    const reactionEnd=Math.max(1,sampler.lastKeyframeTime());
+    if(elapsedMs>reactionEnd+250)return null;
+    const enemyFacing=actorX<=targetX?-1:1;
+    const sample=sampler.evaluateTimeline(C.clamp(elapsedMs,0,reactionEnd),{actorAnchor:{x:targetX,y:groundY},targetAnchor:{x:actorX,y:groundY},bodyHeight,actorFacing:enemyFacing,actorForward:{x:enemyFacing,y:0}});
+    const dx=actorX-targetX,pos=C.normalizeKeyframePosition(sample.position);
+    const rx=C.clamp(targetX+dx*pos.progress,14,width-14),ry=C.clamp(groundY-pos.vertical*bodyHeight,28,groundY+12);
+    return {action:picked,pose:sample.pose,visibility:sample.visibility,attachments:(sample.attachmentTransforms||[]).filter(a=>a.visible!==false),originX:rx,originY:ry,elapsedMs:Math.round(elapsedMs),label:`${picked.name} (${Math.round(Math.min(elapsedMs,reactionEnd))}ms)`};
+  }
+  function buildEnemyReferenceMetrics({actorX,targetX,groundY,bodyHeight,width=760}){
+    const reaction=previewReactionForEnemy({actorX,targetX,groundY,bodyHeight,width});
+    const reference=reaction?{pose:reaction.pose,visibility:reaction.visibility,attachments:reaction.attachments,label:reaction.label,isReaction:true}:targetBodyReference();
+    const pose=reference.pose,visibility=reference.visibility,rig=C.rig(pose);
     const visible=Object.entries(rig).filter(([id])=>visibility[id]!==false).map(([,v])=>v),bounds=visible.length?visible:Object.values(rig);
     const scale=previewCharacterScale(bodyHeight);
     const foot=C.footBottom(pose,visibility),nearSide=actorX<=targetX?-1:1,enemyFacing=nearSide;
-    const map=value=>({x:targetX+enemyFacing*(value.x-pose.x)*scale,y:groundY+(value.y-foot)*scale});
-    return {reference,pose,visibility,rig,bounds,scale,nearSide,enemyFacing,map};
+    const baseX=reaction?reaction.originX:targetX,baseY=reaction?reaction.originY:groundY;
+    const map=value=>({x:baseX+enemyFacing*(value.x-pose.x)*scale,y:baseY+(value.y-foot)*scale});
+    return {reference,pose,visibility,rig,bounds,scale,nearSide,enemyFacing,map,reaction};
   }
-  function appendEnemyReferenceSilhouette(group,{pose,visibility,rig,map,scale,enemyFacing,idPrefix,boneClass,headClass}){
+  function appendEnemyReferenceSilhouette(group,{pose,visibility,rig,map,scale,enemyFacing,idPrefix,boneClass,headClass,attachments=[]}){
     if(typeof C.renderSilhouetteSvg==='function'){
+      const slotNodes=attachments.length&&typeof C.groupAttachmentNodesByDepthSlot==='function'
+        ? C.groupAttachmentNodesByDepthSlot(pose,attachments,att=>att,att=>weaponSvgNode(att,att.world||weaponWorld(att,pose),map,scale,'sf-target-reaction-weapon'))
+        : null;
       C.renderSilhouetteSvg(el,{
         pose,visibility,map,scale,facing:enemyFacing,idPrefix,
         inkColor:'#ffe14b',lineColor:'rgba(22,16,6,0.55)',
-        boneClass,headClass
+        boneClass,headClass,...(slotNodes?{slotNodes}:{})
       }).forEach(node=>group.append(node));
     }else{
       for(const bone of ['torso',...C.boneKeys]){if(visibility[bone]===false)continue;const g=C.curveGeometry(pose,bone,rig),a=map(g.a),b=map(g.b),c=map(g.control);group.append(el('path',{d:`M ${a.x} ${a.y} Q ${c.x} ${c.y} ${b.x} ${b.y}`,class:boneClass}));}
@@ -2626,15 +2959,16 @@
   }
   function drawAttackPointAndTargetReference({frame,actorX,targetX,groundY,bodyHeight,targetBodyHeight,originX,originY,actorFacing,targetFacing,width,showTargetReference=false}){
     const marker=frame?attackPointMarkerForFrame(frame):null,point=attackPointOf(marker);
-    const metrics=buildEnemyReferenceMetrics({actorX,targetX,groundY,bodyHeight:targetBodyHeight||bodyHeight});
-    const {reference,pose,visibility,rig,bounds,scale,nearSide,enemyFacing,map}=metrics;
+    const metrics=buildEnemyReferenceMetrics({actorX,targetX,groundY,bodyHeight:targetBodyHeight||bodyHeight,width});
+    const {reference,pose,visibility,rig,bounds,scale,nearSide,enemyFacing,map,reaction}=metrics;
     const headTopY=visibility.head!==false?map(rig.head).y-C.bodyProfile.headRadius*(C.silhouetteProfile?.headScale??0.85)*scale:Infinity;
     const labelY=Math.min(headTopY,...bounds.map(value=>map(value).y));
-    if(!point&&!showTargetReference){
+    const reactionActive=Boolean(reaction);
+    if(!point&&!showTargetReference&&!reactionActive){
       const group=el('g',{class:'sf-ambient-enemy-dummy','data-ambient-enemy-b':'true','data-enemy-facing':String(enemyFacing),'aria-label':'敌方 B 站位参考小人','pointer-events':'none'});
       appendEnemyReferenceSilhouette(group,{pose,visibility,rig,map,scale,enemyFacing,idPrefix:'sf-tl-enemy-ref',boneClass:'sf-ambient-enemy-bone',headClass:'sf-ambient-enemy-head'});
       const label=el('text',{x:C.clamp(targetX,60,width-60),y:Math.max(24,labelY-12),'text-anchor':'middle',class:'sf-ambient-enemy-label'});
-      label.textContent='敌方 B 参考';group.append(label);
+      label.textContent=state.previewOutcome&&state.previewOutcome!=='none'?`敌方 B · 等待攻击点（${{hit:'受击',dodge:'闪避',parry:'招架'}[state.previewOutcome]||''}）`:'敌方 B 参考';group.append(label);
       timelineSvg.append(group);
       return;
     }
@@ -2646,8 +2980,8 @@
       const resolvedOrigin=C.impactOriginAt(state.lib.timeline,marker,context),resolvedPoint=C.impactPointAt(state.lib.timeline,marker,context);
       attackX=originX+resolvedPoint.x-resolvedOrigin.x;attackY=originY+resolvedPoint.y-resolvedOrigin.y;
     }
-    const group=el('g',{class:'sf-target-body-reference','data-reference-target':'true','data-enemy-facing':String(enemyFacing),'aria-label':'目标参考身体，非实际战斗目标','pointer-events':'none'});
-    appendEnemyReferenceSilhouette(group,{pose,visibility,rig,map,scale,enemyFacing,idPrefix:'sf-tl-enemy-target',boneClass:'sf-target-body-bone',headClass:'sf-target-body-head'});
+    const group=el('g',{class:'sf-target-body-reference'+(reactionActive?' sf-target-reaction-active':''),'data-reference-target':'true','data-enemy-facing':String(enemyFacing),'data-reaction-action':reaction?.action?.id||'','aria-label':'目标参考身体，非实际战斗目标','pointer-events':'none'});
+    appendEnemyReferenceSilhouette(group,{pose,visibility,rig,map,scale,enemyFacing,idPrefix:'sf-tl-enemy-target',boneClass:'sf-target-body-bone',headClass:'sf-target-body-head',attachments:reaction?.attachments||[]});
     let nearEdge=null,contourTop=Infinity,contourBottom=-Infinity;
     const quadraticExtremum=(start,control,end)=>{
       const denominator=start-2*control+end;
@@ -2675,9 +3009,9 @@
       contourTop=Math.min(contourTop,head.y-outerRadius);
       contourBottom=Math.max(contourBottom,head.y+outerRadius);
     }
-    if(point){
-      const label=el('text',{x:C.clamp(targetX,80,width-80),y:Math.max(24,labelY-12),'text-anchor':'middle',class:'sf-target-body-label'});
-      label.textContent='敌方 B 参考 · '+reference.label;group.append(label);
+    if(point||reactionActive){
+      const label=el('text',{x:C.clamp(reaction?reaction.originX:targetX,80,width-80),y:Math.max(24,labelY-12),'text-anchor':'middle',class:'sf-target-body-label'});
+      label.textContent=(reactionActive?'敌方 B 反应 · ':'敌方 B 参考 · ')+reference.label;group.append(label);
     }
     timelineSvg.append(group);
     if(point&&attackType==='melee'){
@@ -2699,8 +3033,14 @@
     pointLabel.textContent=attackLabel;timelineSvg.append(pointLabel);
   }
   function appendTimelineEffectsPreview(layer,context){
-    const samples=C.timelineEffectsAt(state.lib.timeline,timelineU()),size=context.bodyHeight/215;
-    for(const sample of samples){if(sample.layer!==layer)continue;const editingEnd=!state.playing&&sample.id===state.timelineEffectId&&Math.round(timelineU())===sample.endU,preview=editingEnd?{...sample,transform:sample.baseTransform,opacity:.42}:sample,asset=state.assets[sample.assetId],world=C.resolveTimelineEffectPosition(preview,context),attachment={id:sample.id,assetId:sample.assetId,kind:'effect',name:sample.name,pivot:asset?.pivot||{x:.5,y:.5},opacity:preview.opacity},node=weaponSvgNode(attachment,world,point=>point,size,'sf-tl-effect-canvas-item'+(editingEnd?' sf-tl-effect-edit-ghost':''));
+    const samples=C.timelineEffectsAt(state.lib.timeline,timelineU()),size=context.bodyHeight/215,outcomeFilter=state.previewOutcome&&state.previewOutcome!=='none'?state.previewOutcome:null;
+    for(const sample of samples){
+      if(sample.layer!==layer)continue;
+      if(outcomeFilter){
+        const cond=sample.condition?.outcome||'always';
+        if(cond!=='always'&&cond!==outcomeFilter)continue;
+      }
+      const editingEnd=!state.playing&&sample.id===state.timelineEffectId&&Math.round(timelineU())===sample.endU,preview=editingEnd?{...sample,transform:sample.baseTransform,opacity:.42}:sample,asset=state.assets[sample.assetId],world=C.resolveTimelineEffectPosition(preview,context),attachment={id:sample.id,assetId:sample.assetId,kind:'effect',name:sample.name,pivot:asset?.pivot||{x:.5,y:.5},opacity:preview.opacity},node=weaponSvgNode(attachment,world,point=>point,size,'sf-tl-effect-canvas-item'+(editingEnd?' sf-tl-effect-edit-ghost':''));
       node.dataset.tlEffectCanvas=sample.id;if(sample.id===state.timelineEffectId)node.classList.add('sf-selected');
       const corners=weaponCorners(attachment,world,size);timelineSvg.append(node);timelineSvg.append(el('polygon',{points:corners.map(point=>`${point.x},${point.y}`).join(' '),fill:'#fff',opacity:.001,'pointer-events':'all','data-tl-effect-canvas':sample.id,'aria-label':'拖动特效“'+sample.name+'”调整位置'}));
     }
@@ -2826,6 +3166,22 @@
       }
       timelineSvg.append(previousGroup);const previousTitle=el('text',{x:previousPoint.x,y:44,'text-anchor':'middle',class:'sf-previous-keyframe-label'});previousTitle.textContent='上一关键帧';timelineSvg.append(previousTitle);
     }
+    const nextFrame=exact?(frameIndex>=0&&frameIndex<state.lib.timeline.frames.length-1?state.lib.timeline.frames[frameIndex+1]:null):(segment.hasNext?segment.b:null);
+    if(state.previewNextKeyframe&&nextFrame){
+      const nextPose=C.copy(nextFrame.pose),nextVisibility=C.copy(nextFrame.visibility),nextScale=previewCharacterScale(bodyHeight),nextMotion=getTimelineSampler()?.rootMotionAt?.(nextFrame.u),nextPoint=rootMotionPreviewPoint(nextMotion,{actorX,targetX,groundY,bodyHeight,width,actorFacing})||pointForPosition(framePosition(nextFrame)),nextGroup=el('g',{class:'sf-next-keyframe-pose','data-next-keyframe':'true','data-next-frame-u':String(nextFrame.u),'aria-label':'下一关键帧姿势','pointer-events':'none'}),nextMap=point=>({x:nextPoint.x+actorFacing*(point.x-nextPose.x)*nextScale,y:nextPoint.y+(point.y-C.footBottom(nextPose,nextVisibility))*nextScale});
+      const nextAttachments=(nextFrame.attachments||[]).filter(a=>a.visible!==false);
+      if(typeof C.renderSilhouetteSvg==='function'&&typeof C.groupAttachmentNodesByDepthSlot==='function'){
+        const slotNodes=C.groupAttachmentNodesByDepthSlot(nextPose,nextAttachments,att=>att,att=>weaponSvgNode(att,C.attachmentWorldTransform(nextPose,att),nextMap,nextScale,'sf-next-keyframe-weapon'));
+        C.renderSilhouetteSvg(el,{
+          pose:nextPose,visibility:nextVisibility,map:nextMap,scale:nextScale,facing:actorFacing,
+          idPrefix:'sf-tl-next',skipLines:true,
+          palette:{left:'#f59e0b',right:'#f59e0b',center:'#f59e0b'},
+          boneClass:'sf-next-keyframe-bone',headClass:'sf-next-keyframe-head',slotNodes
+        }).forEach(node=>nextGroup.append(node));
+      }
+      timelineSvg.append(nextGroup);
+      const nextTitle=el('text',{x:nextPoint.x,y:58,'text-anchor':'middle',class:'sf-next-keyframe-label','pointer-events':'none'});nextTitle.textContent='下一关键帧';timelineSvg.append(nextTitle);
+    }
     timelineSvg.append(poseGroup);appendTimelineEffectsPreview('front',effectContext);
     drawTimelineEffectFirstFrameReference({actorX,targetX,groundY,bodyHeight,width,actorFacing,pointForPosition,effectContext});
     const poseTitle=el('text',{x:poseOriginX,y:28,'text-anchor':'middle',class:'sf-keyframe-pose-label'});poseTitle.textContent='当前关键帧姿势 · '+previewLabel;timelineSvg.append(poseTitle);
@@ -2858,20 +3214,33 @@
   function startTimelinePlayback(mode=null){
     clearFramePosePreview();if(state.timeDirty)record();invalidateTimelineSample();const tl=state.lib.timeline,endTime=timelinePlaybackEnd(),playMode=mode||state.playbackMode||(tl.playback?.loop==='loop'?'loop':'single');
     if(endTime<=0){state.time=0;syncInputs();drawTimelinePreview();notice('当前时间轴只有起始关键帧，没有可播放的过渡');return false;}
-    if(state.time>=endTime){state.time=0;applySampledPose(sampleTimeline(0));draw();drawTimelinePreview();}
-    state.playing=true;state.playbackMode=playMode;const speed=state.previewSpeed||1;let last=performance.now();
+    const getAbWindow=()=>{
+      const a=state.loopRange?.startU,b=state.loopRange?.endU;
+      if(Number.isFinite(a)&&Number.isFinite(b)&&b>a){
+        const sMs=C.clamp(a/tl.timeBasis*tl.duration,0,endTime),eMs=C.clamp(b/tl.timeBasis*tl.duration,0,endTime);
+        if(eMs>sMs+1)return {startMs:sMs,endMs:eMs,active:true};
+      }
+      return {startMs:0,endMs:endTime,active:false};
+    };
+    const initWin=getAbWindow();
+    if(state.time<initWin.startMs||state.time>=initWin.endMs){state.time=initWin.startMs;applySampledPose(sampleTimeline(state.time));draw();drawTimelinePreview();}
+    state.playing=true;state.playbackMode=playMode;let last=performance.now();
     if(state.time===0)consumePlaybackMarkers(-1,0,false,0);
     function step(now){
       if(!state.playing||state.turn)return;
+      const speed=state.previewSpeed||1,win=getAbWindow(),span=Math.max(1,win.endMs-win.startMs);
       const elapsed=Math.max(0,now-last)*speed;last=now;const looping=state.playbackMode==='loop',previousTime=state.time,previousU=timelineU(previousTime);let nextTime=previousTime+elapsed,wrapped=false;
-      if(looping){wrapped=nextTime>=endTime;nextTime=wrapped?nextTime%endTime:nextTime;}else nextTime=Math.min(endTime,nextTime);
+      if(looping){
+        if(nextTime>=win.endMs){wrapped=true;nextTime=win.startMs+((nextTime-win.startMs)%span);}
+        else if(nextTime<win.startMs)nextTime=win.startMs;
+      }else nextTime=Math.min(win.endMs,nextTime);
       const nextU=timelineU(nextTime);state.time=nextTime;consumePlaybackMarkers(previousU,nextU,wrapped,nextTime);
-      const ended=!looping&&nextTime>=endTime;
-      if(ended&&tl.playback?.endPolicy==='return_to_start'){
+      const ended=!looping&&nextTime>=win.endMs;
+      if(ended&&!win.active&&tl.playback?.endPolicy==='return_to_start'){
         state.time=0;const first=tl.frames[0];if(first){state.lib.draft.pose=C.copy(first.pose);state.lib.draft.visibility=C.copy(first.visibility);state.lib.draft.attachments=C.copy(first.attachments||[]);state.sampledAttachmentTransforms=C.evaluateTimeline(tl,0).attachmentTransforms;}state.playing=false;state.playbackMode=null;render();notice('播放结束 · 已回到起始帧');return;
       }
       const sampled=sampleTimeline(state.time);applySampledPose(sampled);setTimelineCursor(timelineU());draw();drawTimelinePreview();syncInputs();
-      if(ended){state.playing=false;state.playbackMode=null;syncInputs();drawTimelinePreview();notice('播放结束 · 已停在末帧');return;}
+      if(ended){state.playing=false;state.playbackMode=null;syncInputs();drawTimelinePreview();notice(win.active?'A-B 区间播放结束':'播放结束 · 已停在末帧');return;}
       state.raf=requestAnimationFrame(step);
     }
     state.raf=requestAnimationFrame(step);syncInputs();return true;
@@ -2880,7 +3249,7 @@
   function record(){
     const tl=state.lib.timeline,u=Math.round(timelineU()),frame=tl.frames.find(f=>f.u===u);
     if(!frame&&tl.frames.length>=200)throw new Error('最多 200 个关键帧，请先删除不需要的帧');
-    const poseId=q('frame-pose')?.value||null,poseNode=poseNodeFor(poseId),position=framePosition(frame||segmentAt(u).a),sampled=sampleTimeline(state.time),sampledAttachments=state.timeDirty?currentAttachments():attachmentsForSample(sampled);
+    const poseId=q('frame-pose')?.value||null,poseNode=poseNodeFor(poseId),sampled=sampleTimeline(state.time),position=frame?framePosition(frame):C.normalizeKeyframePosition(sampled.position),sampledAttachments=state.timeDirty?currentAttachments():attachmentsForSample(sampled);
     const source=state.timeDirty?C.snapshot(current(),state.lib.draft.visibility,sampledAttachments):frame?C.snapshot(frame.pose,frame.visibility,frame.attachments):poseNode?C.copy(poseNode.snapshot):C.snapshot(current(),state.lib.draft.visibility,sampledAttachments);
     const editedSkeleton=state.timeDirty&&!sameSkeleton(source,sampled);
     const linkedPoseId=poseNode&&!editedSkeleton?poseNode.id:null;
@@ -2890,14 +3259,14 @@
     tl.frames.sort((a,b)=>a.u-b.u);state.timeDirty=false;invalidateTimelineSample();
   }
   function edited(){if(state.viewMode==='timeline')state.poseDraftBeforePreview=null;state.timeDirty=true;state.sampledAttachmentTransforms=null;changed();}
-  function seekMs(value){stop();clearFramePosePreview();const hadEdit=state.timeDirty;if(hadEdit)history();try{if(hadEdit)record();const tl=state.lib.timeline;state.time=C.clamp(Math.round(Number(value)),0,tl.duration);applySampledPose(sampleTimeline(state.time));state.timeDirty=false;if(hadEdit)changed();else render();}catch(error){notice(error.message,true);}}
+  function seekMs(value){stop();clearFramePosePreview();const hadEdit=state.timeDirty;if(hadEdit)history();try{if(hadEdit)record();const tl=state.lib.timeline;state.time=C.clamp(Number(value)||0,0,tl.duration);applySampledPose(sampleTimeline(state.time));state.timeDirty=false;if(hadEdit)changed();else render();}catch(error){notice(error.message,true);}}
   function seekU(value){stop();clearFramePosePreview();const hadEdit=state.timeDirty;if(hadEdit)history();try{if(hadEdit)record();const tl=state.lib.timeline;state.time=C.clamp(Math.round(Number(value))/tl.timeBasis*tl.duration,0,tl.duration);applySampledPose(sampleTimeline(state.time));state.timeDirty=false;if(hadEdit)changed();else render();}catch(error){notice(error.message,true);}}
   function updateWeaponTransform(item,worldValue,pose=current()){item.transform=C.attachmentLocalFromWorld?C.attachmentLocalFromWorld(pose,item,worldValue):C.normalizeAttachmentTransform(worldValue);}
   function weaponById(id){return state.lib.draft.attachments?.find(item=>item.id===id)||null;}
-  function enterWeaponTransform(){const item=selectedAttachment();if(!item||item.locked||attachmentKind(item)==='weapon'&&state.viewMode!=='skeleton')return false;state.effectGradientDrawMode=false;state.weaponTransformSnapshot={item:C.copy(item),timeDirty:state.timeDirty,sampledAttachmentTransforms:C.copy(state.sampledAttachmentTransforms)};state.weaponTransformMode=true;renderWeapons();draw();return true;}
+  function enterWeaponTransform(){const item=selectedAttachment();if(!item||item.locked||attachmentKind(item)==='weapon'&&state.viewMode!=='skeleton')return false;state.effectGradientDrawMode=false;state.weaponTransformSnapshot={item:C.copy(item),timeDirty:state.timeDirty,sampledAttachmentTransforms:C.copy(state.sampledAttachmentTransforms),undoLen:state.undo.length,redoBefore:state.redo.slice()};state.weaponTransformMode=true;renderWeapons();draw();return true;}
   function commitWeaponTransform(){state.weaponTransformSnapshot=null;state.weaponTransformMode=false;state.weaponDrag=null;renderWeapons();draw();}
-  function cancelWeaponTransform(){const item=selectedAttachment(),snapshot=state.weaponTransformSnapshot;if(item&&snapshot?.item)Object.assign(item,C.copy(snapshot.item));if(snapshot){state.timeDirty=snapshot.timeDirty===true;state.sampledAttachmentTransforms=C.copy(snapshot.sampledAttachmentTransforms);}state.weaponTransformSnapshot=null;state.weaponDrag=null;state.weaponTransformMode=false;changed();}
-  function pick(e){const gradientHandle=e.target.closest('[data-effect-gradient-handle]');if(gradientHandle)return{kind:'effect-gradient',id:gradientHandle.dataset.effectId,handle:gradientHandle.dataset.effectGradientHandle};const gradientArea=e.target.closest('[data-effect-gradient-area]');if(gradientArea)return{kind:'effect-gradient',id:gradientArea.dataset.effectGradientArea,handle:'new'};const anchorHandle=e.target.closest('[data-weapon-anchor]');if(anchorHandle)return{kind:'weapon-anchor',id:anchorHandle.dataset.weaponId,transform:'pivot'};const transform=e.target.closest('[data-weapon-transform]');if(transform)return{kind:'weapon-transform',id:transform.dataset.weaponId,transform:transform.dataset.weaponTransform,handle:transform.dataset.weaponHandle===undefined?undefined:Number(transform.dataset.weaponHandle)};const weapon=e.target.closest('[data-weapon]');if(weapon)return{kind:'weapon',id:weapon.dataset.weapon};const direct=e.target.closest('[data-kind]');if(direct)return{kind:direct.dataset.kind,id:direct.dataset.id};const r=svg.getBoundingClientRect(),pt={x:e.clientX-r.left,y:e.clientY-r.top};let best=null,distance=20;for(const hit of state.hits){const d=Math.hypot(hit.point.x-pt.x,hit.point.y-pt.y);if(d<distance){distance=d;best=hit;}}return best;}
+  function cancelWeaponTransform(){const item=selectedAttachment(),snapshot=state.weaponTransformSnapshot;if(item&&snapshot?.item)Object.assign(item,C.copy(snapshot.item));if(snapshot){state.timeDirty=snapshot.timeDirty===true;state.sampledAttachmentTransforms=C.copy(snapshot.sampledAttachmentTransforms);if(Number.isInteger(snapshot.undoLen)&&state.undo.length>snapshot.undoLen)state.undo.length=snapshot.undoLen;if(Array.isArray(snapshot.redoBefore))state.redo=snapshot.redoBefore;}state.weaponTransformSnapshot=null;state.weaponDrag=null;state.weaponTransformMode=false;changed();}
+  function pick(e){const gradientHandle=e.target.closest('[data-effect-gradient-handle]');if(gradientHandle)return{kind:'effect-gradient',id:gradientHandle.dataset.effectId,handle:gradientHandle.dataset.effectGradientHandle};const gradientArea=e.target.closest('[data-effect-gradient-area]');if(gradientArea)return{kind:'effect-gradient',id:gradientArea.dataset.effectGradientArea,handle:'new'};const anchorHandle=e.target.closest('[data-weapon-anchor]');if(anchorHandle)return{kind:'weapon-anchor',id:anchorHandle.dataset.weaponId,transform:'pivot'};const transform=e.target.closest('[data-weapon-transform]');if(transform)return{kind:'weapon-transform',id:transform.dataset.weaponId,transform:transform.dataset.weaponTransform,handle:transform.dataset.weaponHandle===undefined?undefined:Number(transform.dataset.weaponHandle)};const r=svg.getBoundingClientRect(),pt={x:e.clientX-r.left,y:e.clientY-r.top};const nearestSkeletonHit=()=>{let best=null,distance=20;for(const hit of state.hits){const d=Math.hypot(hit.point.x-pt.x,hit.point.y-pt.y);if(d<distance){distance=d;best=hit;}}return best;};const weapon=e.target.closest('[data-weapon]');if(weapon){const att=weaponById(weapon.dataset.weapon);if(!att?.locked)return{kind:'weapon',id:weapon.dataset.weapon};const under=nearestSkeletonHit();if(under)return under;return{kind:'weapon',id:weapon.dataset.weapon};}const direct=e.target.closest('[data-kind]');if(direct)return{kind:direct.dataset.kind,id:direct.dataset.id};return nearestSkeletonHit();}
   function beginEffectGradientDrag(e,hit){
     const item=selectedEffect();if(!item||item.id!==hit.id||!item.gradient?.enabled||!state.effectGradientDrawMode||item.locked)return false;
     history();const worldValue=weaponWorld(item),point=world(e),original=C.copy(item.gradient),local=effectGradientLocalPoint(item,worldValue,point);
@@ -2929,23 +3298,30 @@
     if(item.locked){renderWeapons();syncNodeFocus();draw();return true;}
     const isPinned=item.binding?.mode==='bone'&&item.binding?.pinToSocket===true;
     const transformDrag=hit.kind==='weapon-transform'||(hit.kind!=='weapon-anchor'&&state.weaponTransformMode);
-    history();const pose=current(),original=C.copy(item),originalWorld=C.attachmentWorldTransform(pose,original),start=world(e),center={x:originalWorld.x,y:originalWorld.y};
+    const pose=current(),original=C.copy(item),originalWorld=C.attachmentWorldTransform(pose,original),start=world(e),center={x:originalWorld.x,y:originalWorld.y};
     const inverseAngle=-C.rad(originalWorld.rotation||0),dx=start.x-center.x,dy=start.y-center.y;
     const originalCorners=weaponCorners(item,originalWorld),boxCenter=originalCorners.reduce((sum,point)=>({x:sum.x+point.x/4,y:sum.y+point.y/4}),{x:0,y:0});
     let dragKind=hit.kind==='weapon-anchor'?'pivot':hit.kind==='weapon-transform'?hit.transform:'move';
     if(dragKind==='move'&&isPinned)dragKind='rotate';
-    state.weaponDrag={pointerId:e.pointerId,kind:dragKind,handle:hit.handle,id:item.id,original,originalWorld,start,center,boxCenter,startAngle:Math.atan2(start.y-center.y,start.x-center.x),startDistance:Math.max(.001,Math.hypot(start.x-center.x,start.y-center.y)),startLocal:{x:dx*Math.cos(inverseAngle)-dy*Math.sin(inverseAngle),y:dx*Math.sin(inverseAngle)+dy*Math.cos(inverseAngle)}};
+    state.weaponDrag={pointerId:e.pointerId,kind:dragKind,handle:hit.handle,id:item.id,original,originalWorld,start,startClient:{x:e.clientX,y:e.clientY},moved:false,center,boxCenter,startAngle:Math.atan2(start.y-center.y,start.x-center.x),startDistance:Math.max(.001,Math.hypot(start.x-center.x,start.y-center.y)),startLocal:{x:dx*Math.cos(inverseAngle)-dy*Math.sin(inverseAngle),y:dx*Math.sin(inverseAngle)+dy*Math.cos(inverseAngle)}};
     if(transformDrag){
-      if(!state.weaponTransformSnapshot)state.weaponTransformSnapshot={item:C.copy(original),timeDirty:state.timeDirty,sampledAttachmentTransforms:C.copy(state.sampledAttachmentTransforms)};
+      if(!state.weaponTransformSnapshot)state.weaponTransformSnapshot={item:C.copy(original),timeDirty:state.timeDirty,sampledAttachmentTransforms:C.copy(state.sampledAttachmentTransforms),undoLen:state.undo.length,redoBefore:state.redo.slice()};
       state.weaponTransformMode=true;
     }else state.weaponTransformSnapshot=null;
     return true;
   }
   function updateWeaponDrag(e){
-    const drag=state.weaponDrag,item=weaponById(drag?.id);if(!drag||!item)return false;const pose=current(),pt=world(e),worldValue={...drag.originalWorld};
+    const drag=state.weaponDrag,item=weaponById(drag?.id);if(!drag||!item)return false;
+    if(!drag.moved&&Math.hypot(e.clientX-drag.startClient.x,e.clientY-drag.startClient.y)<2)return true;
+    if(!drag.moved){history();drag.moved=true;}
+    const pose=current(),pt=world(e),worldValue={...drag.originalWorld};
     const isPinned=item.binding?.mode==='bone'&&item.binding?.pinToSocket===true;
     if(drag.kind==='move'){worldValue.x=drag.originalWorld.x+pt.x-drag.start.x;worldValue.y=drag.originalWorld.y+pt.y-drag.start.y;updateWeaponTransform(item,worldValue,pose);}
-    else if(drag.kind==='rotate'){worldValue.rotation=drag.originalWorld.rotation+C.deg(Math.atan2(pt.y-drag.center.y,pt.x-drag.center.x)-drag.startAngle);updateWeaponTransform(item,worldValue,pose);}
+    else if(drag.kind==='rotate'){
+      let nextRot=drag.originalWorld.rotation+C.deg(Math.atan2(pt.y-drag.center.y,pt.x-drag.center.x)-drag.startAngle);
+      if(e.shiftKey)nextRot=Math.round(nextRot/15)*15;
+      worldValue.rotation=nextRot;updateWeaponTransform(item,worldValue,pose);
+    }
     else if(drag.kind==='pivot'){
       const viewBox=assetViewBox(state.assets[item.assetId]),angle=-C.rad(worldValue.rotation||0),dx=pt.x-drag.center.x,dy=pt.y-drag.center.y,localX=dx*Math.cos(angle)-dy*Math.sin(angle),localY=dx*Math.sin(angle)+dy*Math.cos(angle),sx=(worldValue.scaleX||1)*(item.flipX===true?-1:1),sy=(worldValue.scaleY||1)*(item.flipY===true?-1:1);
       const nextPivot={x:C.clamp(drag.original.pivot.x+localX/(sx||1)/Math.max(1,viewBox[2]),0,1),y:C.clamp(drag.original.pivot.y+localY/(sy||1)/Math.max(1,viewBox[3]),0,1)};
@@ -2958,15 +3334,20 @@
         updateWeaponTransform(item,worldValue,pose);
       }
     } else {
+      const viewBox=assetViewBox(state.assets[item.assetId]);
       const angle=-C.rad(drag.originalWorld.rotation||0),dx=pt.x-drag.center.x,dy=pt.y-drag.center.y,lx=dx*Math.cos(angle)-dy*Math.sin(angle),ly=dx*Math.sin(angle)+dy*Math.cos(angle),handle=Number.isInteger(drag.handle)?drag.handle:-1;
       if(handle<0){const ratio=Math.max(.01,Math.hypot(pt.x-drag.center.x,pt.y-drag.center.y)/drag.startDistance);worldValue.scaleX=drag.originalWorld.scaleX*ratio;worldValue.scaleY=drag.originalWorld.scaleY*ratio;}
       else {
         const axes=handle<4?[{x:-1,y:-1},{x:1,y:-1},{x:1,y:1},{x:-1,y:1}][handle]:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}][handle-4];
-        const rx=axes.x?Math.max(.01,Math.abs(lx)/Math.max(.001,Math.abs(drag.startLocal.x))):1,ry=axes.y?Math.max(.01,Math.abs(ly)/Math.max(.001,Math.abs(drag.startLocal.y))):1,ratio=e.shiftKey?(axes.x&&axes.y?Math.max(rx,ry):axes.x?rx:ry):1;
+        const minRefX=Math.max(6,viewBox[2]*Math.abs(drag.originalWorld.scaleX||1)*.08);
+        const minRefY=Math.max(6,viewBox[3]*Math.abs(drag.originalWorld.scaleY||1)*.08);
+        const rx=axes.x?(Math.abs(drag.startLocal.x)>=minRefX?C.clamp(Math.abs(lx)/Math.abs(drag.startLocal.x),.01,100):C.clamp(1+(lx-drag.startLocal.x)*axes.x/Math.max(12,viewBox[2]*Math.abs(drag.originalWorld.scaleX||1)),.01,100)):1;
+        const ry=axes.y?(Math.abs(drag.startLocal.y)>=minRefY?C.clamp(Math.abs(ly)/Math.abs(drag.startLocal.y),.01,100):C.clamp(1+(ly-drag.startLocal.y)*axes.y/Math.max(12,viewBox[3]*Math.abs(drag.originalWorld.scaleY||1)),.01,100)):1;
+        const ratio=e.shiftKey?(axes.x&&axes.y?Math.max(rx,ry):axes.x?rx:ry):1;
         if(e.shiftKey){worldValue.scaleX=drag.originalWorld.scaleX*ratio;worldValue.scaleY=drag.originalWorld.scaleY*ratio;}
         else {worldValue.scaleX=drag.originalWorld.scaleX*(axes.x?rx:1);worldValue.scaleY=drag.originalWorld.scaleY*(axes.y?ry:1);}
         if(e.altKey){
-          const viewBox=assetViewBox(state.assets[item.assetId]),pivot=item.pivot||{x:.5,y:.5},localCenter={x:viewBox[0]+viewBox[2]*(.5-pivot.x),y:viewBox[1]+viewBox[3]*(.5-pivot.y)},angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=worldValue.scaleX*(item.flipX===true?-1:1),sy=worldValue.scaleY*(item.flipY===true?-1:1);
+          const pivot=item.pivot||{x:.5,y:.5},localCenter={x:viewBox[2]*(.5-pivot.x),y:viewBox[3]*(.5-pivot.y)},rotAngle=C.rad(worldValue.rotation||0),cos=Math.cos(rotAngle),sin=Math.sin(rotAngle),sx=worldValue.scaleX*(item.flipX===true?-1:1),sy=worldValue.scaleY*(item.flipY===true?-1:1);
           worldValue.x=drag.boxCenter.x-(localCenter.x*sx*cos-localCenter.y*sy*sin);worldValue.y=drag.boxCenter.y-(localCenter.x*sx*sin+localCenter.y*sy*cos);
         }
       }
@@ -2975,7 +3356,7 @@
     state.timeDirty=true;draw();syncInputs();syncStatus();return true;
   }
   function endWeaponDrag(e,cancelled=false){
-    const drag=state.weaponDrag;if(!drag)return false;const item=weaponById(drag.id);if(cancelled&&item)Object.assign(item,C.copy(drag.original));state.weaponDrag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}if(!cancelled)changed((attachmentKind(item)==='effect'?'特效':'武器')+'变换已更新');else render();return true;
+    const drag=state.weaponDrag;if(!drag)return false;const item=weaponById(drag.id);if(cancelled&&item)Object.assign(item,C.copy(drag.original));state.weaponDrag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}if(!cancelled&&drag.moved)changed((attachmentKind(item)==='effect'?'特效':'武器')+'变换已更新');else render();return true;
   }
   function beginCanvasPan(e){
     if(state.canvasPan||state.drag||state.weaponDrag||state.effectGradientDrag)return;
@@ -2994,24 +3375,45 @@
     const pan=state.canvasPan;if(!pan||e.pointerId!==pan.pointerId)return false;
     state.canvasPan=null;svg.classList.remove('sf-stage-panning');try{svg.releasePointerCapture(e.pointerId);}catch(_){}
     if(!cancelled&&(pan.previewX!==pan.offsetX||pan.previewY!==pan.offsetY)){
-      history();state.lib.editor.zoomOffsetX=pan.previewX;state.lib.editor.zoomOffsetY=pan.previewY;changed('已平移画布');
+      state.lib.editor.zoomOffsetX=pan.previewX;state.lib.editor.zoomOffsetY=pan.previewY;state.generation++;schedule();draw();syncStatus();notice('已平移画布');
     }else draw();return true;
   }
   svg.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
-  svg.addEventListener('pointerdown',e=>{if(!state.ready||state.playing||state.blocked||state.canvasPan)return;if(e.button===1){beginCanvasPan(e);return;}if(e.button!==0)return;clearSocketFlash();const hit=pick(e);if(hit?.kind==='curve'&&hit.id==='torso'&&C.curveGeometry(current(),'torso').curveLength<4){notice('当前朝向下躯干弧度几乎不可见，请转回可见角度后拖动');return;}if(hit?.kind==='effect-gradient'){e.preventDefault();if(beginEffectGradientDrag(e,hit)){try{svg.setPointerCapture(e.pointerId);}catch(_){}renderWeapons();draw();}return;}if(hit?.kind==='weapon'||hit?.kind==='weapon-transform'||hit?.kind==='weapon-anchor'){e.preventDefault();if(beginWeaponDrag(e,hit)){try{svg.setPointerCapture(e.pointerId);}catch(_){}renderWeapons();draw();}return;}if(!hit){if(state.nodeFocus||state.weaponId||state.weaponTransformMode){state.nodeFocus=null;state.weaponId=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;state.weaponDrag=null;state.effectGradientDrawMode=false;renderWeapons();syncNodeFocus();draw();}return;}e.preventDefault();if(state.weaponId||state.weaponTransformMode){state.weaponId=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;state.weaponDrag=null;state.effectGradientDrawMode=false;renderWeapons();}const undoBefore=state.undo.slice(),redoBefore=state.redo.slice();history();state.nodeFocus=focusForHit(hit);syncNodeFocus();const original=C.copy(current()),h=C.handleDefs[hit.id];
+  svg.addEventListener('pointerdown',e=>{if(!state.ready||state.playing||state.blocked||state.canvasPan)return;if(e.button===1||(e.button===0&&state.spacePanning)){beginCanvasPan(e);return;}if(e.button!==0)return;clearSocketFlash();const hit=pick(e);if(hit?.kind==='curve'&&hit.id==='torso'&&C.curveGeometry(current(),'torso').curveLength<4){notice('当前朝向下躯干弧度几乎不可见，请转回可见角度后拖动');return;}if(hit?.kind==='effect-gradient'){e.preventDefault();if(beginEffectGradientDrag(e,hit)){try{svg.setPointerCapture(e.pointerId);}catch(_){}renderWeapons();draw();}return;}if(hit?.kind==='weapon'||hit?.kind==='weapon-transform'||hit?.kind==='weapon-anchor'){e.preventDefault();if(beginWeaponDrag(e,hit)){try{svg.setPointerCapture(e.pointerId);}catch(_){}renderWeapons();draw();}return;}if(!hit){if(state.nodeFocus||state.weaponId||state.weaponTransformMode){state.nodeFocus=null;state.weaponId=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;state.weaponDrag=null;state.effectGradientDrawMode=false;renderWeapons();syncNodeFocus();draw();}return;}e.preventDefault();if(state.weaponId||state.weaponTransformMode){state.weaponId=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;state.weaponDrag=null;state.effectGradientDrawMode=false;renderWeapons();}const undoBefore=state.undo.slice(),redoBefore=state.redo.slice();history();state.nodeFocus=focusForHit(hit);syncNodeFocus();const original=C.copy(current()),h=C.handleDefs[hit.id];
     const selectingBone=hit.kind==='stretch'||hit.kind==='curve'||Boolean(h?.bone);
     if(selectingBone||hit.id==='neck'||hit.id==='hip'){
       state.bone=selectingBone?(hit.kind==='stretch'||hit.kind==='curve'?hit.id:h.bone):'torso';
       if(selectingBone&&hit.kind!=='curve'){if(state.bone==='torso')C.alignTorsoToView(current());else C.alignChainToView(current(),C.chains[C.defs[state.bone].chain]);}
     }
-    const p=current(),j=C.rig(p),bone=h?.bone,chain=bone?C.chains[C.defs[bone].chain]:null,viewPlane=Math.abs(p.yaw)>=89.5,viewDepth=chain?(h.kind==='upper'?j[C.defs[chain.upper].b].z:j[chain.end].z):null;state.drag={...hit,start:world(e),startClient:{x:e.clientX,y:e.clientY},moved:false,undoBefore,redoBefore,pose:C.copy(p),original,chain,viewPlane,viewDepth};if(hit.kind==='stretch'){const v=C.vector(p,hit.id),len=Math.max(.001,Math.hypot(v.x,v.y));state.drag.axis={x:v.x/len,y:v.y/len};state.drag.length=C.displayLength(p,hit.id);}
+    const p=current(),j=C.rig(p),bone=h?.bone,chain=bone?C.chains[C.defs[bone].chain]:null,viewPlane=Math.abs(Math.abs(p.yaw)-90)<=15,viewDepth=chain?(h.kind==='upper'?j[C.defs[chain.upper].b].z:j[chain.end].z):null;
+    const pinnedFeet=h?.kind==='root'?{la:state.pinLeftFoot?{...j.la}:null,ra:state.pinRightFoot?{...j.ra}:null}:null;
+    if(pinnedFeet?.la)C.alignChainToView(p,C.chains.leftLeg);
+    if(pinnedFeet?.ra)C.alignChainToView(p,C.chains.rightLeg);
+    state.drag={...hit,start:world(e),startClient:{x:e.clientX,y:e.clientY},moved:false,undoBefore,redoBefore,pose:C.copy(p),original,chain,viewPlane,viewDepth,pinnedFeet};if(hit.kind==='stretch'){const v=C.vector(p,hit.id),len=Math.max(.001,Math.hypot(v.x,v.y));state.drag.axis={x:v.x/len,y:v.y/len};state.drag.length=C.displayLength(p,hit.id);}
     else if(hit.id==='head'){const head=C.rig(p).head;state.drag.headOffset={x:head.x-state.drag.start.x,y:head.y-state.drag.start.y};}
     else if(hit.kind==='curve'){const g=C.curveGeometry(p,hit.id);state.drag.normal=g.normal;state.drag.length=Math.max(.001,g.curveLength);state.drag.curve=p[hit.id+'Curve']??0;}
     svg.setPointerCapture(e.pointerId);renderLayers();syncInputs();draw();});
   svg.addEventListener('pointermove',e=>{if(moveCanvasPan(e))return;if(state.effectGradientDrag){updateEffectGradientDrag(e);return;}if(state.weaponDrag){updateWeaponDrag(e);return;}const drag=state.drag;if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startClient.x,e.clientY-drag.startClient.y)<2)return;drag.moved=true;const pt=world(e),p=current();
     if(drag.kind==='stretch')C.setDisplayLength(p,drag.id,drag.length+2*((pt.x-drag.start.x)*drag.axis.x+(pt.y-drag.start.y)*drag.axis.y));
     else if(drag.kind==='curve')C.setCurve(p,drag.id,C.clamp(drag.curve+((pt.x-drag.start.x)*drag.normal.x+(pt.y-drag.start.y)*drag.normal.y)/drag.length,-.3,.3));
-    else {const h=C.handleDefs[drag.id],j=C.rig(p),chain=drag.chain||C.chains[C.defs[h.bone]?.chain];if(h.kind==='root'){p.x=C.clamp(drag.pose.x+pt.x-drag.start.x,-10000,10000);p.y=C.clamp(drag.pose.y+pt.y-drag.start.y,-10000,10000);}else if(h.kind==='end'){if(drag.viewPlane&&chain&&C.solveIKView)C.solveIKView(p,chain,pt,drag.viewDepth);else C.solveIK(p,chain,pt);}else if(h.kind==='upper'){if(drag.viewPlane&&chain&&C.moveMiddleJointView)C.moveMiddleJointView(p,chain,pt,drag.pose,drag.viewDepth);else C.moveMiddleJoint(p,chain,pt,drag.pose);}else if(h.kind==='head'){p.headPlane=p.yaw;p.head+=C.shortest(p.head,C.deg(Math.atan2(pt.y+drag.headOffset.y-j.neck.y,pt.x+drag.headOffset.x-j.neck.x))-p.torso);}else {p.torsoPlane=p.yaw;p.headPlane=p.yaw;p.torso+=C.shortest(p.torso,C.deg(Math.atan2(pt.y-j.hip.y,pt.x-j.hip.x)));}}
+    else {const h=C.handleDefs[drag.id],j=C.rig(p),chain=drag.chain||C.chains[C.defs[h.bone]?.chain];
+      if(h.kind==='root'){
+        p.x=C.clamp(drag.pose.x+pt.x-drag.start.x,-10000,10000);p.y=C.clamp(drag.pose.y+pt.y-drag.start.y,-10000,10000);
+        if(drag.pinnedFeet?.la){if(drag.viewPlane&&C.solveIKView)C.solveIKView(p,C.chains.leftLeg,drag.pinnedFeet.la,drag.pinnedFeet.la.z);else C.solveIK(p,C.chains.leftLeg,drag.pinnedFeet.la);}
+        if(drag.pinnedFeet?.ra){if(drag.viewPlane&&C.solveIKView)C.solveIKView(p,C.chains.rightLeg,drag.pinnedFeet.ra,drag.pinnedFeet.ra.z);else C.solveIK(p,C.chains.rightLeg,drag.pinnedFeet.ra);}
+      }else if(h.kind==='end'){if(drag.viewPlane&&chain&&C.solveIKView)C.solveIKView(p,chain,pt,drag.viewDepth);else C.solveIK(p,chain,pt);}
+      else if(h.kind==='upper'){
+        if(state.fkMode&&chain){
+          const origin=j[C.defs[chain.upper].a];
+          let screenDeg=C.deg(Math.atan2(pt.y-origin.y,pt.x-origin.x));
+          if(e.shiftKey)screenDeg=Math.round(screenDeg/15)*15;
+          const parentDeg=(chain.upper==='lu'||chain.upper==='ru')?C.deg(Math.atan2(j.neck.y-j.hip.y,j.neck.x-j.hip.x)):0;
+          C.setDisplayAngle(p,chain.upper,C.shortest(0,screenDeg-parentDeg));
+        }else if(drag.viewPlane&&chain&&C.moveMiddleJointView)C.moveMiddleJointView(p,chain,pt,drag.pose,drag.viewDepth);
+        else C.moveMiddleJoint(p,chain,pt,drag.pose);
+      }else if(h.kind==='head'){p.headPlane=p.yaw;let targetHead=C.deg(Math.atan2(pt.y+drag.headOffset.y-j.neck.y,pt.x+drag.headOffset.x-j.neck.x))-p.torso;if(e.shiftKey)targetHead=Math.round(targetHead/15)*15;p.head+=C.shortest(p.head,targetHead);}
+      else {p.torsoPlane=p.yaw;let targetTorso=C.deg(Math.atan2(pt.y-j.hip.y,pt.x-j.hip.x));if(e.shiftKey)targetTorso=Math.round(targetTorso/15)*15;p.torso+=C.shortest(p.torso,targetTorso);}
+    }
     state.timeDirty=true;draw();syncInputs();syncStatus();});
   function endDrag(e,cancelled=false){if(state.effectGradientDrag){endEffectGradientDrag(e,cancelled);return;}if(state.weaponDrag){endWeaponDrag(e,cancelled);return;}const drag=state.drag;if(!drag)return;state.drag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}if(cancelled||!drag.moved||JSON.stringify(current())===JSON.stringify(drag.original)){state.lib.draft.pose=drag.original;state.undo=drag.undoBefore;state.redo=drag.redoBefore;render();return;}changed();}
   svg.addEventListener('pointerup',e=>{if(!endCanvasPan(e))endDrag(e);});svg.addEventListener('pointercancel',e=>{if(!endCanvasPan(e,true))endDrag(e,true);});
@@ -3026,6 +3428,8 @@
   bind('kf-prev-ref','change',e=>{if(!state.keyframeEditSession)return;state.keyframeEditSession.showPreviousReference=e.target.checked===true;syncInputs();draw();notice(e.target.checked?'已临时叠加上一关键帧作参考（返回时间轴后自动恢复原设置）':'已关闭上一关键帧参考');});
   bind('reference-panel-toggle','click',()=>setReferencePanelOpen(q('reference-panel-toggle').getAttribute('aria-expanded')!=='true'));
   bind('preview-previous','change',e=>{state.previewPreviousKeyframe=e.target.checked;updatePreviewGuide({guides:{previousKeyframe:e.target.checked}},e.target.checked?'已显示上一关键帧':'已隐藏上一关键帧');});
+  bind('preview-next','change',e=>{state.previewNextKeyframe=e.target.checked===true;drawTimelinePreview();syncInputs();notice(state.previewNextKeyframe?'已开启下一关键帧（琥珀色虚影）':'已隐藏下一关键帧');});
+  bind('preview-outcome','change',e=>{state.previewOutcome=e.target.value||'none';drawTimelinePreview();syncInputs();const labels={none:'静立 · 全部特效',hit:'命中受击联调',dodge:'闪避反应联调',parry:'招架反应联调'};notice('对招预览已切换为：'+(labels[state.previewOutcome]||state.previewOutcome));});
   bind('preview-reference-action','change',e=>{
     const selected=selectedReferenceAction(),action=selected||availableReferenceActions()[0];
     if(!action){e.target.checked=false;notice('暂无其他已保存动作可供参考',true);return;}
@@ -3090,8 +3494,10 @@
     if(drag.kind==='move'){transform.x=C.clamp(baseTransform.x+(point.x-drag.start.x)/(facing*height),-10,10);transform.y=C.clamp(baseTransform.y+(point.y-drag.start.y)/height,-10,10);}
     else if(drag.kind==='rotate'){const rotationFacing=context.actorFacing===-1?-1:1;transform.rotation=C.clamp(baseTransform.rotation+C.deg(Math.atan2(point.y-drag.world.y,point.x-drag.world.x)-drag.startAngle)/rotationFacing,-100000,100000);}
     else if(drag.kind==='scale'){
-      const angle=-C.rad(drag.world.rotation),dx=point.x-drag.world.x,dy=point.y-drag.world.y,lx=dx*Math.cos(angle)-dy*Math.sin(angle),ly=dx*Math.sin(angle)+dy*Math.cos(angle),rx=Math.max(.01,Math.abs(lx)/Math.max(.001,Math.abs(drag.startLocal.x))),ry=Math.max(.01,Math.abs(ly)/Math.max(.001,Math.abs(drag.startLocal.y))),ratio=Math.max(rx,ry);
-      transform.scaleX=C.clamp(baseTransform.scaleX*(event.shiftKey?ratio:rx),.01,100);transform.scaleY=C.clamp(baseTransform.scaleY*(event.shiftKey?ratio:ry),.01,100);
+      const angle=-C.rad(drag.world.rotation),dx=point.x-drag.world.x,dy=point.y-drag.world.y,lx=dx*Math.cos(angle)-dy*Math.sin(angle),ly=dx*Math.sin(angle)+dy*Math.cos(angle),rx=Math.max(.01,Math.abs(lx)/Math.max(4,Math.abs(drag.startLocal.x))),ry=Math.max(.01,Math.abs(ly)/Math.max(4,Math.abs(drag.startLocal.y))),ratio=Math.max(rx,ry);
+      const sxSign=baseTransform.scaleX<0?-1:1,sySign=baseTransform.scaleY<0?-1:1;
+      transform.scaleX=sxSign*C.clamp(Math.abs(baseTransform.scaleX)*(event.shiftKey?ratio:rx),.01,100);
+      transform.scaleY=sySign*C.clamp(Math.abs(baseTransform.scaleY)*(event.shiftKey?ratio:ry),.01,100);
     }
     frame.transform=transform;state.generation++;schedule();scheduleTimelineEffectDragFrame(transform);event.preventDefault();return true;
   }
@@ -3102,9 +3508,9 @@
     if(cancelled&&drag.moved){const clip=timelineEffects().find(item=>item.id===drag.clipId),index=clip?.frames.findIndex(frame=>frame.u===drag.u);if(index>=0){if(drag.original)clip.frames[index]=drag.original;else clip.frames.splice(index,1);}render();return true;}
     if(drag.moved)changed('已更新特效关键帧变换');else render();return true;
   }
-  timelineSvg.addEventListener('pointerdown',e=>{if(state.playing||state.blocked)return;if(beginTimelineEffectDrag(e))return;const attackHit=e.target.closest('[data-attack-point-marker]');if(attackHit){const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackHit.dataset.attackPointMarker);if(!attackPointOf(marker))return;e.preventDefault();state.attackPointDrag={pointerId:e.pointerId,markerId:marker.id,startX:e.clientX,startY:e.clientY,moved:false,original:C.copy(marker.payload.point)};timelineSvg.setPointerCapture(e.pointerId);return;}const point=e.target.closest('[data-keyframe-point],[data-keyframe-pose]');if(point){const sampled=sampleTimeline(state.time);if(sampled.rootMotion?.mode&&sampled.rootMotion.mode!=='none')return;e.preventDefault();history();ensureFrameAt();state.positionDrag={pointerId:e.pointerId};timelineSvg.setPointerCapture(e.pointerId);return;}const item=e.target.closest('[data-anchor]');if(!item)return;const id=item.dataset.anchor==='actor_a'?'actor':'target',anchor=C.normalizePreviewContext(state.lib.timeline.previewContext).anchors[id];if(anchor.locked)return;e.preventDefault();history();state.anchorDrag={id,pointerId:e.pointerId};timelineSvg.setPointerCapture(e.pointerId);});
-  timelineSvg.addEventListener('pointermove',e=>{if(updateTimelineEffectDrag(e))return;const attackDrag=state.attackPointDrag;if(attackDrag){if(e.pointerId!==attackDrag.pointerId)return;if(!attackDrag.moved&&Math.hypot(e.clientX-attackDrag.startX,e.clientY-attackDrag.startY)<2)return;const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackDrag.markerId),matrix=timelineSvg.getScreenCTM();if(!marker||!matrix)return;if(!attackDrag.moved){history();attackDrag.moved=true;}const clientPoint=timelineSvg.createSVGPoint();clientPoint.x=e.clientX;clientPoint.y=e.clientY;const local=clientPoint.matrixTransform(matrix.inverse()),box=timelineSvg.viewBox.baseVal,originX=Number(timelineSvg.dataset.attackOriginX),originY=Number(timelineSvg.dataset.attackOriginY),bodyHeight=Math.max(1,Number(timelineSvg.dataset.attackBodyHeight)||1),facing=Number(timelineSvg.dataset.attackFacing)===-1?-1:1,x=C.clamp(local.x,14,box.width-14),y=C.clamp(local.y,16,box.height-16);marker.payload.point={space:'actor_local',x:C.clamp(Number(((x-originX)/(facing*bodyHeight)).toFixed(4)),-10,10),y:C.clamp(Number(((y-originY)/bodyHeight).toFixed(4)),-10,10)};state.generation++;schedule();drawTimelinePreview();syncStatus();e.preventDefault();return;}if(state.positionDrag){const rect=timelineSvg.getBoundingClientRect(),ctx=C.normalizePreviewContext(state.lib.timeline.previewContext),width=Math.max(420,rect.width),height=Math.max(260,rect.height),actorX=ctx.anchors.actor.x*width,targetX=ctx.anchors.target.x*width,groundY=height*.79,bodyHeight=Math.max(1,165*Math.min(width/760,1)),dx=targetX-actorX,baseProgress=strikeBaseProgress(),frame=ensureFrameAt(),px=e.clientX-rect.left,py=e.clientY-rect.top;frame.position={...framePosition(frame),progress:C.clamp((px-actorX)/Math.max(1,dx)-baseProgress,-10,10),vertical:C.clamp((groundY-py)/bodyHeight,-10,10)};state.generation++;schedule();syncInputs();drawTimelinePreview();syncStatus();return;}const drag=state.anchorDrag;if(!drag)return;const rect=timelineSvg.getBoundingClientRect(),ctx=C.normalizePreviewContext(state.lib.timeline.previewContext),x=C.clamp((e.clientX-rect.left)/Math.max(1,rect.width),0,1),anchor={...ctx.anchors[drag.id],x};if(drag.id==='actor')anchor.x=Math.min(anchor.x,ctx.anchors.target.x-.03);else anchor.x=Math.max(anchor.x,ctx.anchors.actor.x+.03);state.lib.timeline.previewContext={...ctx,anchors:{...ctx.anchors,[drag.id]:anchor}};state.generation++;schedule();syncInputs();drawTimelinePreview();syncStatus();});
-  timelineSvg.addEventListener('pointerup',e=>{if(endTimelineEffectDrag(e))return;const attackDrag=state.attackPointDrag;if(attackDrag&&e.pointerId===attackDrag.pointerId){try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.attackPointDrag=null;if(attackDrag.moved)changed('攻击点位置已更新');return;}if(state.positionDrag){try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.positionDrag=null;changed('已调整当前关键帧位置点');return;}if(!state.anchorDrag)return;try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.anchorDrag=null;changed('已调整位置参考点');});timelineSvg.addEventListener('pointercancel',e=>{if(endTimelineEffectDrag(e,true))return;const attackDrag=state.attackPointDrag;if(attackDrag){const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackDrag.markerId);if(marker)marker.payload.point=attackDrag.original;state.attackPointDrag=null;if(attackDrag.moved){state.generation++;schedule();}}state.positionDrag=null;state.anchorDrag=null;try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}render();});
+  timelineSvg.addEventListener('pointerdown',e=>{if(state.playing||state.blocked)return;if(beginTimelineEffectDrag(e))return;const attackHit=e.target.closest('[data-attack-point-marker]');if(attackHit){const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackHit.dataset.attackPointMarker);if(!attackPointOf(marker))return;e.preventDefault();state.attackPointDrag={pointerId:e.pointerId,markerId:marker.id,startX:e.clientX,startY:e.clientY,moved:false,original:C.copy(marker.payload.point)};timelineSvg.setPointerCapture(e.pointerId);return;}const point=e.target.closest('[data-keyframe-point],[data-keyframe-pose]');if(point){const sampled=sampleTimeline(state.time);if(sampled.rootMotion?.mode&&sampled.rootMotion.mode!=='none')return;e.preventDefault();const exact=exactFrameAt(),startPos=exact?framePosition(exact):C.normalizeKeyframePosition(sampled.position);state.positionDrag={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,startPos,hadExact:Boolean(exact),originalTimeline:null,moved:false};timelineSvg.setPointerCapture(e.pointerId);return;}const item=e.target.closest('[data-anchor]');if(!item)return;const id=item.dataset.anchor==='actor_a'?'actor':'target',anchor=C.normalizePreviewContext(state.lib.timeline.previewContext).anchors[id];if(anchor.locked)return;e.preventDefault();state.anchorDrag={id,pointerId:e.pointerId,startX:e.clientX,moved:false,originalX:anchor.x};timelineSvg.setPointerCapture(e.pointerId);});
+  timelineSvg.addEventListener('pointermove',e=>{if(updateTimelineEffectDrag(e))return;const attackDrag=state.attackPointDrag;if(attackDrag){if(e.pointerId!==attackDrag.pointerId)return;if(!attackDrag.moved&&Math.hypot(e.clientX-attackDrag.startX,e.clientY-attackDrag.startY)<2)return;const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackDrag.markerId),matrix=timelineSvg.getScreenCTM();if(!marker||!matrix)return;if(!attackDrag.moved){history();attackDrag.moved=true;}const clientPoint=timelineSvg.createSVGPoint();clientPoint.x=e.clientX;clientPoint.y=e.clientY;const local=clientPoint.matrixTransform(matrix.inverse()),box=timelineSvg.viewBox.baseVal,originX=Number(timelineSvg.dataset.attackOriginX),originY=Number(timelineSvg.dataset.attackOriginY),bodyHeight=Math.max(1,Number(timelineSvg.dataset.attackBodyHeight)||1),facing=Number(timelineSvg.dataset.attackFacing)===-1?-1:1,x=C.clamp(local.x,14,box.width-14),y=C.clamp(local.y,16,box.height-16);marker.payload.point={space:'actor_local',x:C.clamp(Number(((x-originX)/(facing*bodyHeight)).toFixed(4)),-10,10),y:C.clamp(Number(((y-originY)/bodyHeight).toFixed(4)),-10,10)};state.generation++;schedule();drawTimelinePreview();syncStatus();e.preventDefault();return;}if(state.positionDrag){const pdrag=state.positionDrag;if(e.pointerId!==pdrag.pointerId)return;if(!pdrag.moved&&Math.hypot(e.clientX-pdrag.startX,e.clientY-pdrag.startY)<3)return;if(!pdrag.moved){history();pdrag.originalTimeline=C.copy(state.lib.timeline);pdrag.moved=true;}const rect=timelineSvg.getBoundingClientRect(),ctx=C.normalizePreviewContext(state.lib.timeline.previewContext),width=Math.max(420,rect.width),height=Math.max(260,rect.height),actorX=ctx.anchors.actor.x*width,targetX=ctx.anchors.target.x*width,bodyHeight=Math.max(1,165*Math.min(width/760,1)),dx=Math.max(1,targetX-actorX),frame=ensureFrameAt(),deltaX=(e.clientX-pdrag.startX)/dx,deltaY=(pdrag.startY-e.clientY)/bodyHeight;frame.position={...pdrag.startPos,progress:C.clamp(pdrag.startPos.progress+deltaX,-10,10),vertical:C.clamp(pdrag.startPos.vertical+deltaY,-10,10)};state.generation++;schedule();syncInputs();drawTimelinePreview();syncStatus();return;}const drag=state.anchorDrag;if(!drag||e.pointerId!==drag.pointerId)return;if(!drag.moved&&Math.abs(e.clientX-drag.startX)<2)return;if(!drag.moved){history();drag.moved=true;}const rect=timelineSvg.getBoundingClientRect(),ctx=C.normalizePreviewContext(state.lib.timeline.previewContext),x=C.clamp((e.clientX-rect.left)/Math.max(1,rect.width),0,1),anchor={...ctx.anchors[drag.id],x};if(drag.id==='actor')anchor.x=Math.min(anchor.x,ctx.anchors.target.x-.03);else anchor.x=Math.max(anchor.x,ctx.anchors.actor.x+.03);state.lib.timeline.previewContext={...ctx,anchors:{...ctx.anchors,[drag.id]:anchor}};state.generation++;schedule();syncInputs();drawTimelinePreview();syncStatus();});
+  timelineSvg.addEventListener('pointerup',e=>{if(endTimelineEffectDrag(e))return;const attackDrag=state.attackPointDrag;if(attackDrag&&e.pointerId===attackDrag.pointerId){try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.attackPointDrag=null;if(attackDrag.moved)changed('攻击点位置已更新');return;}if(state.positionDrag){const pdrag=state.positionDrag;try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.positionDrag=null;if(pdrag.moved)changed('已调整当前关键帧位置点');return;}if(!state.anchorDrag)return;const adrag=state.anchorDrag;try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.anchorDrag=null;if(adrag.moved)changed('已调整位置参考点');});timelineSvg.addEventListener('pointercancel',e=>{if(endTimelineEffectDrag(e,true))return;const attackDrag=state.attackPointDrag;if(attackDrag){const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackDrag.markerId);if(marker)marker.payload.point=attackDrag.original;state.attackPointDrag=null;if(attackDrag.moved){state.generation++;schedule();}}if(state.positionDrag){if(state.positionDrag.moved&&state.positionDrag.originalTimeline){state.lib.timeline=C.upgradeTimeline(state.positionDrag.originalTimeline);invalidateTimelineSample();}state.positionDrag=null;}if(state.anchorDrag){if(state.anchorDrag.moved){const ctx=C.normalizePreviewContext(state.lib.timeline.previewContext);ctx.anchors[state.anchorDrag.id].x=state.anchorDrag.originalX;state.lib.timeline.previewContext=ctx;}state.anchorDrag=null;}try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}render();});
   function bind(id,event,fn){q(id).addEventListener(event,e=>Promise.resolve(fn(e)).catch(error=>notice(error.message,true)));}
   function createTimelineEffect(assetId){
     const asset=state.assets[assetId],u=Math.round(timelineU());if(!isEffectAsset(asset))return;
@@ -3198,8 +3604,24 @@
   });
   bind('tl-effect-layer','change',e=>{const clip=selectedTimelineEffect();if(!clip)return;history();clip.layer=e.target.value;changed('已调整特效显示层级');});
   bind('tl-effect-marker','change',e=>{const clip=selectedTimelineEffect();if(!clip)return;const markerId=e.target.value||null;if(clip.condition.outcome!=='always'&&!markerId){renderTimelineEffectInspector();return notice('结果条件必须关联一个攻击点；可先把条件改为“始终播放”',true);}history();clip.condition={...clip.condition,markerId};changed('已调整关联攻击点');});
-  bind('tl-effect-outcome','change',e=>{const clip=selectedTimelineEffect();if(!clip)return;const outcome=e.target.value;let markerId=clip.condition?.markerId||null;if(outcome!=='always'&&!markerId){markerId=(state.lib.timeline.markers||[]).filter(item=>item.kind==='impact'&&item.payload?.point?.space==='actor_local'&&item.u<=clip.frames[0].u).at(-1)?.id||null;if(!markerId){renderTimelineEffectInspector();return notice('请先在此特效开始时间之前设置攻击点，再选择结果条件',true);}}history();clip.condition={markerId:outcome==='always'?null:markerId,outcome};changed('已调整特效触发条件');});
-  for(const [id,key]of [['x','x'],['y','y'],['path','pathProgress'],['rotation','rotation'],['scale-x','scaleX'],['scale-y','scaleY']])bind('tl-effect-'+id,'change',e=>{const frame=selectedTimelineEffectFrame(),value=Number(e.target.value);if(!frame||!Number.isFinite(value))return;history();frame.transform={...frame.transform,[key]:key==='pathProgress'?C.clamp(value,0,1):key.startsWith('scale')?C.clamp(value,.01,100):key==='rotation'?C.clamp(value,-100000,100000):C.clamp(value,-10,10)};changed('已调整特效关键帧变换');});
+  bind('tl-effect-outcome','change',e=>{
+    const clip=selectedTimelineEffect();if(!clip)return;
+    const outcome=e.target.value;
+    const validMarkers=(state.lib.timeline.markers||[]).filter(item=>item.kind==='impact'&&item.payload?.point?.space==='actor_local'&&item.u<=clip.frames[0].u);
+    let markerId=clip.condition?.markerId||null;
+    if(outcome!=='always'&&(!markerId||!validMarkers.some(m=>m.id===markerId))){
+      markerId=validMarkers.at(-1)?.id||null;
+      if(!markerId){renderTimelineEffectInspector();return notice('请先在此特效开始时间之前设置攻击点，再选择结果条件',true);}
+    }
+    history();clip.condition={markerId:outcome==='always'?null:markerId,outcome};changed('已调整特效触发条件');
+  });
+  for(const [id,key]of [['x','x'],['y','y'],['path','pathProgress'],['rotation','rotation'],['scale-x','scaleX'],['scale-y','scaleY']])bind('tl-effect-'+id,'change',e=>{
+    const frame=selectedTimelineEffectFrame(),value=Number(e.target.value);if(!frame||!Number.isFinite(value))return;
+    history();
+    const clampedScale=v=>v<0?-C.clamp(Math.abs(v),.01,100):C.clamp(v,.01,100);
+    frame.transform={...frame.transform,[key]:key==='pathProgress'?C.clamp(value,0,1):key.startsWith('scale')?clampedScale(value):key==='rotation'?C.clamp(value,-100000,100000):C.clamp(value,-10,10)};
+    changed('已调整特效关键帧变换');
+  });
   bind('tl-effect-opacity','input',e=>{const frame=selectedTimelineEffectFrame();if(!frame)return;frame.opacity=C.clamp(Number(e.target.value)/100,0,1);q('tl-effect-opacity-value').textContent=Math.round(frame.opacity*100)+'%';state.generation++;schedule();drawTimelinePreview();syncStatus();});
   bind('tl-effect-opacity','pointerdown',()=>{if(selectedTimelineEffectFrame())history();});
   bind('tl-effect-opacity','change',()=>{if(selectedTimelineEffectFrame())changed('已调整特效透明度');});
@@ -3452,7 +3874,7 @@
     const asset=state.assets[id];if(!asset)return;
     const actions=[...state.lib.timelineActions.map(action=>action.timeline),state.lib.timeline];
     const tlUses=actions.reduce((n,timeline)=>n+(timeline.effects||[]).filter(clip=>clip.assetId===id).length,0);
-    const snapshots=[state.lib.draft,...(state.lib.nodes||[]).filter(node=>node.type==='pose').map(node=>node.snapshot),...actions.flatMap(timeline=>timeline.frames||[])];
+    const snapshots=[state.lib.draft,...(state.poseDraftBeforePreview?[state.poseDraftBeforePreview]:[]),...(state.lib.nodes||[]).filter(node=>node.type==='pose').map(node=>node.snapshot),...actions.flatMap(timeline=>timeline.frames||[])];
     const poseUses=snapshots.reduce((n,snapshot)=>n+(snapshot?.attachments||[]).filter(att=>attachmentKind(att)==='effect'&&att.assetId===id).length,0);
     if(tlUses||poseUses)return notice('该素材仍被动作特效或骨骼姿势引用；请先移除对应特效实例并保存，再删除素材',true);
     const answer=await modal('删除特效素材',`<p>删除 SVG 素材“${esc(asset.name)}”？此操作会从统一特效素材库移除文件，不能通过撤销恢复。</p>`,[{value:'delete',label:'删除素材',primary:true},cancel]);
@@ -3643,8 +4065,13 @@
     q(kind+'-body').hidden=!expanded;
   });
   bind('save','click',()=>savePose());bind('save-as','click',()=>savePose(true));
-  bind('new','click',async()=>{if(!await guard())return;state.keyframeEditSession=null;clearSocketFlash();history();const parentId=selectedGroup();state.lib.draft={...C.snapshot(),name:'未命名姿势',parentId,sourceId:null};state.selected=null;state.timeDirty=true;changed('新姿势已就绪，摆好后可自定义名称并保存');q('name').focus();q('name').select();});
-  bind('name','focus',history);bind('name','input',e=>{if(e.target.value.trim()){state.lib.draft.name=e.target.value;state.generation++;schedule();}});bind('name','change',e=>{if(!e.target.value.trim()){state.lib.draft.name='未命名姿势';e.target.value='未命名姿势';}changed();});
+  function clearSkeletonTransientModes(){
+    state.weaponDrag=null;state.weaponTransformMode=false;state.weaponTransformSnapshot=null;
+    state.effectGradientDrawMode=false;state.effectGradientDrag=null;state.nodeFocus=null;state.weaponId=null;
+  }
+  bind('new','click',async()=>{if(!await guard())return;state.keyframeEditSession=null;clearSocketFlash();clearSkeletonTransientModes();history();const parentId=selectedGroup();state.lib.draft={...C.snapshot(),name:'未命名姿势',parentId,sourceId:null};if(state.poseDraftBeforePreview)state.poseDraftBeforePreview=C.copy(state.lib.draft);state.selected=null;state.timeDirty=false;changed('新姿势已就绪，摆好后可自定义名称并保存');q('name').focus();q('name').select();});
+  let nameEditHistoryPushed=false;
+  bind('name','focus',()=>{nameEditHistoryPushed=false;});bind('name','input',e=>{if(e.target.value.trim()){if(!nameEditHistoryPushed){history();nameEditHistoryPushed=true;}state.lib.draft.name=e.target.value;state.generation++;schedule();}});bind('name','change',e=>{nameEditHistoryPushed=false;if(!e.target.value.trim()){state.lib.draft.name='未命名姿势';e.target.value='未命名姿势';}changed();});
   bind('destination','change',e=>apply([{type:'draft.update',patch:{parentId:e.target.value||null}}]));
   bind('group','click',async()=>{const answer=await modal('新建分组',`<label>分组名称<input name="name" maxlength="80" required value="新分组"></label><label>放入<select name="parentId">${groupOptions()}</select></label>`,[{value:'create',label:'创建分组',primary:true},cancel]);
     if(answer.result!=='create')return;const id=uid('group');apply([{type:'group.create',id,name:answer.values.name.trim(),parentId:answer.values.parentId||null}],'分组已创建，可在组内继续建立子组');state.selected=id;reveal(id);render();});
@@ -3664,11 +4091,28 @@
     reveal(id);
     render();
   }
-  bind('delete','click',async()=>{const n=state.lib.nodes.find(n=>n.id===state.selected);if(!n)return;const ids=C.descendants(state.lib,n.id),count=ids.size,referenceDeleted=ids.has(state.lib.editor.referencePoseId),deletingCurrent=ids.has(state.lib.draft.sourceId),discardingDraft=deletingCurrent&&poseDirty();const answer=await modal('删除'+(n.type==='group'?'分组':'姿势'),`<p>删除“${esc(n.name)}”${count>1?'及其中 '+(count-1)+' 个项目':''}？可用撤销恢复。${discardingDraft?'当前姿势的未保存修改也会一并删除。':''}</p>`,[{value:'delete',label:'删除'},cancel]);if(answer.result==='delete'){apply([{type:'node.delete',id:n.id}],referenceDeleted?'已删除，参考已切回默认；可点击撤销恢复':'已删除，可点击撤销恢复');state.selected=deletingCurrent?state.lib.draft.sourceId:null;render();}});
+  bind('delete','click',async()=>{
+    const n=state.lib.nodes.find(n=>n.id===state.selected);if(!n)return;
+    const ids=C.descendants(state.lib,n.id),count=ids.size,referenceDeleted=ids.has(state.lib.editor.referencePoseId),deletingCurrent=ids.has(state.lib.draft.sourceId),discardingDraft=deletingCurrent&&poseDirty();
+    const usage=poseUsageStats(ids);
+    const usageWarning=usage.frameCount?`<p class="sf-warning">注意：有 ${usage.actions.size} 个动作中的 ${usage.frameCount} 个关键帧正在引用即将删除的姿势（删除后这些关键帧会保留当前快照，但不再随姿势联动）。</p>`:'';
+    const answer=await modal('删除'+(n.type==='group'?'分组':'姿势'),`<p>删除“${esc(n.name)}”${count>1?'及其中 '+(count-1)+' 个项目':''}？可用撤销恢复。${discardingDraft?'当前姿势的未保存修改也会一并删除。':''}</p>${usageWarning}`,[{value:'delete',label:'删除'},cancel]);
+    if(answer.result==='delete'){apply([{type:'node.delete',id:n.id}],referenceDeleted?'已删除，参考已切回默认；可点击撤销恢复':'已删除，可点击撤销恢复');state.selected=deletingCurrent?state.lib.draft.sourceId:null;render();}
+  });
   bind('master-eye','click',()=>{const lib=state.lib;apply([{type:'library.visibility',visible:!(lib.rootVisible&&lib.nodes.every(n=>n.visible))}]);});
   for(const [id,expanded]of [['expand',true],['collapse',false]])bind(id,'click',()=>{const ops=state.lib.nodes.filter(n=>n.type==='group').map(n=>({type:'node.expand',id:n.id,expanded}));if(ops.length)apply(ops);});
   bind('search','input',renderTree);
-  q('tree').addEventListener('click',async e=>{try{const node=e.target.closest('[data-node]'),eyeButton=e.target.closest('[data-eye]'),fold=e.target.closest('[data-fold]'),open=e.target.closest('[data-open]');if(e.target.closest('[data-root-drop]')){state.selected=null;renderTree();return;}if(!node)return;const n=state.lib.nodes.find(n=>n.id===node.dataset.node);if(eyeButton){apply([{type:'node.visibility',id:n.id,visible:!n.visible}]);return;}if(fold){apply([{type:'node.expand',id:n.id,expanded:!n.expanded}]);return;}if(open){if(n.type==='group'){state.selected=n.id;renderTree();return;}if(n.id===state.lib.draft.sourceId){state.selected=n.id;renderTree();return;}if(!await guard())return;state.keyframeEditSession=null;clearSocketFlash();history();state.selected=n.id;state.lib.draft={...C.copy(n.snapshot),name:n.name,parentId:n.parentId,sourceId:n.id};state.timeDirty=false;changed('已打开“'+n.name+'”'+(C.effectiveVisible(state.lib,n.id)?'':' · 当前被隐藏'));}}catch(error){notice(error.message,true);}});
+  async function duplicatePoseNode(poseId){
+    const n=state.lib.nodes.find(item=>item.id===poseId&&item.type==='pose');if(!n||!state.ready||state.blocked||state.playing)return;
+    const newId=uid('pose'),baseName=n.name.slice(0,76);
+    const existingNames=new Set(state.lib.nodes.filter(item=>item.type==='pose'&&item.parentId===n.parentId).map(item=>item.name));
+    let nextName=(baseName+' 副本').slice(0,80),idx=2;
+    while(existingNames.has(nextName))nextName=(baseName+' 副本 '+idx++).slice(0,80);
+    history();
+    state.lib=C.applyOperations(state.lib,[{type:'pose.save',id:newId,name:nextName,parentId:n.parentId,snapshot:C.copy(n.snapshot)}]);
+    state.selected=newId;reveal(newId);changed(`已复制姿势为“${nextName}”`);await flush();
+  }
+  q('tree').addEventListener('click',async e=>{try{const dupBtn=e.target.closest('[data-pose-duplicate]');if(dupBtn){e.stopPropagation();await duplicatePoseNode(dupBtn.dataset.poseDuplicate);return;}const node=e.target.closest('[data-node]'),eyeButton=e.target.closest('[data-eye]'),fold=e.target.closest('[data-fold]'),open=e.target.closest('[data-open]');if(e.target.closest('[data-root-drop]')){state.selected=null;renderTree();return;}if(!node)return;const n=state.lib.nodes.find(n=>n.id===node.dataset.node);if(eyeButton){apply([{type:'node.visibility',id:n.id,visible:!n.visible}]);return;}if(fold){apply([{type:'node.expand',id:n.id,expanded:!n.expanded}]);return;}if(open){if(n.type==='group'){state.selected=n.id;renderTree();return;}if(n.id===state.lib.draft.sourceId){state.selected=n.id;renderTree();return;}if(!await guard())return;state.keyframeEditSession=null;clearSocketFlash();clearSkeletonTransientModes();history();state.selected=n.id;state.lib.draft={...C.copy(n.snapshot),name:n.name,parentId:n.parentId,sourceId:n.id};if(state.poseDraftBeforePreview)state.poseDraftBeforePreview=C.copy(state.lib.draft);state.timeDirty=false;changed('已打开“'+n.name+'”'+(C.effectiveVisible(state.lib,n.id)?'':' · 当前被隐藏'));}}catch(error){notice(error.message,true);}});
   let treeDragId=null,treeDragDescendants=null,treeDropMarker=null;
   function clearTreeDrop(){treeDropMarker?.classList.remove('sf-drop-before','sf-drop-after','sf-drop-inside','sf-drop-root');treeDropMarker=null;}
   function treeDropPosition(row,y){
@@ -3841,13 +4285,142 @@
   bind('weapon-save-pivot','click',()=>saveAttachmentDefaultPivot('weapon'));
   for(const [id,key] of [['weapon-flip-x','flipX'],['weapon-flip-y','flipY'],['weapon-locked','locked']])bind(id,'change',e=>{const item=selectedWeapon();if(!item)return;history();item[key]=e.target.checked===true;state.weaponTransformMode=item.locked?false:state.weaponTransformMode;edited();});
   bind('weapon-duplicate','click',()=>{const item=selectedWeapon();if(!item)return;history();const copy=C.copy(item);copy.id=uid('weapon');copy.name=(item.name+' 副本').slice(0,80);if(!(copy.binding?.mode==='bone'&&copy.binding?.pinToSocket===true)){copy.transform.x+=18;copy.transform.y+=18;}state.lib.draft.attachments.push(copy);state.weaponId=copy.id;edited();notice('已复制武器实例');});
+  function countWeaponAssetReferences(assetId){
+    const actions=[...(state.lib.timelineActions||[]).map(a=>a.timeline),state.lib.timeline];
+    const snapshots=[state.lib.draft,...(state.poseDraftBeforePreview?[state.poseDraftBeforePreview]:[]),...(state.lib.nodes||[]).filter(n=>n.type==='pose').map(n=>n.snapshot),...actions.flatMap(tl=>tl?.frames||[])];
+    return snapshots.reduce((sum,snap)=>sum+(snap?.attachments||[]).filter(att=>attachmentKind(att)==='weapon'&&att.assetId===assetId).length,0);
+  }
+  async function deleteWeaponAsset(id){
+    const asset=state.assets[id];if(!asset||(asset.kind||'weapon')!=='weapon')return;
+    const uses=countWeaponAssetReferences(id);
+    if(uses>0)return notice(`该武器素材仍被 ${uses} 处姿势或关键帧引用，请先移除对应武器实例并保存后再删除`,true);
+    const answer=await modal('删除武器素材',`<p>永久删除武器 SVG 素材“${esc(asset.name||asset.id)}”？此操作会从素材库移除文件，无法通过撤销恢复。</p>`,[{value:'delete',label:'删除素材',primary:true},cancel]);
+    if(answer.result!=='delete')return;
+    if(!native?.deletePaperdoll2Asset)throw new Error('当前环境不支持删除武器素材');
+    const result=await native.deletePaperdoll2Asset(id,'weapon');if(result?.error)throw new Error(result.error);
+    delete state.assets[id];
+    if(state.weaponAssetId===id)state.weaponAssetId=assetsForKind('weapon')[0]?.id||null;
+    renderWeapons();
+    if(q('weapon-gallery')&&!q('weapon-gallery').hidden)renderWeaponGallery();
+    notice('已删除武器素材“'+(asset.name||id)+'”');
+  }
+  function renderWeaponGallery(){
+    const modalEl=q('weapon-gallery'),grid=q('weapon-gallery-grid');if(!modalEl||modalEl.hidden||!grid)return;
+    const rawQuery=q('weapon-gallery-search')?.value.trim()||'',tokens=searchTokens(rawQuery);
+    const assets=assetsForKind('weapon').filter(a=>matchesSearchTokens(`${a.name||''} ${a.id||''}`,tokens));
+    if(q('weapon-gallery-count'))q('weapon-gallery-count').textContent=`${assets.length} 个素材`;
+    grid.replaceChildren();
+    if(!assets.length){
+      const empty=document.createElement('p');empty.className='sf-empty sf-pose-gallery-empty';
+      empty.textContent=rawQuery?'没有匹配的武器素材':'暂无武器素材，点击上方“导入 SVG”添加';
+      grid.append(empty);return;
+    }
+    const cardGrid=document.createElement('div');cardGrid.className='sf-pose-card-grid sf-tl-effect-card-grid';
+    for(const asset of assets){
+      const uses=countWeaponAssetReferences(asset.id);
+      const card=document.createElement('div');card.className='sf-weapon-gallery-card'+(asset.id===state.weaponAssetId?' sf-selected':'');
+      const mainBtn=document.createElement('button');mainBtn.type='button';mainBtn.className='sf-pose-card sf-weapon-card-main';mainBtn.dataset.weaponGalleryAdd=asset.id;mainBtn.title=`点击将“${asset.name||asset.id}”添加到当前姿势`;
+      const thumb=document.createElement('div');thumb.className='sf-pose-card-thumb sf-tl-effect-card-thumb';
+      thumb.append(getCachedTimelineEffectThumbSvg(asset));
+      const caption=document.createElement('div');caption.className='sf-pose-card-caption';
+      caption.innerHTML=`<span class="sf-pose-card-name">${esc(asset.name||asset.id)}</span>${uses?`<small class="sf-pose-card-path">引用 ${uses} 处</small>`:'<small class="sf-pose-card-path">未引用</small>'}`;
+      mainBtn.append(thumb,caption);
+      const actions=document.createElement('div');actions.className='sf-weapon-card-actions';
+      actions.innerHTML=`<button type="button" data-weapon-gallery-rename="${esc(asset.id)}" title="改名">改名</button><button type="button" class="sf-danger" data-weapon-gallery-delete="${esc(asset.id)}" title="${uses?`被 ${uses} 处引用，需先移除实例`:'从素材库永久删除'}">删除</button>`;
+      card.append(mainBtn,actions);
+      cardGrid.append(card);
+    }
+    grid.append(cardGrid);
+  }
+  function setWeaponGalleryOpen(open,restoreFocus=false){
+    const modalEl=q('weapon-gallery'),btn=q('weapon-gallery-open');if(!modalEl)return;
+    if(open&&(state.viewMode!=='skeleton'||state.playing||state.blocked))return;
+    modalEl.hidden=!open;
+    if(btn)btn.setAttribute('aria-expanded',String(open));
+    if(open){if(q('weapon-gallery-search'))q('weapon-gallery-search').value='';renderWeaponGallery();requestAnimationFrame(()=>q('weapon-gallery-search')?.focus());}
+    else if(restoreFocus&&btn&&!btn.disabled)btn.focus();
+  }
+  bind('weapon-gallery-open','click',()=>setWeaponGalleryOpen(q('weapon-gallery').hidden));
+  bind('weapon-gallery-close','click',()=>setWeaponGalleryOpen(false,true));
+  bind('weapon-gallery-search','input',renderWeaponGallery);
+  bind('weapon-gallery-import','click',()=>{setWeaponGalleryOpen(false);q('weapon-file').click();});
+  q('weapon-gallery')?.addEventListener('click',async e=>{
+    if(e.target===q('weapon-gallery')){setWeaponGalleryOpen(false,true);return;}
+    const addBtn=e.target.closest('[data-weapon-gallery-add]');
+    if(addBtn){const asset=state.assets[addBtn.dataset.weaponGalleryAdd];setWeaponGalleryOpen(false,true);if(asset)addWeaponAsset(asset);return;}
+    const renBtn=e.target.closest('[data-weapon-gallery-rename]');
+    if(renBtn){q('weapon-library').value=renBtn.dataset.weaponGalleryRename;state.weaponAssetId=renBtn.dataset.weaponGalleryRename;q('weapon-rename-asset').click();return;}
+    const delBtn=e.target.closest('[data-weapon-gallery-delete]');
+    if(delBtn){await deleteWeaponAsset(delBtn.dataset.weaponGalleryDelete).catch(err=>notice(err.message,true));}
+  });
+  bind('weapon-delete-asset','click',()=>deleteWeaponAsset(q('weapon-library').value));
+  bind('copy-attachments','click',()=>{
+    if(state.viewMode!=='skeleton')return;
+    const list=C.copy(state.lib.draft.attachments||[]);
+    if(!list.length)return notice('当前姿势没有可复制的附件',true);
+    state.attachmentClipboard=list;
+    renderWeapons();
+    notice(`已复制当前姿势的 ${list.length} 个附件（切换到其他姿势后点“粘贴附件”）`);
+  });
+  bind('paste-attachments','click',()=>{
+    if(state.viewMode!=='skeleton'||!state.attachmentClipboard?.length||state.playing||state.blocked)return;
+    history();
+    const target=state.lib.draft.attachments||(state.lib.draft.attachments=[]);
+    const pasted=state.attachmentClipboard.map(src=>{
+      const clone=C.copy(src);
+      clone.id=uid(attachmentKind(clone)==='effect'?'effect':'weapon');
+      return C.normalizeAttachment(clone);
+    });
+    target.push(...pasted);
+    state.weaponId=pasted[pasted.length-1]?.id||state.weaponId;
+    edited();
+    notice(`已粘贴 ${pasted.length} 个附件到当前姿势`);
+  });
+  q('weapon-editor')?.addEventListener('click',e=>{
+    const quick=e.target.closest('[data-weapon-quick-socket]');
+    if(quick){
+      const item=selectedWeapon();if(!item||item.locked||state.playing||state.blocked)return;
+      const target=quick.dataset.weaponQuickSocket;
+      history();
+      if(target==='back'){
+        item.binding={mode:'bone',socketId:'neck',pinToSocket:false};
+        item.depthLayer='behind_body';
+        item.transform=C.normalizeAttachmentTransform({...item.transform,x:0,y:18,rotation:35});
+        edited();flashSocket('neck');notice('武器已快捷背负到背后（身体后方层级）');
+      }else{
+        item.binding={mode:'bone',socketId:target,pinToSocket:true};
+        item.depthLayer='follow_socket';
+        item.transform=C.normalizeAttachmentTransform({...item.transform,x:0,y:0});
+        edited();flashSocket(target);notice(`武器已快捷装备到${socketLabel(target)}（自动跟随深度）`);
+      }
+    }
+  });
+  bind('weapon-swap-hand','click',()=>{
+    const item=selectedWeapon();if(!item||item.locked||state.playing||state.blocked)return;
+    history();
+    const nextSocket=item.binding?.mode==='bone'&&item.binding?.socketId==='lw'?'rw':'lw';
+    const wasPinned=item.binding?.mode==='bone'&&item.binding?.pinToSocket===true;
+    item.binding={mode:'bone',socketId:nextSocket,pinToSocket:wasPinned||item.binding?.mode!=='bone'};
+    if(item.binding.pinToSocket){item.transform=C.normalizeAttachmentTransform({...item.transform,x:0,y:0});}
+    else{item.transform=C.normalizeAttachmentTransform({...item.transform,x:-(item.transform.x||0),rotation:-(item.transform.rotation||0)});}
+    item.flipX=!item.flipX;
+    if(item.depthLayer==='follow_socket'||!item.depthLayer)item.depthLayer='follow_socket';
+    edited();flashSocket(nextSocket);notice(`已换手至${socketLabel(nextSocket)}并自动水平镜像`);
+  });
   bind('weapon-delete','click',()=>deleteAttachmentInstance('weapon',selectedWeapon()?.id));
   for(const id of ['facing','angle','length','bend']){
-    if(id==='angle'||id==='length')bind(id,'focus',history);
-    bind(id,'pointerdown',()=>{stop();history();});bind(id,'keydown',e=>{if(e.key.startsWith('Arrow'))history();});
-    bind(id,'input',e=>{const v=Number(e.target.value);if(e.target.value===''||!Number.isFinite(v))return;const p=current(),chain=state.bone==='torso'?null:C.chains[C.defs[state.bone].chain];
+    let fieldHistoryPushed=false;
+    if(id==='angle'||id==='length')bind(id,'focus',()=>{fieldHistoryPushed=false;});
+    bind(id,'pointerdown',()=>{stop();state.sliderActive=true;fieldHistoryPushed=false;});
+    bind(id,'pointerup',()=>{state.sliderActive=false;});
+    bind(id,'blur',()=>{state.sliderActive=false;fieldHistoryPushed=false;});
+    bind(id,'keydown',e=>{if(e.key.startsWith('Arrow')&&!fieldHistoryPushed){history();fieldHistoryPushed=true;}});
+    bind(id,'input',e=>{const v=Number(e.target.value);if(e.target.value===''||!Number.isFinite(v))return;if(!fieldHistoryPushed){history();fieldHistoryPushed=true;}const p=current(),chain=state.bone==='torso'?null:C.chains[C.defs[state.bone].chain];
       if(id==='facing'){const limit=state.lib.editor?.allowFullYaw?180:90;p.yaw=C.clamp(v,-limit,limit);}else if(id==='angle')C.setDisplayAngle(p,state.bone,C.clamp(v,-180,180));else if(id==='length'){if(v<12||v>190)return;if(chain)C.alignChainToView(p,chain);else C.alignTorsoToView(p);C.setDisplayLength(p,state.bone,v);}else if(chain)C.setDisplayAngle(p,chain.lower,C.clamp(v,-179,179));else return;state.timeDirty=true;draw();syncInputs();syncStatus();});
     bind(id,'change',()=>{
+      state.sliderActive=false;
+      if(!fieldHistoryPushed)history();
+      fieldHistoryPushed=false;
       const p=current(),value=Number(q(id).value);
       if(id==='length'&&Number.isFinite(value)){if(state.bone==='torso')C.alignTorsoToView(p);else C.alignChainToView(p,C.chains[C.defs[state.bone].chain]);C.setDisplayLength(p,state.bone,C.clamp(value,12,190));}
       if(id==='length')q(id).value=String(Math.round(C.displayLength(p,state.bone)));
@@ -3859,6 +4432,14 @@
   root.querySelectorAll('[data-yaw]').forEach(button=>button.addEventListener('click',()=>{stop();history();current().yaw=Number(button.dataset.yaw);edited();}));
   bind('flip','click',()=>{if(state.bone==='torso')return;history();const p=current(),chain=C.chains[C.defs[state.bone].chain];C.alignChainToView(p,chain);const end=C.rig(p)[chain.end],bend=C.shortest(0,p[chain.lower]);p[chain.lower]=bend<0?Math.max(.01,-bend):-Math.max(.01,bend);C.solveIK(p,chain,end);edited();});
   bind('handles','change',e=>{state.handles=e.target.checked;draw();});bind('arrow','change',e=>{state.arrow=e.target.checked;draw();});bind('side-colors','change',e=>{state.sideColors=e.target.checked;q('side-legend').hidden=!state.sideColors;renderLayers();draw();notice(state.sideColors?'已开启左右四肢分色与左／右标注（仅骨骼编辑辅助）':'已切回纯黄剪影显示');});
+  bind('all-joints','change',e=>{state.alwaysShowJoints=e.target.checked===true;draw();notice(state.alwaysShowJoints?'已开启常显全部关节点':'已切回聚焦单骨骼关节点显示');});
+  bind('lock-lengths','change',e=>{state.lockBoneLengths=e.target.checked===true;syncInputs();syncNodeFocus();draw();notice(state.lockBoneLengths?'已锁定全身骨骼长度（已隐藏长度拉伸方点）':'已解锁骨骼长度编辑');});
+  bind('fk-mode','click',()=>{state.fkMode=!state.fkMode;syncInputs();syncNodeFocus();draw();notice(state.fkMode?'已开启纯 FK 旋转：拖动肘／膝将刚性转动整条四肢与绑定武器':'已切回 IK / 固定末端模式');});
+  bind('pin-left-foot','click',()=>{state.pinLeftFoot=!state.pinLeftFoot;syncInputs();syncNodeFocus();draw();notice(state.pinLeftFoot?'已钉住左脚：拖动腰胯时左腿将自动 IK 保持踩地':'已取消左脚固定');});
+  bind('pin-right-foot','click',()=>{state.pinRightFoot=!state.pinRightFoot;syncInputs();syncNodeFocus();draw();notice(state.pinRightFoot?'已钉住右脚：拖动腰胯时右腿将自动 IK 保持踩地':'已取消右脚固定');});
+  bind('reset-bone-len','click',()=>{if(state.playing||state.blocked)return;history();const p=current(),lenKey=state.bone==='torso'?'torsoLen':state.bone+'Len';if(Number.isFinite(C.base[lenKey]))p[lenKey]=C.base[lenKey];edited();notice(`已将${C.labels[state.bone]||state.bone}恢复为标准长度`);});
+  bind('reset-all-lens','click',()=>{if(state.playing||state.blocked)return;history();const p=current();p.torsoLen=C.base.torsoLen;for(const bone of C.boneKeys)p[bone+'Len']=C.base[bone+'Len'];edited();notice('已将全身骨骼恢复为标准比例');});
+  bind('reset-root','click',()=>{if(state.playing||state.blocked)return;history();const p=current();p.x=C.base.x;p.y=C.base.y;edited();notice('已将人物根节点归零 (0, 0)');});
   bind('zoom-out','click',()=>zoomTo(zoomSteps.findLast(value=>value<state.lib.editor.zoomPercent)??25));
   bind('zoom-in','click',()=>zoomTo(zoomSteps.find(value=>value>state.lib.editor.zoomPercent)??400));
   bind('zoom-reset','click',()=>zoomTo(100,undefined,true));bind('fit','click',()=>zoomTo(100,undefined,true));
@@ -3945,24 +4526,98 @@
   });
   bind('record-frame-position','click',()=>{history();const frame=ensureFrameAt(),position={progress:C.clamp(Number(q('frame-progress').value)||0,-10,10),lateral:C.clamp(Number(q('frame-lateral').value)||0,-10,10),vertical:C.clamp(Number(q('frame-vertical').value)||0,-10,10)};frame.position=position;changed('已记录当前关键帧位置点 · '+Math.round(frame.u/state.lib.timeline.timeBasis*100)+'%');});
   bind('time','input',e=>seekMs(Number(e.target.value)));q('frames').addEventListener('click',e=>{const b=e.target.closest('[data-frame]');if(b)seekU(Number(b.dataset.frame));});
-  q('frames').addEventListener('dblclick',async e=>{const b=e.target.closest('[data-frame]');if(!b)return;const old=Number(b.dataset.frame),locked=state.lib.timeline.frames.find(frame=>frame.u===old)?.systemKey;if(locked)return notice('受击系统帧时间固定，只能修改姿势',true);if(old===0)return notice('起始关键帧固定在 0%',true);const oldPercent=Math.round(old/C.TIMELINE_BASIS*100),answer=await modal('调整关键帧位置',`<label>时间百分比<input name="percent" type="number" min="0" max="100" step="0.1" value="${oldPercent}" required></label>`,[{value:'move',label:'确定',primary:true},cancel]);if(answer.result!=='move')return;const percent=C.clamp(Number(answer.values.percent),0,100),u=Math.round(percent/100*C.TIMELINE_BASIS),tl=state.lib.timeline;if(tl.frames.some(f=>f.u===u&&f.u!==old)){notice('该百分比已有关键帧，请选择其他位置',true);return;}const frame=tl.frames.find(f=>f.u===old);if(!frame)return;if(u>latestBoundEffectStartForFrame(frame))return notice('此帧攻击点关联的结果特效开始得更早；请先移动或改绑特效',true);history();C.ensureTimelineFrameIds(tl);state.lib.timeline=C.moveTimelineFrame(tl,frame.id,u);const moved=state.lib.timeline.frames.find(item=>item.id===frame.id);state.time=moved.u/C.TIMELINE_BASIS*tl.duration;changed('关键帧已移动到 '+Math.round(moved.u/tl.timeBasis*100)+'%');});
+  async function promptMoveKeyframeTime(old){
+    const locked=state.lib.timeline.frames.find(frame=>frame.u===old)?.systemKey;
+    if(locked)return notice('受击系统帧时间固定，只能修改姿势',true);
+    if(old===0)return notice('起始关键帧固定在 0%',true);
+    const tl=state.lib.timeline,oldPercent=Math.round(old/C.TIMELINE_BASIS*1000)/10,oldMs=Math.round(old/C.TIMELINE_BASIS*tl.duration);
+    const answer=await modal('调整关键帧位置',`<label>时间百分比（0 ～ 100%）<input name="percent" type="number" min="0" max="100" step="0.1" value="${oldPercent}" required></label><p class="sf-hint">当前对应约 ${oldMs} ms（总时长 ${tl.duration} ms）</p>`,[{value:'move',label:'确定',primary:true},cancel]);
+    if(answer.result!=='move')return;
+    const percent=C.clamp(Number(answer.values.percent),0,100),u=Math.round(percent/100*C.TIMELINE_BASIS);
+    if(tl.frames.some(f=>f.u===u&&f.u!==old)){notice('该百分比已有关键帧，请选择其他位置',true);return;}
+    const frame=tl.frames.find(f=>f.u===old);if(!frame)return;
+    if(u>latestBoundEffectStartForFrame(frame))return notice('此帧攻击点关联的结果特效开始得更早；请先移动或改绑特效',true);
+    history();C.ensureTimelineFrameIds(tl);state.lib.timeline=C.moveTimelineFrame(tl,frame.id,u);
+    const moved=state.lib.timeline.frames.find(item=>item.id===frame.id);
+    state.time=moved.u/C.TIMELINE_BASIS*tl.duration;
+    changed('关键帧已移动到 '+Math.round(moved.u/tl.timeBasis*1000)/10+'%');
+  }
+  q('frames').addEventListener('dblclick',e=>{const b=e.target.closest('[data-frame]');if(b)promptMoveKeyframeTime(Number(b.dataset.frame));});
+  q('timeline-track').addEventListener('dblclick',e=>{if(state.playing||state.blocked)return;const marker=e.target.closest('[data-timeline-frame]');if(marker)promptMoveKeyframeTime(Number(marker.dataset.timelineFrame));});
   q('timeline-context-menu').addEventListener('click',e=>{const action=e.target.closest('[data-context-action]')?.dataset.contextAction,context=timelineContext;if(!action||!context)return;hideTimelineContextMenu();if(action.startsWith('effect-')){state.timelineEffectId=context.clipId;seekU(context.u);if(action==='effect-create')recordTimelineEffectFrame();else if(action==='effect-delete')removeTimelineEffectFrame();return;}if(action==='seek')seekU(context.u);else if(action==='delete')deleteFrameAt(context.u);else if(action==='create')createFrameAt(context.u);});
   q('timeline-track').addEventListener('contextmenu',e=>{if(state.playing||state.blocked)return;if(e.target.closest('.sf-peak-input'))return;e.preventDefault();const marker=e.target.closest('[data-timeline-frame]'),nearby=marker?null:timelineFrameFromPointer(e),frame=marker?state.lib.timeline.frames.find(item=>item.u===Number(marker.dataset.timelineFrame)):nearby;if(frame){const u=frame.u;seekU(u);showTimelineContextMenu(e,{kind:'frame',u});return;}const u=timelineUFromPointer(e);if(exactFrameAt(u)){seekU(u);showTimelineContextMenu(e,{kind:'frame',u});}else showTimelineContextMenu(e,{kind:'empty',u});});
   document.addEventListener('pointerdown',e=>{if(!e.target?.closest?.('#sf-timeline-context-menu'))hideTimelineContextMenu();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTimelineContextMenu();});
+  function selectTimelineFrameWithModifiers(frame,event){
+    const tl=state.lib.timeline;C.ensureTimelineFrameIds(tl);
+    const frames=tl.frames;
+    if(event?.shiftKey){
+      const anchorFrame=exactFrameAt()||frames.find(f=>state.selectedFrameIds.has(f.id))||frame;
+      const i0=frames.indexOf(anchorFrame),i1=frames.indexOf(frame);
+      if(i0>=0&&i1>=0){
+        const lo=Math.min(i0,i1),hi=Math.max(i0,i1);
+        for(let i=lo;i<=hi;i++)state.selectedFrameIds.add(frames[i].id);
+      }
+      renderFrames();
+      notice(`已选中 ${state.selectedFrameIds.size} 个关键帧（拖动其中任意帧可成组平移）`);
+      return true;
+    }
+    if(event?.metaKey||event?.ctrlKey){
+      if(!state.selectedFrameIds.size){const cur=exactFrameAt();if(cur)state.selectedFrameIds.add(cur.id);}
+      if(state.selectedFrameIds.has(frame.id)){if(state.selectedFrameIds.size>1)state.selectedFrameIds.delete(frame.id);}
+      else state.selectedFrameIds.add(frame.id);
+      renderFrames();
+      notice(`已选中 ${state.selectedFrameIds.size} 个关键帧（拖动其中任意帧可成组平移）`);
+      return true;
+    }
+    state.selectedFrameIds.clear();
+    if(frame?.id)state.selectedFrameIds.add(frame.id);
+    return false;
+  }
+  function computeGroupDragBounds(tl,movableIdSet){
+    const frames=tl.frames;
+    let minDelta=-Infinity,maxDelta=Infinity;
+    for(let i=0;i<frames.length;i++){
+      const f=frames[i];
+      if(!movableIdSet.has(f.id))continue;
+      minDelta=Math.max(minDelta,1-f.u);
+      maxDelta=Math.min(maxDelta,Math.min(tl.timeBasis,latestBoundEffectStartForFrame(f))-f.u);
+      let leftIdx=-1,kLeft=0;
+      for(let j=i-1;j>=0;j--){if(movableIdSet.has(frames[j].id))kLeft++;else{leftIdx=j;break;}}
+      if(leftIdx>=0)minDelta=Math.max(minDelta,(frames[leftIdx].u+kLeft+1)-f.u);
+      let rightIdx=-1,kRight=0;
+      for(let j=i+1;j<frames.length;j++){if(movableIdSet.has(frames[j].id))kRight++;else{rightIdx=j;break;}}
+      if(rightIdx>=0)maxDelta=Math.min(maxDelta,(frames[rightIdx].u-kRight-1)-f.u);
+    }
+    if(!Number.isFinite(minDelta))minDelta=0;
+    if(!Number.isFinite(maxDelta))maxDelta=0;
+    if(minDelta>maxDelta){minDelta=0;maxDelta=0;}
+    return {minDelta,maxDelta};
+  }
   q('timeline-track').addEventListener('pointerdown',e=>{
     const cursor=e.target.closest('.sf-timeline-cursor');
     if(cursor&&!state.playing&&!state.blocked){
-      e.preventDefault();history();state.timelineCursorDrag={pointerId:e.pointerId,startX:e.clientX,startTime:state.time};setTimelineTimeFromPointer(e);
+      e.preventDefault();state.timelineCursorDrag={pointerId:e.pointerId,startX:e.clientX,startTime:state.time};setTimelineTimeFromPointer(e);
       try{q('timeline-track').setPointerCapture(e.pointerId);}catch(_){}
       return;
     }
     const marker=e.target.closest('[data-timeline-frame]');
     if(marker&&!state.playing&&!state.blocked){
+      C.ensureTimelineFrameIds(state.lib.timeline);
       const u=Number(marker.dataset.timelineFrame),frame=state.lib.timeline.frames.find(item=>item.u===u);
       if(!frame)return;
-      if(frame.systemKey){seekU(frame.u);return;}
-      e.preventDefault();state.timelineFrameDrag={pointerId:e.pointerId,marker,frame,frameId:frame.id||null,startX:e.clientX,startY:e.clientY,startTime:state.time,moved:false,originalTimeline:null};marker.setAttribute('aria-grabbed','true');
+      if(e.shiftKey||e.metaKey||e.ctrlKey){
+        e.preventDefault();
+        state.timelineFrameClickSuppressed=true;setTimeout(()=>{state.timelineFrameClickSuppressed=false;},0);
+        selectTimelineFrameWithModifiers(frame,e);
+        return;
+      }
+      if(frame.systemKey){state.selectedFrameIds.clear();seekU(frame.u);return;}
+      const isGroupDrag=state.selectedFrameIds.size>1&&state.selectedFrameIds.has(frame.id);
+      const movableIds=isGroupDrag?state.lib.timeline.frames.filter(f=>state.selectedFrameIds.has(f.id)&&f.u>0&&!f.systemKey).map(f=>f.id):[];
+      const groupMode=movableIds.length>1;
+      const bounds=groupMode?computeGroupDragBounds(state.lib.timeline,new Set(movableIds)):null;
+      e.preventDefault();state.timelineFrameDrag={pointerId:e.pointerId,marker,frame,frameId:frame.id||null,startX:e.clientX,startY:e.clientY,startTime:state.time,moved:false,originalTimeline:null,groupMode,movableIds,groupBounds:bounds,lastDeltaU:0};marker.setAttribute('aria-grabbed','true');
       try{q('timeline-track').setPointerCapture(e.pointerId);}catch(_){}
       return;
     }
@@ -3974,8 +4629,28 @@
     const drag=state.timelineFrameDrag;if(!drag||e.pointerId!==drag.pointerId)return;
     const distance=Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY);
     if(!drag.moved&&distance<3)return;
-    const tl=state.lib.timeline,frames=tl.frames,currentFrame=drag.frameId?frames.find(item=>item.id===drag.frameId):drag.frame,index=frames.indexOf(currentFrame),segments=q('timeline-track').querySelector('.sf-timeline-segments'),rect=segments?.getBoundingClientRect();
-    if(index<0||!rect?.width)return;
+    const tl=state.lib.timeline,segments=q('timeline-track').querySelector('.sf-timeline-segments'),rect=segments?.getBoundingClientRect();
+    if(!rect?.width)return;
+    if(drag.groupMode){
+      const rawDelta=Math.round((e.clientX-drag.startX)/rect.width*tl.timeBasis);
+      const deltaU=C.clamp(rawDelta,drag.groupBounds.minDelta,drag.groupBounds.maxDelta);
+      if(deltaU===drag.lastDeltaU)return;
+      if(!drag.moved){history();drag.originalTimeline=C.copy(tl);drag.moved=true;clearFramePosePreview();}
+      let nextTl=C.copy(drag.originalTimeline);
+      const origById=new Map(nextTl.frames.map(f=>[f.id,f.u]));
+      const ordered=[...drag.movableIds].sort((a,b)=>deltaU>0?(origById.get(b)-origById.get(a)):(origById.get(a)-origById.get(b)));
+      for(const fid of ordered){
+        const baseU=origById.get(fid);
+        if(Number.isFinite(baseU))nextTl=C.moveTimelineFrame(nextTl,fid,baseU+deltaU);
+      }
+      drag.lastDeltaU=deltaU;
+      state.lib.timeline=nextTl;
+      const anchorFrame=nextTl.frames.find(f=>f.id===drag.frameId)||nextTl.frames[0];
+      invalidateTimelineSample();state.time=anchorFrame.u/nextTl.timeBasis*nextTl.duration;applySampledPose(sampleTimeline(state.time));state.timeDirty=false;
+      renderFrames();syncInputs();syncStatus();drawTimelinePreview();e.preventDefault();return;
+    }
+    const frames=tl.frames,currentFrame=drag.frameId?frames.find(item=>item.id===drag.frameId):drag.frame,index=frames.indexOf(currentFrame);
+    if(index<0)return;
     let next=Math.round(C.clamp((e.clientX-rect.left)/rect.width,0,1)*tl.timeBasis);
     // The first keyframe is the clip start. Other frames stay between their neighbors.
     if(index===0)next=0;
@@ -3996,7 +4671,7 @@
     if(cursorDrag&&e.pointerId===cursorDrag.pointerId){
       try{q('timeline-track').releasePointerCapture(e.pointerId);}catch(_){}
       state.timelineCursorDrag=null;
-      if(Math.round(state.time)!==Math.round(cursorDrag.startTime))changed('已调整当前时间');
+      if(Math.round(state.time)!==Math.round(cursorDrag.startTime)){render();notice('已定位到 '+Math.round(state.time)+' ms');}
       return;
     }
     const drag=state.timelineFrameDrag;
@@ -4004,18 +4679,40 @@
       try{q('timeline-track').releasePointerCapture(e.pointerId);}catch(_){}
       drag.marker.removeAttribute('aria-grabbed');state.timelineFrameDrag=null;state.timelineFrameClickSuppressed=true;setTimeout(()=>{state.timelineFrameClickSuppressed=false;},0);
       const frame=drag.moved?state.lib.timeline.frames.find(item=>item.id===drag.frameId):drag.frame;
-      if(drag.moved)changed('关键帧已移动到 '+Math.round(frame.u/state.lib.timeline.timeBasis*100)+'%');
-      else seekU(frame.u);
+      if(drag.moved)changed(drag.groupMode?`已成组移动 ${drag.movableIds.length} 个关键帧`:'关键帧已移动到 '+Math.round(frame.u/state.lib.timeline.timeBasis*100)+'%');
+      else{state.selectedFrameIds.clear();if(frame?.id)state.selectedFrameIds.add(frame.id);seekU(frame.u);}
       return;
     }
     renderFrames();
   });
   q('timeline-track').addEventListener('pointercancel',e=>{const cursorDrag=state.timelineCursorDrag;if(cursorDrag&&e.pointerId===cursorDrag.pointerId){try{q('timeline-track').releasePointerCapture(e.pointerId);}catch(_){}state.timelineCursorDrag=null;setTimelineTimeFromPointer({clientX:cursorDrag.startX});return;}const drag=state.timelineFrameDrag;if(!drag||e.pointerId!==drag.pointerId)return;try{q('timeline-track').releasePointerCapture(e.pointerId);}catch(_){}drag.marker.removeAttribute('aria-grabbed');state.timelineFrameDrag=null;if(drag.moved&&drag.originalTimeline){state.lib.timeline=C.upgradeTimeline(drag.originalTimeline);state.time=drag.startTime;invalidateTimelineSample();applySampledPose(sampleTimeline(state.time));render();}else renderFrames();});
-  q('timeline-track').addEventListener('click',e=>{const marker=e.target.closest('[data-timeline-frame]');if(marker){if(state.timelineFrameClickSuppressed){state.timelineFrameClickSuppressed=false;return;}seekU(Number(marker.dataset.timelineFrame));return;}const segment=e.target.closest('.sf-timeline-segment');if(!segment||e.target.closest('input'))return;});
+  q('timeline-track').addEventListener('click',e=>{const marker=e.target.closest('[data-timeline-frame]');if(marker){if(state.timelineFrameClickSuppressed){state.timelineFrameClickSuppressed=false;return;}const u=Number(marker.dataset.timelineFrame),frame=state.lib.timeline.frames.find(f=>f.u===u);if(frame&&selectTimelineFrameWithModifiers(frame,e))return;seekU(u);return;}const segment=e.target.closest('.sf-timeline-segment');if(!segment||e.target.closest('input'))return;});
   q('transition').addEventListener('change',e=>{const segment=segmentAt();if(!segment.hasNext)return;history();const currentTransition=C.normalizeTransition(segment.a.transition);segment.a.transition={...currentTransition,type:e.target.value};changed('已调整当前段过渡方式');});
+  let transitionStrengthHistoryPushed=false;
+  bind('transition-strength','pointerdown',()=>{transitionStrengthHistoryPushed=false;});
+  bind('transition-strength','input',e=>{
+    const segment=segmentAt();if(!segment.hasNext)return;
+    if(!transitionStrengthHistoryPushed){history();transitionStrengthHistoryPushed=true;}
+    const nextStrength=C.clamp(Number(e.target.value)/100,0,1);
+    segment.a.transition={...C.normalizeTransition(segment.a.transition),strength:nextStrength};
+    if(q('transition-strength-val'))q('transition-strength-val').textContent=Math.round(nextStrength*100)+'%';
+    renderTransitionCurve(segment.a.transition);
+    state.generation++;invalidateTimelineSample();schedule();syncStatus();
+  });
+  bind('transition-strength','change',()=>{transitionStrengthHistoryPushed=false;if(segmentAt().hasNext)changed('已调整当前段缓动强度');});
   q('motion-mode').addEventListener('change',e=>{history();state.lib.timeline.rootMotion.mode=e.target.value;changed('已调整根部位移模式');});
   bind('record-motion','click',()=>{history();const tl=state.lib.timeline,u=Math.round(timelineU()),point={u,progress:C.clamp(Number(q('motion-progress').value)||0,-10,10),lateral:C.clamp(Number(q('motion-lateral').value)||0,-10,10),vertical:C.clamp(Number(q('motion-vertical').value)||0,-10,10),transition:C.normalizeTransition()};const old=tl.rootMotion.points.find(item=>item.u===u);if(old)Object.assign(old,point);else tl.rootMotion.points.push(point);tl.rootMotion.points.sort((a,b)=>a.u-b.u);changed('已记录根部位移点 · '+Math.round(u/tl.timeBasis*100)+'%');});
-  bind('add-marker','click',()=>{history();const tl=state.lib.timeline,u=Math.round(timelineU()),name=q('marker-name').value.trim()||'时间标记',kind=q('marker-kind').value;tl.markers.push({id:uid('marker'),name,kind,u,socket:null,payload:{}});tl.markers.sort((a,b)=>a.u-b.u);changed('已添加标记“'+name+'”');});
+  bind('add-marker','click',()=>{
+    const tl=state.lib.timeline,u=Math.round(timelineU()),name=q('marker-name').value.trim()||'时间标记',kind=q('marker-kind').value;
+    const action=activeTimelineAction();
+    if(kind==='impact'&&action?.category==='active'&&['startup','recovery'].includes(activeRoleValue(action))){
+      return notice('起手与收招片段不能添加攻击点标记',true);
+    }
+    if((tl.markers||[]).length>=(C.TIMELINE_LIMITS?.maxMarkers||500)){
+      return notice('当前动作标记数量已达上限',true);
+    }
+    history();tl.markers.push({id:uid('marker'),name,kind,u,socket:null,payload:{}});tl.markers.sort((a,b)=>a.u-b.u);changed('已添加标记“'+name+'”');
+  });
   q('marker-list').addEventListener('click',e=>{const del=e.target.closest('[data-delete-marker]');if(del){if(timelineEffects().some(clip=>clip.condition?.outcome!=='always'&&clip.condition?.markerId===del.dataset.deleteMarker))return notice('此攻击点被结果特效引用，请先改绑或设为始终播放',true);history();state.lib.timeline.markers=state.lib.timeline.markers.filter(marker=>marker.id!==del.dataset.deleteMarker);changed('时间标记已删除');return;}const button=e.target.closest('[data-marker-u]');if(button)seekU(Number(button.dataset.markerU));});
   bind('action-picker-toggle','click',()=>setActionPickerOpen(!state.actionSidebarOpen));
   bind('action-sidebar-collapse','click',()=>setActionPickerOpen(!state.actionSidebarOpen));
@@ -4036,8 +4733,11 @@
       C.validateLibrary(loaded.library);
       const prevRevision=state.revision;
       const hasUnsaved=state.savedGeneration<state.generation||timelineActionDirty()||poseDirty();
-      if(hasUnsaved&&loaded.revision!==prevRevision){
-        const answer=await modal('发现本地未保存修改',`<p>磁盘存档已更新至修订 #${loaded.revision}，但当前窗口还有未保存的编辑。是否放弃本地未保存修改并加载最新存档？</p>`,[{value:'reload',label:'加载最新存档',primary:true},cancel]);
+      if(hasUnsaved){
+        const detail=loaded.revision!==prevRevision
+          ? `磁盘存档已更新至修订 #${loaded.revision}，但当前窗口还有未保存的编辑。是否放弃本地未保存修改并加载最新存档？`
+          : `当前动作或姿势还有尚未点击“保存”的草稿修改。刷新将从磁盘重新载入上次保存的版本并清空撤销历史，是否继续？`;
+        const answer=await modal('发现本地未保存修改',`<p>${detail}</p>`,[{value:'reload',label:'放弃草稿并刷新',primary:true},cancel]);
         if(answer.result!=='reload')return false;
       }
       const prevActionId=state.timelineActionId,prevTime=state.time,prevScrollTop=q('action-tree')?.scrollTop||0;
@@ -4062,7 +4762,7 @@
       invalidateTimelineSample();
       await loadAttachmentAssets();
       if(state.viewMode==='timeline'){
-        state.time=C.clamp(Math.round(prevTime),0,state.lib.timeline.duration);
+        state.time=C.clamp(Number(prevTime)||0,0,state.lib.timeline.duration);
         applySampledPose(sampleTimeline(state.time));
       }
       state.generation++;state.savedGeneration=state.generation;
@@ -4099,7 +4799,7 @@
     const action=activeTimelineAction(),category=e.target.value;
     if(!action||!validActionCategory(category))return;
     if(action.category===category)return;
-    try{apply([{type:'timeline.action.category',id:action.id,category}],'动作类别已设为“'+actionCategoryLabel(category)+'”');}
+    try{apply([{type:'timeline.action.category',id:action.id,category,preserveWorkingTimeline:true}],'动作类别已设为“'+actionCategoryLabel(category)+'”');}
     catch(error){renderTimelineActions();notice(error.message,true);}
   });
   bind('active-role','change',e=>{
@@ -4246,14 +4946,100 @@
   });
   q('action-search').addEventListener('keydown',e=>{if(e.key==='Enter'){const first=q('action-tree').querySelector('[data-action-select]');if(first){e.preventDefault();first.click();}}});
   bind('save-timeline','click',()=>saveTimelineAction());bind('save-timeline-as','click',()=>saveTimelineActionAs());bind('rename-timeline','click',()=>renameTimelineAction());bind('rename-current-action','click',()=>renameTimelineAction());bind('new-timeline','click',()=>requestCreateTimelineAction());
-  bind('duration','focus',()=>{if(activeTimelineAction()?.category!=='hit')history();});bind('duration','change',e=>{if(activeTimelineAction()?.category==='hit'){e.target.value=String(C.HIT_REACTION_DURATION);return notice('受击动作总时长固定为 300 ms',true);}const value=C.clamp(Math.round(Number(e.target.value)||1500),C.TIMELINE_MIN_DURATION||50,60000);state.lib.timeline.duration=value;state.time=Math.min(state.time,value);changed();});
-  q('playback-speed').addEventListener('click',e=>{const button=e.target.closest('[data-playback-speed]');if(!button||state.playing)return;const value=Number(button.dataset.playbackSpeed);if(!Number.isFinite(value))return;state.previewSpeed=C.clamp(value,.05,8);syncInputs();notice('预览倍速已设置为 '+state.previewSpeed+' 倍（仅用于编辑器演示，不影响战斗模拟）');});
-  bind('loop','click',()=>{if(state.turn)return;if(state.playing){if(state.playbackMode==='loop'){pauseTimelinePlayback('循环播放已暂停');return;}history();state.lib.timeline.playback.loop='loop';state.playbackMode='loop';changed('已切换为循环播放');return;}history();state.lib.timeline.playback.loop='loop';changed('循环播放已开始');startTimelinePlayback('loop');});
+  bind('duration-mode','change',e=>{state.durationMode=e.target.value==='pad'?'pad':'scale';notice(state.durationMode==='pad'?'时长修改模式：保留原毫秒（在尾部增减留白）':'时长修改模式：等比缩放（关键帧随总时长同步缩放）');});
+  bind('loop-default','change',e=>{
+    if(activeTimelineAction()?.category==='hit'){e.target.checked=false;return notice('受击动作不支持默认循环',true);}
+    history();state.lib.timeline.playback={...(state.lib.timeline.playback||{}),loop:e.target.checked?'loop':'none'};
+    changed(e.target.checked?'已开启此动作默认循环播放':'已关闭此动作默认循环播放');
+  });
+  let durationEditHistoryPushed=false;
+  bind('duration','focus',()=>{durationEditHistoryPushed=false;});
+  bind('duration','change',e=>{
+    if(activeTimelineAction()?.category==='hit'){e.target.value=String(C.HIT_REACTION_DURATION);return notice('受击动作总时长固定为 300 ms',true);}
+    const tl=state.lib.timeline,oldDur=Math.max(1,tl.duration||1500),newDur=C.clamp(Math.round(Number(e.target.value)||1500),C.TIMELINE_MIN_DURATION||50,60000);
+    if(newDur===oldDur)return;
+    if(state.durationMode==='pad'){
+      const allUs=[...(tl.frames||[]).map(f=>f.u),...(tl.markers||[]).map(m=>m.u),...(tl.rootMotion?.points||[]).map(p=>p.u),...(tl.effects||[]).flatMap(c=>(c.frames||[]).map(f=>f.u))];
+      const maxU=allUs.length?Math.max(...allUs):0,maxUsedMs=Math.ceil(maxU/tl.timeBasis*oldDur);
+      if(newDur<maxUsedMs){
+        e.target.value=String(oldDur);
+        return notice(`保留原毫秒模式下，总时长不能小于已有最晚关键帧/特效时间（${maxUsedMs} ms）`,true);
+      }
+      if(!durationEditHistoryPushed){history();durationEditHistoryPushed=true;}
+      const remapU=u=>u===0?0:Math.round(C.clamp(u*oldDur/newDur,1,tl.timeBasis));
+      const frameUMap=new Map();
+      let prevU=-1;
+      for(const f of tl.frames){
+        const oldU=f.u;
+        let nu=remapU(oldU);
+        if(nu<=prevU)nu=Math.min(tl.timeBasis,prevU+1);
+        f.u=nu;prevU=nu;
+        if(f.id)frameUMap.set(f.id,nu);
+      }
+      for(const m of tl.markers||[]){m.u=(m.frameId&&frameUMap.has(m.frameId))?frameUMap.get(m.frameId):remapU(m.u);}
+      for(const p of tl.rootMotion?.points||[]){p.u=remapU(p.u);}
+      for(const c of tl.effects||[]){
+        let prevEu=-1;
+        for(const ef of c.frames||[]){
+          let nu=remapU(ef.u);
+          if(nu<=prevEu)nu=Math.min(tl.timeBasis,prevEu+1);
+          ef.u=nu;prevEu=nu;
+        }
+      }
+      tl.duration=newDur;state.time=C.clamp(state.time,0,newDur);
+      changed(`总时长已调整为 ${newDur} ms（保留原关键帧绝对毫秒）`);
+      return;
+    }
+    if(!durationEditHistoryPushed){history();durationEditHistoryPushed=true;}
+    tl.duration=newDur;state.time=C.clamp(state.time/oldDur*newDur,0,newDur);
+    changed(`总时长已等比缩放为 ${newDur} ms`);
+  });
+  q('playback-speed').addEventListener('click',e=>{const button=e.target.closest('[data-playback-speed]');if(!button||!state.ready||state.blocked)return;const value=Number(button.dataset.playbackSpeed);if(!Number.isFinite(value))return;state.previewSpeed=C.clamp(value,.05,8);syncInputs();notice('预览倍速已切换为 '+state.previewSpeed+'x（播放中即时生效）');});
+  bind('loop-set-a','click',()=>{
+    const u=Math.round(timelineU());
+    state.loopRange.startU=u;
+    if(Number.isFinite(state.loopRange.endU)&&state.loopRange.endU<=u)state.loopRange.endU=null;
+    renderAbLoopOverlay();syncInputs();
+    notice(`已设循环起点 A = ${Math.round(state.time)} ms (${Math.round(u/state.lib.timeline.timeBasis*100)}%)`);
+  });
+  bind('loop-set-b','click',()=>{
+    const u=Math.round(timelineU());
+    if(Number.isFinite(state.loopRange.startU)&&u<=state.loopRange.startU)return notice('终点 B 必须晚于起点 A',true);
+    state.loopRange.endU=u;
+    if(!Number.isFinite(state.loopRange.startU))state.loopRange.startU=0;
+    renderAbLoopOverlay();syncInputs();
+    notice(`已设 A-B 循环区间：${Math.round(state.loopRange.startU/state.lib.timeline.timeBasis*state.lib.timeline.duration)}ms → ${Math.round(state.time)}ms`);
+  });
+  bind('loop-clear-ab','click',()=>{
+    state.loopRange={startU:null,endU:null};
+    renderAbLoopOverlay();syncInputs();
+    notice('已清除 A-B 区间循环');
+  });
+  bind('loop','click',()=>{
+    if(state.turn)return;
+    const isHit=activeTimelineAction()?.category==='hit';
+    if(state.playing){
+      if(state.playbackMode==='loop'){pauseTimelinePlayback('循环播放已暂停');return;}
+      if(!isHit){history();state.lib.timeline.playback.loop='loop';changed('已切换为循环播放');}
+      else notice('受击动作仅预览循环，不写入循环属性');
+      state.playbackMode='loop';syncInputs();return;
+    }
+    if(!isHit&&state.lib.timeline.playback.loop!=='loop'){history();state.lib.timeline.playback.loop='loop';changed('循环播放已开始');}
+    else notice(isHit?'受击动作仅预览循环，不写入循环属性':'循环播放已开始');
+    startTimelinePlayback('loop');
+  });
   bind('prev-frame','click',()=>jumpKeyframe(-1));bind('next-frame','click',()=>jumpKeyframe(1));
-  bind('play','click',()=>{if(state.playing){pauseTimelinePlayback();return;}history();startTimelinePlayback('single');});
+  bind('play','click',()=>{if(state.playing){pauseTimelinePlayback();return;}startTimelinePlayback('single');});
   bind('turn','click',()=>{if(state.turn){stop();render();return;}stop();const fullYaw=state.lib.editor?.allowFullYaw===true,spanMs=fullYaw?2600:2000;state.turn={pose:C.copy(current()),attachments:C.copy(currentAttachments()),start:performance.now(),fullYaw};state.playing=true;
     function step(now){if(!state.turn)return;const u=C.clamp((now-state.turn.start)/spanMs,0,1);current().yaw=state.turn.fullYaw?(-180+360*u):(90-180*(.5-.5*Math.cos(Math.PI*u)));draw();syncInputs();if(u>=1){stop();render();notice('转身预览结束，已回到编辑姿势');return;}state.raf=requestAnimationFrame(step);}state.raf=requestAnimationFrame(step);});
-  function undo(redo=false){stop();const from=redo?state.redo:state.undo,to=redo?state.undo:state.redo,entry=from.pop();if(!entry)return;to.push({lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId});Object.assign(state,entry);if(state.viewMode==='skeleton'&&state.poseDraftBeforePreview){state.lib.draft=C.copy(state.poseDraftBeforePreview);state.poseDraftBeforePreview=null;state.sampledAttachmentTransforms=null;}changed(redo?'已重做':'已撤销');}
+  function undo(redo=false){
+    stop();const from=redo?state.redo:state.undo,to=redo?state.undo:state.redo,entry=from.pop();if(!entry)return;
+    const snap={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),keyframeEditSession:C.copy(state.keyframeEditSession),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId};
+    snap._sig=JSON.stringify(snap);to.push(snap);
+    const {_sig,...rest}=entry;Object.assign(state,rest);
+    if(state.viewMode==='skeleton'&&state.poseDraftBeforePreview){state.lib.draft=C.copy(state.poseDraftBeforePreview);state.poseDraftBeforePreview=null;state.sampledAttachmentTransforms=null;}
+    changed(redo?'已重做':'已撤销');
+  }
   bind('undo','click',()=>undo());bind('redo','click',()=>undo(true));
   document.addEventListener('keydown',e=>{
     if(state.viewMode!=='timeline'||!state.ready||state.blocked||root.hidden||!root.closest('.app-page')?.classList.contains('active')||q('dialog').open)return;
@@ -4264,7 +5050,57 @@
     e.preventDefault();
     if(!e.repeat)q('play').click();
   });
-  document.addEventListener('keydown',e=>{if(root.hidden||!root.closest('.app-page')?.classList.contains('active')||q('dialog').open)return;const modifier=e.metaKey||e.ctrlKey;if(state.effectGradientDrag&&e.key==='Escape'){e.preventDefault();endEffectGradientDrag({pointerId:state.effectGradientDrag.pointerId},true);notice('已取消本次渐隐拖线');return;}if(state.effectGradientDrawMode&&e.key==='Escape'){e.preventDefault();state.effectGradientDrawMode=false;renderWeapons();draw();notice('已退出渐隐拖线');return;}if(state.weaponTransformMode&&e.key==='Escape'){e.preventDefault();cancelWeaponTransform();notice('已取消自由变换');return;}if(state.weaponTransformMode&&e.key==='Enter'){e.preventDefault();commitWeaponTransform();notice('已应用自由变换');return;}if(modifier&&e.key.toLowerCase()==='s'){e.preventDefault();if(state.viewMode==='timeline')saveTimelineAction();else savePose();}else if(modifier&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key.toLowerCase()==='t'&&state.viewMode==='skeleton'&&selectedAttachment()){e.preventDefault();if(!state.weaponTransformMode){enterWeaponTransform();notice('已进入自由变换模式');}}else if(e.key.toLowerCase()==='z'){e.preventDefault();undo(e.shiftKey);}else if(e.key.toLowerCase()==='y'){e.preventDefault();undo(true);}}});
+  function isTextEditingTarget(target){
+    if(!target)return false;
+    const tag=target.tagName;
+    if(target.isContentEditable||tag==='TEXTAREA'||tag==='SELECT')return true;
+    if(tag==='INPUT')return !['checkbox','radio','range','button','submit','reset'].includes((target.type||'text').toLowerCase());
+    return false;
+  }
+  document.addEventListener('keydown',e=>{
+    if(root.hidden||!root.closest('.app-page')?.classList.contains('active')||q('dialog').open)return;
+    const modifier=e.metaKey||e.ctrlKey;
+    if(e.key==='Escape'&&q('weapon-gallery')&&!q('weapon-gallery').hidden){e.preventDefault();e.stopPropagation();setWeaponGalleryOpen(false,true);return;}
+    if(state.effectGradientDrag&&e.key==='Escape'){e.preventDefault();endEffectGradientDrag({pointerId:state.effectGradientDrag.pointerId},true);notice('已取消本次渐隐拖线');return;}
+    if(state.effectGradientDrawMode&&e.key==='Escape'){e.preventDefault();state.effectGradientDrawMode=false;renderWeapons();draw();notice('已退出渐隐拖线');return;}
+    if(state.weaponTransformMode&&e.key==='Escape'){e.preventDefault();cancelWeaponTransform();notice('已取消自由变换');return;}
+    if(state.weaponTransformMode&&e.key==='Enter'){e.preventDefault();commitWeaponTransform();notice('已应用自由变换');return;}
+    if(modifier&&e.key.toLowerCase()==='s'){e.preventDefault();if(state.viewMode==='timeline')saveTimelineAction();else savePose();return;}
+    if(modifier&&!isTextEditingTarget(e.target)){
+      if(e.key.toLowerCase()==='t'&&state.viewMode==='skeleton'&&selectedAttachment()){e.preventDefault();if(!state.weaponTransformMode){enterWeaponTransform();notice('已进入自由变换模式');}}
+      else if(e.key.toLowerCase()==='z'){e.preventDefault();undo(e.shiftKey);}
+      else if(e.key.toLowerCase()==='y'){e.preventDefault();undo(true);}
+      return;
+    }
+    if(state.viewMode==='skeleton'&&state.ready&&!state.blocked&&!state.playing&&!modifier&&!e.altKey&&!isTextEditingTarget(e.target)&&q('frame-pose-picker').hidden&&q('tl-effect-library').hidden&&(!q('weapon-gallery')||q('weapon-gallery').hidden)){
+      if((e.code==='Space'||e.key===' ')&&!e.isComposing){
+        e.preventDefault();
+        if(!state.spacePanning){state.spacePanning=true;svg.classList.add('sf-stage-pan-ready');}
+        return;
+      }
+      if(e.key==='Delete'||e.key==='Backspace'){
+        const att=selectedAttachment();
+        if(att&&!att.locked){e.preventDefault();deleteAttachmentInstance(attachmentKind(att),att.id);}
+        return;
+      }
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+        const step=e.shiftKey?10:1,dx=e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0,dy=e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0;
+        const att=selectedAttachment();
+        if(att){
+          if(att.locked||(att.binding?.mode==='bone'&&att.binding?.pinToSocket===true))return;
+          e.preventDefault();history();
+          att.transform=C.normalizeAttachmentTransform({...att.transform,x:Number(((att.transform.x||0)+dx).toFixed(2)),y:Number(((att.transform.y||0)+dy).toFixed(2))});
+          edited();
+        }else{
+          e.preventDefault();history();const p=current();
+          p.x=C.clamp(p.x+dx,-10000,10000);p.y=C.clamp(p.y+dy,-10000,10000);
+          edited();
+        }
+      }
+    }
+  });
+  document.addEventListener('keyup',e=>{if(e.code==='Space'||e.key===' '){if(state.spacePanning){state.spacePanning=false;svg.classList.remove('sf-stage-pan-ready');}}});
+  window.addEventListener('blur',()=>{if(state.spacePanning){state.spacePanning=false;svg.classList.remove('sf-stage-pan-ready');}});
   async function loadAttachmentAssets(){
     if(!native?.listPaperdoll2Assets||!native?.loadPaperdoll2Asset)return;
     const listed=await native.listPaperdoll2Assets('all');if(listed?.error)throw new Error(listed.error);const assets=listed?.assets||{};

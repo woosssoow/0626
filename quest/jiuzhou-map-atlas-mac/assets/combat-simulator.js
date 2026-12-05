@@ -2830,7 +2830,7 @@
           : Math.min(stageWidth * 0.4, Math.max(36, displayText.length * 8.5 + 12));
       const minX = halfSafeX;
       const maxX = Math.max(minX, stageWidth - halfSafeX);
-      const safeTop = Math.min(stageHeight * 0.48, kind === 'crit' ? 72 : 44);
+      const safeTop = Math.min(stageHeight * 0.48, kind === 'crit' ? 52 : 44);
       const safeBottom = Math.max(safeTop, stageHeight - (kind === 'crit' ? 30 : 22));
       const rawX = targetGeometry.x + slot.x + jitterX;
       const rawY = targetGeometry.y + slot.y + jitterY;
@@ -2864,23 +2864,10 @@
     pop.className = 'combat-float-pop';
 
     if (isMobile && kind === 'crit') {
-      const burst = document.createElement('i');
-      burst.className = 'combat-crit-burst';
-      burst.setAttribute('aria-hidden', 'true');
-      const badge = document.createElement('span');
-      badge.className = 'combat-crit-badge';
-      badge.textContent = '暴击';
-      const numWrap = document.createElement('span');
-      numWrap.className = 'combat-crit-num-wrap';
-      const numStroke = document.createElement('span');
-      numStroke.className = 'combat-crit-num-stroke';
-      numStroke.setAttribute('aria-hidden', 'true');
-      numStroke.textContent = displayText;
-      const numFill = document.createElement('span');
-      numFill.className = 'combat-crit-num-fill';
-      numFill.textContent = displayText;
-      numWrap.append(numStroke, numFill);
-      pop.append(burst, badge, numWrap);
+      const num = document.createElement('span');
+      num.className = 'combat-crit-num';
+      num.textContent = displayText;
+      pop.append(num);
       triggerMobileCritShake(geometry.stage);
     } else if (isMobile && kind === 'parry') {
       const tag = document.createElement('span');
@@ -5143,10 +5130,10 @@
     toast(`已重随「${item.name}」词条（${inst.quality}）`);
   }
 
-  function importItemSimulatorEquipment() {
+  function importItemSimulatorEquipment(targetUnitId = state.selectedUnitId, options = {}) {
     const Equipment = window.MudCombatEquipment;
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit || !Equipment) return;
+    const unit = state.engine?.getUnit?.(targetUnitId);
+    if (!unit || !Equipment) return {ok: false};
     const itemStore = currentItemStoreData();
     const srcEquipped = itemStore.equipped && typeof itemStore.equipped === 'object' ? itemStore.equipped : {};
     const srcInstances = itemStore.equippedInstances && typeof itemStore.equippedInstances === 'object' ? itemStore.equippedInstances : {};
@@ -5158,10 +5145,31 @@
         if (srcInstances[slot]) equippedInstances[slot] = clone(srcInstances[slot]);
       }
     }
+    const resolveImportedItem = slot => {
+      const itemId = equipped[slot];
+      if (!itemId) return null;
+      const template = (itemStore.items || []).find(i => i.id === itemId) || null;
+      const inst = equippedInstances[slot];
+      const useInst = Boolean(inst && typeof inst === 'object' && (inst.templateId === itemId || inst.id === itemId) && (!template || template.equipmentMode === 'random'));
+      if (useInst) {
+        return template ? {
+          ...inst,
+          name: template.name || inst.name,
+          iconId: template.iconId ?? inst.iconId,
+          equipmentMode: template.equipmentMode,
+          slot: template.slot ?? inst.slot,
+          setId: template.setId ?? inst.setId,
+          levelReq: template.levelReq ?? inst.levelReq,
+          handType: template.handType ?? inst.handType,
+          equipType: template.equipType ?? inst.equipType,
+          weaponCategory: template.weaponCategory ?? inst.weaponCategory,
+          combatProfile: template.combatProfile ?? inst.combatProfile
+        } : inst;
+      }
+      return template;
+    };
     const patch = {equipped, equippedInstances, basicAttackOverride: null};
-    const mainItem = equipped.mainWeapon
-      ? (equippedInstances.mainWeapon || (itemStore.items || []).find(i => i.id === equipped.mainWeapon))
-      : null;
+    const mainItem = resolveImportedItem('mainWeapon');
     if (mainItem) {
       patch.mainHand = Equipment.handPatchFromEquippedWeapon(mainItem);
       if (Equipment.isTwoHandedWeapon(mainItem)) {
@@ -5172,18 +5180,21 @@
     } else {
       patch.mainHand = Equipment.bareFistHand();
     }
-    const offItem = equipped.offWeapon
-      ? (equippedInstances.offWeapon || (itemStore.items || []).find(i => i.id === equipped.offWeapon))
-      : null;
+    const offItem = resolveImportedItem('offWeapon');
     patch.offHand = offItem ? Equipment.handPatchFromEquippedWeapon(offItem) : {...unit.config.offHand, enabled: false, sourceItemId: ''};
     const synced = syncPaperdollPatchForWeaponChange(unit, patch.mainHand, patch.offHand);
     if (synced.paperdoll) patch.paperdoll = synced.paperdoll;
     if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
     state.engine.updateUnit(unit.config.id, patch);
     if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
-    updateScenarioFromEngine();
+    state.selectedUnitId = unit.config.id;
+    updateScenarioFromEngine(!options.saveNow);
+    if (options.saveNow) savePlanningNow(false);
+    if (options.switchToCombat) switchPage('combat');
     render();
-    toast(`已导入物品页当前穿搭（${Object.keys(equipped).length} 件装备）${synced.note || ''}`);
+    const count = Object.keys(equipped).length;
+    toast(`已将物品页穿搭同步到「${unit.config.name}」（${count} 件装备）${synced.note || ''}`);
+    return {ok: true, unitId: unit.config.id, unitName: unit.config.name, equippedCount: count};
   }
 
   function clearAllEquipment() {
@@ -6472,6 +6483,14 @@
   }
 
     window.addEventListener('mud-item-store-changed', syncUnitsAfterItemStoreChange);
+    window.__mudCombatApplyItemSimEquipmentToSelf = () => {
+      if (!state.engine) return {ok: false, reason: 'engine-not-ready'};
+      const selfUnit = state.engine.units.find(u => u.config?.isSelf)
+        || state.engine.teamUnits('ally')[0]
+        || state.engine.units[0];
+      if (!selfUnit) return {ok: false, reason: 'no-self-unit'};
+      return importItemSimulatorEquipment(selfUnit.config.id, {switchToCombat: true, saveNow: true});
+    };
     window.__mudCombatFlushPending = () => {
       if (state.saveTimer) savePlanningNow(false);
     };
