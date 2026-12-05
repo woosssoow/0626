@@ -1,8 +1,11 @@
 (function (root, factory) {
-  const api = factory();
+  const Equipment = typeof module === 'object' && module.exports
+    ? require('./combat-equipment')
+    : (root && root.MudCombatEquipment) || null;
+  const api = factory(Equipment);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.MudCombatEngine = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Equipment) {
   'use strict';
 
   function buildUnitNamePresets(weaponType, names) {
@@ -10,6 +13,7 @@
   }
 
   const SCHEMA_VERSION = 1;
+  const MAX_PRESENTATION_MS = 1200000;
   const ROWS = ['front', 'middle', 'back'];
   const COLS = ['left', 'center', 'right'];
   const POSITIONS = ROWS.flatMap(row => COLS.map(col => `${row}_${col}`));
@@ -28,94 +32,13 @@
     blade: {name: '刀', interval: 2.6, range: 2, breakLayers: 0},
     sword: {name: '剑', interval: 2.4, range: 2, breakLayers: 0},
     staff: {name: '棍', interval: 3.0, range: 3, breakLayers: 0},
+    spear: {name: '枪', interval: 2.8, range: 3, breakLayers: 0},
     whip: {name: '鞭', interval: 2.8, range: 3, breakLayers: 1},
     dart: {name: '暗器', interval: 2.2, range: 5, breakLayers: 1}
   };
   const WEAPON_TYPE_LABELS = Object.freeze(Object.fromEntries(
     Object.entries(WEAPON_PRESETS).map(([key, value]) => [key, value.name])
   ));
-
-  function weaponLibraryPreset(weaponType, id, name, description, recommendedPosition, overrides = {}) {
-    const base = WEAPON_PRESETS[weaponType];
-    return Object.freeze({
-      id,
-      weaponType,
-      name,
-      description,
-      recommendedPosition,
-      interval: base.interval,
-      range: base.range,
-      breakLayers: base.breakLayers,
-      power: 1,
-      externalPower: 0,
-      internalPower: 0,
-      externalRatio: 100,
-      internalRatio: 0,
-      area: 'single',
-      targetCount: 1,
-      secondaryMultiplier: 0.7,
-      canCrit: true,
-      canParry: true,
-      ...overrides
-    });
-  }
-
-  const WEAPON_LIBRARY = Object.freeze([
-    weaponLibraryPreset('fist', 'fist_taizu', '太祖长拳', '开合舒展的基础拳路，出手稳定，适合观察贴身普攻基线。', '有效阵线', {interval: 1.95, power: 1}),
-    weaponLibraryPreset('fist', 'fist_short', '罗汉短打', '贴身快攻，单次威力较低，以更短间隔换取稳定频率。', '有效阵线', {interval: 1.55, power: 0.82}),
-    weaponLibraryPreset('fist', 'fist_iron', '铁砂掌', '沉重掌力，出手稍慢，偏向较高的单次外功伤害。', '有效阵线', {interval: 2.45, power: 1.3, externalPower: 12}),
-    weaponLibraryPreset('fist', 'fist_soft', '绵掌', '以内劲绵延见长的掌法测试模板，内功构成更高。', '有效阵线', {interval: 2.1, power: 1.02, externalRatio: 45, internalRatio: 55, internalPower: 10}),
-    weaponLibraryPreset('fist', 'fist_longarm', '通臂拳', '动作幅度较大，兼顾力道与节奏的均衡拳路。', '有效阵线', {interval: 2.15, power: 1.12, externalPower: 5}),
-    weaponLibraryPreset('fist', 'fist_tiger', '伏虎拳', '强调正面压制的重拳，攻击较慢但单击威力突出。', '有效阵线', {interval: 2.6, power: 1.42, externalPower: 8}),
-    weaponLibraryPreset('fist', 'fist_bagua', '八卦掌', '步法灵活、掌势连贯，外功与内功较为均衡。', '有效阵线', {interval: 1.8, power: 0.92, externalRatio: 60, internalRatio: 40, internalPower: 5}),
-    weaponLibraryPreset('fist', 'fist_tablet', '摧碑手', '以短促爆发检验高威力低频率取向的掌法模板。', '有效阵线', {interval: 2.85, power: 1.58, externalPower: 16}),
-
-    weaponLibraryPreset('blade', 'blade_willow', '柳叶刀', '轻灵单刀，间隔较短，适合前中阵持续输出。', '前阵 / 中阵', {interval: 2.05, power: 0.9}),
-    weaponLibraryPreset('blade', 'blade_goose', '雁翎刀', '速度与威力均衡的常规单刀模板。', '前阵 / 中阵', {interval: 2.4, power: 1.08, externalPower: 4}),
-    weaponLibraryPreset('blade', 'blade_pu', '朴刀', '朴实厚重，偏重单次伤害，攻击节奏较慢。', '前阵 / 中阵', {interval: 2.85, power: 1.34, externalPower: 9}),
-    weaponLibraryPreset('blade', 'blade_ghost', '鬼头刀', '重型刀器，单击威力明显，适合测试慢速重击。', '前阵', {interval: 3.2, power: 1.55, externalPower: 14}),
-    weaponLibraryPreset('blade', 'blade_ring', '戒刀', '收放稳定，略带内功构成的均衡刀器。', '前阵 / 中阵', {interval: 2.5, power: 1.05, externalRatio: 75, internalRatio: 25, internalPower: 5}),
-    weaponLibraryPreset('blade', 'blade_horse', '斩马刀', '长柄重刀，牺牲速度换取高伤害的测试预设。', '前阵', {interval: 3.55, power: 1.78, externalPower: 18}),
-    weaponLibraryPreset('blade', 'blade_gale', '泼风刀', '连续横斩取向，主目标伤害适中，可波及同排目标。', '前阵 / 中阵', {interval: 2.35, power: 0.98, area: 'row', targetCount: 3, secondaryMultiplier: 0.5}),
-    weaponLibraryPreset('blade', 'blade_mountain', '厚背开山刀', '厚背破阵刀，攻击较慢，可削弱一层阵线保护。', '前阵', {interval: 3.15, power: 1.42, externalPower: 10, breakLayers: 1}),
-
-    weaponLibraryPreset('sword', 'sword_green', '青锋剑', '轻快锋锐的基础长剑，适合作为剑类速度基准。', '前阵 / 中阵', {interval: 1.95, power: 0.88}),
-    weaponLibraryPreset('sword', 'sword_pine', '松纹剑', '攻速与力道均衡，适合常规剑客测试。', '前阵 / 中阵', {interval: 2.25, power: 1.03, externalPower: 3}),
-    weaponLibraryPreset('sword', 'sword_dragon', '龙泉剑', '品质均衡的长剑模板，略带内功伤害构成。', '前阵 / 中阵', {interval: 2.4, power: 1.12, externalRatio: 75, internalRatio: 25, internalPower: 5}),
-    weaponLibraryPreset('sword', 'sword_short', '鱼肠短剑', '短促迅捷，单击威力较低，适合高频普攻。', '前阵 / 中阵', {interval: 1.6, power: 0.72}),
-    weaponLibraryPreset('sword', 'sword_long', '三尺长剑', '标准剑器，速度、伤害和距离保持中性。', '前阵 / 中阵', {interval: 2.4, power: 1}),
-    weaponLibraryPreset('sword', 'sword_heavy', '玄铁重剑', '极慢重击取向，依靠高系数形成明显的单次压制。', '前阵', {interval: 3.6, power: 1.82, externalPower: 12}),
-    weaponLibraryPreset('sword', 'sword_soft', '紫薇软剑', '以内劲驭使的软剑模板，内功占比较高。', '前阵 / 中阵', {interval: 2.05, power: 0.98, externalRatio: 40, internalRatio: 60, internalPower: 12}),
-    weaponLibraryPreset('sword', 'sword_seven', '七星剑', '剑势连贯的均衡上位模板，兼顾速度和威力。', '前阵 / 中阵', {interval: 2.2, power: 1.15, externalPower: 5, internalPower: 5, externalRatio: 70, internalRatio: 30}),
-
-    weaponLibraryPreset('staff', 'staff_brow', '齐眉棍', '距离三的标准长兵器，速度与威力较为均衡。', '前阵 / 中阵', {interval: 2.75, power: 1.02}),
-    weaponLibraryPreset('staff', 'staff_sentry', '哨棒', '轻便短棍取向，攻击较快但单次威力偏低。', '前阵 / 中阵', {interval: 2.15, power: 0.76}),
-    weaponLibraryPreset('staff', 'staff_wax', '白蜡杆', '柔韧长杆，适合用较快节奏维持中距离攻击。', '前阵 / 中阵', {interval: 2.4, power: 0.88, externalPower: 3}),
-    weaponLibraryPreset('staff', 'staff_copper', '熟铜棍', '沉重铜棍，单击威力较高，攻击间隔更长。', '前阵', {interval: 3.45, power: 1.5, externalPower: 14}),
-    weaponLibraryPreset('staff', 'staff_dragon', '盘龙棍', '横扫型长棍，可波及同排目标，次目标伤害降低。', '前阵 / 中阵', {interval: 3.1, power: 1.12, area: 'row', targetCount: 3, secondaryMultiplier: 0.55}),
-    weaponLibraryPreset('staff', 'staff_firewater', '水火棍', '两端并用的均衡棍器，保持稳定攻击节奏。', '前阵 / 中阵', {interval: 2.65, power: 1.05, externalPower: 5}),
-    weaponLibraryPreset('staff', 'staff_wolf', '狼牙棒', '极重钝器，攻击缓慢但拥有很高的正面伤害。', '前阵', {interval: 3.85, power: 1.92, externalPower: 20}),
-    weaponLibraryPreset('staff', 'staff_iron', '浑铁棍', '破阵型重棍，可削弱一层保护并维持中距离。', '前阵 / 中阵', {interval: 3.5, power: 1.45, externalPower: 12, breakLayers: 1}),
-
-    weaponLibraryPreset('whip', 'whip_soft', '牛皮软鞭', '鞭类基础模板，距离与破阵兼备，伤害较为平稳。', '中阵', {interval: 2.65, power: 0.96}),
-    weaponLibraryPreset('whip', 'whip_nine', '九节鞭', '节奏较快的软兵器，适合持续绕阵攻击。', '中阵', {interval: 2.3, power: 0.82}),
-    weaponLibraryPreset('whip', 'whip_chain', '链子鞭', '金属链鞭，速度稍慢但拥有更高单次威力。', '中阵', {interval: 3.0, power: 1.22, externalPower: 7}),
-    weaponLibraryPreset('whip', 'whip_black', '乌梢鞭', '速度与威力均衡的常规长鞭。', '中阵', {interval: 2.7, power: 1.04}),
-    weaponLibraryPreset('whip', 'whip_horse', '牧马鞭', '轻快远抽，单次威力偏低但攻击间隔较短。', '中阵 / 后阵', {interval: 2.05, power: 0.7}),
-    weaponLibraryPreset('whip', 'whip_steel', '钢节鞭', '重型节鞭，偏向外功重击与稳定破阵。', '中阵', {interval: 3.35, power: 1.48, externalPower: 12}),
-    weaponLibraryPreset('whip', 'whip_snake', '蛇骨鞭', '以内劲催动的软鞭模板，内功构成较高。', '中阵', {interval: 2.55, power: 1.02, externalRatio: 45, internalRatio: 55, internalPower: 11}),
-    weaponLibraryPreset('whip', 'whip_shadow', '流影鞭', '横向扫击测试模板，可波及同排多个目标。', '中阵', {interval: 2.9, power: 1.02, area: 'row', targetCount: 3, secondaryMultiplier: 0.48}),
-
-    weaponLibraryPreset('dart', 'dart_willow', '柳叶飞刀', '远距单体暗器，速度与伤害均衡。', '中阵 / 后阵', {interval: 2.05, power: 0.9}),
-    weaponLibraryPreset('dart', 'dart_sleeve', '袖箭', '机关连发取向，攻击频率较高但单次威力偏低。', '中阵 / 后阵', {interval: 1.55, power: 0.62}),
-    weaponLibraryPreset('dart', 'dart_plum', '梅花镖', '常规投掷暗器，适合稳定远距输出。', '中阵 / 后阵', {interval: 2.15, power: 0.96, externalPower: 3}),
-    weaponLibraryPreset('dart', 'dart_needle', '银针', '以内劲催发的轻巧暗器，内功构成明显。', '中阵 / 后阵', {interval: 1.75, power: 0.7, externalRatio: 30, internalRatio: 70, internalPower: 13}),
-    weaponLibraryPreset('dart', 'dart_stone', '飞蝗石', '取材简易的高速投掷物，低威力、高频率。', '中阵 / 后阵', {interval: 1.4, power: 0.52}),
-    weaponLibraryPreset('dart', 'dart_caltrop', '铁蒺藜', '沉重暗器，攻击稍慢，命中时伤害较高。', '中阵 / 后阵', {interval: 2.65, power: 1.3, externalPower: 9}),
-    weaponLibraryPreset('dart', 'dart_arrow', '甩手箭', '强力远射暗器，牺牲频率换取单次威力。', '中阵 / 后阵', {interval: 2.9, power: 1.48, externalPower: 10}),
-    weaponLibraryPreset('dart', 'dart_scatter', '连珠弹弓', '随机多目标投射模板，主目标伤害适中，次目标递减。', '中阵 / 后阵', {interval: 2.35, power: 0.9, area: 'random', targetCount: 3, secondaryMultiplier: 0.45})
-  ]);
-  const WEAPON_LIBRARY_BY_ID = new Map(WEAPON_LIBRARY.map(item => [item.id, item]));
   const ALLY_UNIT_NAME_PRESETS = Object.freeze([
     ...buildUnitNamePresets('fist', [
       '青衣拳客', '行脚拳师', '铁掌武师', '短打拳手', '通臂拳客',
@@ -132,6 +55,10 @@
     ...buildUnitNamePresets('staff', [
       '齐眉棍师', '盘龙棍客', '行脚棍师', '少壮棍手', '护院棍师',
       '短棍侠客', '哨棒镖师', '长棍武师', '布衣棍客', '赶车棍手'
+    ]),
+    ...buildUnitNamePresets('spear', [
+      '青衣枪客', '长枪侠士', '护院枪师', '行脚枪客', '白衣枪手',
+      '河洛枪客', '银枪武师', '布衣枪客', '铁枪镖师', '红缨枪手'
     ]),
     ...buildUnitNamePresets('whip', [
       '红衣鞭客', '九节鞭客', '软鞭侠士', '长鞭镖师', '护院鞭手',
@@ -158,6 +85,10 @@
     ...buildUnitNamePresets('staff', [
       '持棍山贼', '拦道棍匪', '山寨棍手', '码头棍徒', '护寨棍手',
       '黑棍恶汉', '长棍悍匪', '哨棒山贼', '短棍打手', '蒙面棍客'
+    ]),
+    ...buildUnitNamePresets('spear', [
+      '持枪山匪', '拦路枪匪', '山寨枪手', '长枪悍匪', '黑衣枪客',
+      '绿林枪手', '红缨枪匪', '铁枪恶徒', '蒙面枪手', '护寨枪徒'
     ]),
     ...buildUnitNamePresets('whip', [
       '响马鞭手', '山寨鞭匪', '长鞭马贼', '黑索鞭手', '九节鞭匪',
@@ -201,7 +132,6 @@
     minDamage: 1,
     attackIntervalMin: 0.4,
     attackIntervalMax: 8,
-    offhandMultiplierMax: 0.75,
     shieldMaxHpMultiplier: 2,
     energyReturnChance: 0.05,
     energyReturnRatio: 0.02,
@@ -256,7 +186,7 @@
     routine: '套路', internal: '内功', lightness: '轻功', special: '奇门'
   });
   const MARTIAL_ROOT_LABELS = Object.freeze({
-    fist: '拳脚', sword: '剑法', blade: '刀法', staff: '棍法', whip: '鞭法', dart: '暗器',
+    fist: '拳脚', sword: '剑法', blade: '刀法', staff: '棍法', spear: '枪法', whip: '鞭法', dart: '暗器',
     internal: '内功', lightness: '轻功', special: '奇门'
   });
 
@@ -510,11 +440,12 @@
   }
 
   function formationDisplayRows(team) {
-    return team === 'enemy' ? [...ROWS].reverse() : [...ROWS];
+    return team === 'enemy' ? [...ROWS] : [...ROWS].reverse();
   }
 
   function formationDisplayPositions(team) {
-    return formationDisplayRows(team).flatMap(row => COLS.map(col => `${row}_${col}`));
+    const depth = formationDisplayRows(team);
+    return COLS.flatMap(col => depth.map(row => `${row}_${col}`));
   }
 
   function stableUnitSort(a, b) {
@@ -544,7 +475,9 @@
     merged.roleTags = Array.isArray(merged.roleTags)
       ? [...new Set(merged.roleTags.map(value => String(value || '').trim()).filter(Boolean))].slice(0, 12)
       : [];
-    merged.weaponUsage = ['main', 'off', 'both', 'none'].includes(merged.weaponUsage) ? merged.weaponUsage : 'main';
+    // Old off/both metadata cannot create a second attack source. Skills use
+    // the current primary weapon, or none, under the single-action model.
+    merged.weaponUsage = merged.weaponUsage === 'none' ? 'none' : 'main';
     merged.name = String(merged.name || `招式${index + 1}`);
     merged.enabled = merged.enabled !== false;
     merged.auto = merged.auto !== false;
@@ -606,11 +539,10 @@
   }
 
   function makeHand(hand = {}, defaults = {}) {
-    const weaponKey = hand.weaponType && WEAPON_PRESETS[hand.weaponType] ? hand.weaponType : (defaults.weaponType || 'sword');
+    const weaponKey = hand.weaponType && WEAPON_PRESETS[hand.weaponType] ? hand.weaponType : (defaults.weaponType || 'fist');
     const preset = WEAPON_PRESETS[weaponKey];
     return {
       enabled: hand.enabled !== false,
-      presetId: WEAPON_LIBRARY_BY_ID.has(String(hand.presetId || '')) ? String(hand.presetId) : '',
       weaponType: weaponKey,
       name: String(hand.name || preset.name),
       interval: nonNegative(hand.interval, preset.interval),
@@ -622,11 +554,45 @@
       externalRatio: nonNegative(hand.externalRatio, 100),
       internalRatio: nonNegative(hand.internalRatio, 0),
       area: ['single', 'row', 'column', 'cross', 'around', 'frontline', 'random', 'all'].includes(hand.area) ? hand.area : 'single',
-      targetCount: clamp(Math.round(finite(hand.targetCount, 3)), 1, 9),
+      targetCount: clamp(Math.round(finite(hand.targetCount, 1)), 1, 9),
       secondaryMultiplier: nonNegative(hand.secondaryMultiplier, 0.7),
       canCrit: hand.canCrit !== false,
-      canParry: hand.canParry !== false
+      canParry: hand.canParry !== false,
+      ...(hand.sourceItemId ? {sourceItemId: String(hand.sourceItemId)} : {}),
+      ...(hand.weaponCategory ? {weaponCategory: String(hand.weaponCategory)} : {}),
+      ...(hand.handType ? {handType: String(hand.handType)} : {}),
+      ...(hand.hasOverride ? {hasOverride: true} : {}),
+      ...(hand.attackSegments && Equipment?.normalizeAttackSegments
+        ? {attackSegments: Equipment.normalizeAttackSegments(hand.attackSegments)}
+        : {})
     };
+  }
+
+  function normalizeEquippedMap(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const keys = Equipment?.ROLE_SLOT_KEYS || ['mainWeapon', 'offWeapon', 'head', 'chest', 'inner', 'wrists', 'waist', 'legs', 'feet', 'bracelet', 'necklace', 'ring1', 'ring2'];
+    const out = {};
+    for (const key of keys) {
+      const value = String(src[key] || '');
+      if (value) out[key] = value;
+    }
+    return out;
+  }
+
+  function normalizeEquippedInstancesMap(raw, equipped) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const [slot, itemId] of Object.entries(equipped || {})) {
+      const inst = src[slot];
+      if (inst && typeof inst === 'object' && (inst.templateId === itemId || inst.id === itemId)) {
+        out[slot] = clone(inst);
+      }
+    }
+    return out;
+  }
+
+  function effectiveConfig(unit) {
+    return unit?.effective || unit?.config || {};
   }
 
   function normalizeUnit(unit = {}, index = 0) {
@@ -635,6 +601,9 @@
     const team = unit.team === 'enemy' ? 'enemy' : 'ally';
     const isSelf = team === 'ally' && unit.isSelf === true;
     const defaultPosition = team === 'ally' ? 'front_center' : 'front_center';
+    const rawSegments = Array.isArray(unit.basicSegments) && unit.basicSegments.length
+      ? unit.basicSegments.slice(0, 8) : [{power: 1, markerId: ''}];
+    const paperdoll = unit.paperdoll && typeof unit.paperdoll === 'object' ? unit.paperdoll : {};
     const result = {
       id: String(unit.id || `${team}_${index + 1}`),
       name: String(unit.name || (team === 'ally' ? `我方单位${index + 1}` : `敌方单位${index + 1}`)),
@@ -643,6 +612,11 @@
       position: POSITIONS.includes(unit.position) ? unit.position : defaultPosition,
       type: unit.type === 'player' ? 'player' : 'npc',
       level: clamp(Math.round(finite(unit.level, 10)), 1, 999),
+      nativeStats: Equipment?.normalizeNativeStats
+        ? Equipment.normalizeNativeStats(unit.nativeStats)
+        : {force: 20, qi: 20, bone: 20, dex: 20},
+      equipped: normalizeEquippedMap(unit.equipped),
+      equippedInstances: normalizeEquippedInstancesMap(unit.equippedInstances, normalizeEquippedMap(unit.equipped)),
       maxHp,
       maxMp,
       externalAttack: nonNegative(unit.externalAttack, 100),
@@ -655,7 +629,6 @@
       antiCrit: nonNegative(unit.antiCrit, 100),
       parry: nonNegative(unit.parry, 100),
       attackSpeedBonus: Math.max(-0.9, finite(unit.attackSpeedBonus, 0)),
-      offhandDamageMultiplier: nonNegative(unit.offhandDamageMultiplier, 0.5),
       energyReturnChanceBonus: finite(unit.energyReturnChanceBonus, 0),
       energyReturnRatioBonus: finite(unit.energyReturnRatioBonus, 0),
       outgoingDamageMultiplier: nonNegative(unit.outgoingDamageMultiplier, 1),
@@ -667,8 +640,29 @@
       stunned: Boolean(unit.stunned),
       silenced: Boolean(unit.silenced),
       basicBlocked: Boolean(unit.basicBlocked),
-      mainHand: makeHand(unit.mainHand, {weaponType: 'sword'}),
-      offHand: makeHand({...unit.offHand, enabled: unit.offHand?.enabled === true}, {weaponType: 'sword'}),
+      mainHand: makeHand(unit.mainHand, {weaponType: 'fist'}),
+      offHand: makeHand({...unit.offHand, enabled: unit.offHand?.enabled === true}, {weaponType: 'fist'}),
+      basicAttackOverride: Equipment?.normalizeBasicAttackOverride
+        ? Equipment.normalizeBasicAttackOverride(unit.basicAttackOverride)
+        : null,
+      basicSegments: rawSegments.map(segment => ({
+        power: nonNegative(segment?.power, 1),
+        markerId: String(segment?.markerId || ''),
+        ...(segment?.clipId ? {clipId: String(segment.clipId)} : {})
+      })),
+      paperdoll: Object.fromEntries(['stance', 'attack', 'attackMode', 'attackStartup', 'attackRecovery',
+        'hit', 'hitHead', 'hitTorso', 'hitLower',
+        'dodge', 'dodgeHead', 'dodgeTorso', 'dodgeLower',
+        'parry', 'parryHead', 'parryTorso', 'parryLower',
+        'downed', 'dead', 'controlled']
+        .map(key => [key, key === 'attackMode'
+          ? (paperdoll.attackMode === 'composed' ? 'composed' : paperdoll.attackMode === 'full' ? 'full' : '')
+          : String(key === 'hit' || key === 'dodge' || key === 'parry'
+            ? ''
+            : key === 'hitTorso' ? paperdoll.hitTorso || paperdoll.hit || ''
+              : key === 'dodgeTorso' ? paperdoll.dodgeTorso || paperdoll.dodge || ''
+                : key === 'parryTorso' ? paperdoll.parryTorso || paperdoll.parry || ''
+                  : paperdoll[key] || '')])),
       actions: Array.isArray(unit.actions) ? unit.actions.map(normalizeAction) : []
     };
     return result;
@@ -676,6 +670,7 @@
 
   function normalizeFormula(formula = {}) {
     const result = {...DEFAULT_FORMULA, ...clone(formula)};
+    delete result.offhandMultiplierMax;
     result.profile = result.profile === 'legacy_exact' ? 'legacy_exact' : 'current_safe';
     result.hitMin = clamp(result.hitMin, 0, 1);
     result.hitMax = clamp(result.hitMax, result.hitMin, 1);
@@ -698,7 +693,6 @@
     result.minDamage = Math.max(0, Math.round(nonNegative(result.minDamage, 1)));
     result.attackIntervalMin = Math.max(0.05, nonNegative(result.attackIntervalMin, 0.4));
     result.attackIntervalMax = Math.max(result.attackIntervalMin, nonNegative(result.attackIntervalMax, 8));
-    result.offhandMultiplierMax = nonNegative(result.offhandMultiplierMax, 0.75);
     result.shieldMaxHpMultiplier = nonNegative(result.shieldMaxHpMultiplier, 2);
     result.energyReturnChance = finite(result.energyReturnChance, 0.05);
     result.energyReturnRatio = finite(result.energyReturnRatio, 0.02);
@@ -759,8 +753,10 @@
   function defaultUnit(team, position, index = 0, options = {}) {
     const isAlly = team !== 'enemy';
     const isSelf = isAlly && options.isSelf === true;
+    const weaponType = WEAPON_PRESETS[options.weaponType] ? options.weaponType : 'fist';
+    const weaponBase = WEAPON_PRESETS[weaponType];
     const namePreset = pickUniqueUnitNamePreset(isAlly ? 'ally' : 'enemy', options.usedNames, {
-      weaponType: options.weaponType,
+      weaponType,
       random: options.random
     });
     return normalizeUnit({
@@ -782,7 +778,8 @@
       crit: 100,
       antiCrit: 100,
       parry: 100,
-      mainHand: {weaponType: namePreset.weaponType},
+      mainHand: {weaponType, name: weaponBase.name, interval: weaponBase.interval, range: weaponBase.range},
+      offHand: {enabled: false, weaponType: 'fist', name: '拳脚'},
       targetPolicy: 'frontline'
     }, index);
   }
@@ -820,12 +817,14 @@
 
   function probabilitySet(attacker, defender, formula) {
     const warnings = [];
+    const aStat = effectiveConfig(attacker);
+    const dStat = effectiveConfig(defender);
     const levelDiff = attacker.config.level - defender.config.level;
-    const hitRaw = ratioWithGuard(attacker.config.hit, defender.config.dodge, warnings, '命中/闪避')
+    const hitRaw = ratioWithGuard(aStat.hit, dStat.dodge, warnings, '命中/闪避')
       * (1 + levelDiff * formula.hitLevelRate) + formula.hitOffset;
-    const critRaw = ratioWithGuard(attacker.config.crit, defender.config.antiCrit, warnings, '会心/御心')
+    const critRaw = ratioWithGuard(aStat.crit, dStat.antiCrit, warnings, '会心/御心')
       * (1 + levelDiff * formula.critLevelRate) - formula.critOffset;
-    const parryRaw = ratioWithGuard(defender.config.parry, attacker.config.hit, warnings, '招架/命中')
+    const parryRaw = ratioWithGuard(dStat.parry, aStat.hit, warnings, '招架/命中')
       * (1 - levelDiff * formula.parryLevelRate) * formula.parryScale;
     const safe = formula.profile !== 'legacy_exact';
     return {
@@ -847,9 +846,12 @@
   function rollProbability(probability, formula, seed, key) {
     const random = randomFromKey(seed, key);
     if (formula.profile === 'legacy_exact') {
-      const roll = Math.floor(random * 101);
+      // Keep the legacy profile's integer-roll semantics without introducing
+      // an extra 101st outcome.  A probability of 0% must never succeed and
+      // 60% must succeed on exactly 60 of the 100 equally likely outcomes.
+      const roll = Math.floor(random * 100);
       const threshold = Math.trunc(probability.applied * 100);
-      return {mode: 'legacy_integer', random, roll, threshold, success: roll <= threshold};
+      return {mode: 'legacy_integer', random, roll, threshold, success: roll < threshold};
     }
     return {mode: 'continuous', random, roll: random, threshold: probability.applied, success: random < probability.applied};
   }
@@ -875,7 +877,6 @@
       crit: 100,
       attackSpeedBonus: 0,
       outgoingDamageMultiplier: 1,
-      offhandDamageMultiplier: 0.5,
       ...(options.attackerConfig || {})
     };
     const defenderConfig = {
@@ -899,14 +900,11 @@
       : externalTerm * ratios.external + internalTerm * ratios.internal;
     const level = levelFactor(attackerConfig.level - defenderConfig.level, formula);
     const levelBase = formula.baseDamage + attackerConfig.level * formula.baseDamagePerLevel;
-    const handMultiplier = options.hand === 'off'
-      ? Math.min(nonNegative(attackerConfig.offhandDamageMultiplier, 0.5), formula.offhandMultiplierMax)
-      : 1;
     const parryChance = hand.canParry ? probabilities.parry.applied : 0;
     const expectedParryMultiplier = 1 + parryChance * (formula.parryDamageMultiplier - 1);
     const meanVariance = (formula.varianceMin + formula.varianceMax) / 2;
     const rawOnHit = levelBase * moduleValue * level.applied * formula.fixedDamageMultiplier
-      * hand.power * handMultiplier * expectedParryMultiplier * meanVariance
+      * hand.power * expectedParryMultiplier * meanVariance
       * nonNegative(attackerConfig.outgoingDamageMultiplier, 1)
       * nonNegative(defenderConfig.incomingDamageMultiplier, 1);
     const averageOnHit = formula.profile === 'legacy_exact'
@@ -928,7 +926,6 @@
       parryChance,
       expectedParryMultiplier,
       meanVariance,
-      handMultiplier,
       critIncluded: false
     };
   }
@@ -944,7 +941,6 @@
       state: 'standing',
       dyingHits: 0,
       mainProgress: 0,
-      offProgress: 0,
       cast: null,
       skillSequence: 0,
       gcdEnd: 0,
@@ -953,7 +949,6 @@
       actionOrdinal: 0,
       lastTargetId: '',
       lastMainTargetId: '',
-      lastOffTargetId: '',
       lastSkillTargetId: '',
       stats: {
         attacks: 0, hits: 0, misses: 0, crits: 0, parries: 0,
@@ -973,19 +968,107 @@
       this.loadScenario(scenario || defaultScenario(), options.seed);
     }
 
+    resolveItemStoreData() {
+      if (this.options.itemStoreData) return this.options.itemStoreData;
+      try { return globalThis.__mudItemStore?.get?.() || null; } catch (_) { return null; }
+    }
+
+    resolveGrowthParams() {
+      if (this.options.growthParams) return this.options.growthParams;
+      try { return globalThis.__mudFormulaStore?.get?.()?.params || null; } catch (_) { return null; }
+    }
+
+    refreshUnitEffective(unit, {syncFullResources = false} = {}) {
+      if (!unit) return null;
+      const prevMaxHp = unit.effective?.maxHp ?? unit.config.maxHp;
+      const prevMaxMp = unit.effective?.maxMp ?? unit.config.maxMp;
+      const itemStoreData = this.resolveItemStoreData();
+      const summary = Equipment?.computeUnitEffectiveStats
+        ? Equipment.computeUnitEffectiveStats(unit.config, itemStoreData, this.resolveGrowthParams())
+        : null;
+      unit.equipmentSummary = summary;
+      // 存在物品库数据源时，主/副武器严格以 13 槽穿戴为准（不保留老预设残留），空槽退回拳脚；再叠加可选高级临时覆盖。
+      if (itemStoreData && summary && Equipment?.handPatchFromEquippedWeapon && Equipment?.bareFistHand) {
+        const mainItem = summary.equippedBySlot?.mainWeapon || null;
+        const offItem = Equipment.isTwoHandedWeapon(mainItem) ? null : (summary.equippedBySlot?.offWeapon || null);
+        const baseMain = mainItem ? makeHand(Equipment.handPatchFromEquippedWeapon(mainItem), {weaponType: 'fist'}) : makeHand(Equipment.bareFistHand(), {weaponType: 'fist'});
+        const baseOff = offItem
+          ? makeHand(Equipment.handPatchFromEquippedWeapon(offItem), {weaponType: 'fist'})
+          : makeHand({enabled: false, weaponType: 'fist', name: '拳脚'}, {weaponType: 'fist'});
+        unit.baseMainHand = clone(baseMain);
+        unit.baseOffHand = clone(baseOff);
+        const override = Equipment.normalizeBasicAttackOverride?.(unit.config.basicAttackOverride) || null;
+        if (mainItem) {
+          unit.config.mainHand = override ? makeHand(Equipment.applyBasicAttackOverride(baseMain, override), {weaponType: baseMain.weaponType}) : baseMain;
+          unit.config.offHand = baseOff;
+        } else if (offItem) {
+          unit.config.mainHand = baseMain;
+          unit.config.offHand = override ? makeHand(Equipment.applyBasicAttackOverride(baseOff, override), {weaponType: baseOff.weaponType}) : baseOff;
+        } else {
+          unit.config.mainHand = override ? makeHand(Equipment.applyBasicAttackOverride(baseMain, override), {weaponType: 'fist'}) : baseMain;
+          unit.config.offHand = baseOff;
+        }
+      }
+      unit.effective = summary ? {...summary.final} : {
+        maxHp: unit.config.maxHp, maxMp: unit.config.maxMp,
+        externalAttack: unit.config.externalAttack, internalAttack: unit.config.internalAttack,
+        externalDefense: unit.config.externalDefense, internalDefense: unit.config.internalDefense,
+        hit: unit.config.hit, dodge: unit.config.dodge, crit: unit.config.crit,
+        antiCrit: unit.config.antiCrit, parry: unit.config.parry,
+        attackSpeedBonus: unit.config.attackSpeedBonus,
+        energyReturnChanceBonus: unit.config.energyReturnChanceBonus,
+        energyReturnRatioBonus: unit.config.energyReturnRatioBonus,
+        outgoingDamageMultiplier: unit.config.outgoingDamageMultiplier,
+        incomingDamageMultiplier: unit.config.incomingDamageMultiplier,
+        outgoingHealingMultiplier: unit.config.outgoingHealingMultiplier,
+        incomingHealingMultiplier: unit.config.incomingHealingMultiplier
+      };
+      if (unit.runtime) {
+        const nextMaxHp = unit.effective.maxHp;
+        const nextMaxMp = unit.effective.maxMp;
+        if (syncFullResources || (this.time === 0 && this.status === 'setup')) {
+          unit.runtime.hp = nextMaxHp;
+          unit.runtime.mp = nextMaxMp;
+        } else {
+          if (unit.runtime.state === 'standing' && Math.abs(unit.runtime.hp - prevMaxHp) < 0.001 && nextMaxHp > prevMaxHp) {
+            unit.runtime.hp = nextMaxHp;
+          } else {
+            unit.runtime.hp = clamp(unit.runtime.hp, 1, nextMaxHp);
+          }
+          if (Math.abs(unit.runtime.mp - prevMaxMp) < 0.001 && nextMaxMp > prevMaxMp) {
+            unit.runtime.mp = nextMaxMp;
+          } else {
+            unit.runtime.mp = clamp(unit.runtime.mp, 0, nextMaxMp);
+          }
+        }
+        unit.runtime.shield = clamp(unit.runtime.shield, 0, nextMaxHp * this.formula.shieldMaxHpMultiplier);
+      }
+      return unit.effective;
+    }
+
+    refreshAllUnitEquipment(options = {}) {
+      for (const unit of this.units) this.refreshUnitEffective(unit, options);
+    }
+
     loadScenario(scenario, seed) {
       this.scenario = normalizeScenario(scenario);
       this.formula = normalizeFormula(this.scenario.formula);
       this.seed = String(seed || this.scenario.seed);
-      this.units = this.scenario.units.map(config => ({config: clone(config), runtime: createRuntime(config)}));
       this.time = 0;
       this.status = 'setup';
+      this.units = this.scenario.units.map(config => {
+        const unit = {config: clone(config), runtime: createRuntime(config)};
+        this.refreshUnitEffective(unit, {syncFullResources: true});
+        return unit;
+      });
       this.winner = '';
       this.endReason = '';
       this.eventCount = 0;
       this.events = [];
       this.commandLog = [];
       this.summaryCache = null;
+      this.pendingActions = [];
+      this.currentAction = null;
       return this.getSnapshot();
     }
 
@@ -1016,7 +1099,8 @@
     }
 
     standingUnits(team) {
-      return this.activeUnits(team).filter(unit => unit.runtime.state === 'standing' && unit.runtime.hp > 1);
+      return this.activeUnits(team).filter(unit => unit.runtime.state === 'standing'
+        && (unit.runtime.hp > 1 || this.currentAction?.pendingDowned.has(unit.config.id)));
     }
 
     start() {
@@ -1044,10 +1128,24 @@
       return this.loadScenario(this.scenario, this.seed);
     }
 
-    intervalFor(unit, handName) {
-      const hand = handName === 'off' ? unit.config.offHand : unit.config.mainHand;
+    primaryBasicHand(unit) {
+      const {mainHand, offHand} = unit.config;
+      const hasMainWeapon = mainHand.enabled && (Boolean(mainHand.sourceItemId) || mainHand.weaponType !== 'fist');
+      const hasOffWeapon = offHand.enabled && (Boolean(offHand.sourceItemId) || offHand.weaponType !== 'fist');
+      if (hasMainWeapon) return {hand: mainHand, slot: 'main'};
+      if (hasOffWeapon) return {hand: offHand, slot: 'off'};
+      return {
+        hand: mainHand.enabled && mainHand.weaponType === 'fist'
+          ? mainHand
+          : makeHand({weaponType: 'fist'}, {weaponType: 'fist'}),
+        slot: 'fist'
+      };
+    }
+
+    intervalFor(unit) {
+      const {hand} = this.primaryBasicHand(unit);
       const base = Math.max(0.001, nonNegative(hand.interval, 2));
-      return clamp(base / Math.max(0.1, 1 + finite(unit.config.attackSpeedBonus)), this.formula.attackIntervalMin, this.formula.attackIntervalMax);
+      return clamp(base / Math.max(0.1, 1 + finite(effectiveConfig(unit).attackSpeedBonus)), this.formula.attackIntervalMin, this.formula.attackIntervalMax);
     }
 
     effectiveRow(team) {
@@ -1100,7 +1198,7 @@
         if (!action.rescue && target.runtime.state !== 'standing') return false;
       }
       if (action.kind === 'shield'
-        && target.runtime.shield >= target.config.maxHp * this.formula.shieldMaxHpMultiplier - 1e-9) return false;
+        && target.runtime.shield >= effectiveConfig(target).maxHp * this.formula.shieldMaxHpMultiplier - 1e-9) return false;
       if (!friendly && !action.ignoreDistance) {
         const distance = this.distance(attacker, target);
         if (distance < action.minRange || distance > action.maxRange) return false;
@@ -1120,21 +1218,24 @@
       if (policy === 'locked' && !locked) return null;
 
       if (!friendly) {
-        const standing = candidates.filter(target => target.runtime.state === 'standing');
-        if (standing.length) candidates = standing;
+        const downed = candidates.filter(target => target.runtime.state === 'downed');
+        if (downed.length) {
+          downed.sort((a, b) => b.runtime.dyingHits - a.runtime.dyingHits || stableUnitSort(a, b));
+          return downed[0];
+        }
       }
       if (friendly && action.kind === 'heal') {
-        candidates.sort((a, b) => (a.runtime.hp / a.config.maxHp) - (b.runtime.hp / b.config.maxHp) || stableUnitSort(a, b));
+        candidates.sort((a, b) => (a.runtime.hp / effectiveConfig(a).maxHp) - (b.runtime.hp / effectiveConfig(b).maxHp) || stableUnitSort(a, b));
         return candidates[0];
       }
       if (friendly && action.kind === 'shield') {
-        candidates.sort((a, b) => (a.runtime.shield / a.config.maxHp) - (b.runtime.shield / b.config.maxHp) || stableUnitSort(a, b));
+        candidates.sort((a, b) => (a.runtime.shield / effectiveConfig(a).maxHp) - (b.runtime.shield / effectiveConfig(b).maxHp) || stableUnitSort(a, b));
         return candidates[0];
       }
       if (policy === 'lowestHp') {
-        candidates.sort((a, b) => (a.runtime.hp / a.config.maxHp) - (b.runtime.hp / b.config.maxHp) || stableUnitSort(a, b));
+        candidates.sort((a, b) => (a.runtime.hp / effectiveConfig(a).maxHp) - (b.runtime.hp / effectiveConfig(b).maxHp) || stableUnitSort(a, b));
       } else if (policy === 'highestAttack') {
-        candidates.sort((a, b) => (b.config.externalAttack + b.config.internalAttack) - (a.config.externalAttack + a.config.internalAttack) || stableUnitSort(a, b));
+        candidates.sort((a, b) => (effectiveConfig(b).externalAttack + effectiveConfig(b).internalAttack) - (effectiveConfig(a).externalAttack + effectiveConfig(a).internalAttack) || stableUnitSort(a, b));
       } else if (policy === 'random') {
         const ordinal = attacker.runtime.actionOrdinal + 1;
         const random = randomFromKey(this.seed, `${attacker.config.id}|${ordinal}|target`);
@@ -1180,11 +1281,11 @@
       return [...new Map(candidates.map(target => [target.config.id, target])).values()];
     }
 
-    basicAction(unit, handName) {
-      const hand = handName === 'off' ? unit.config.offHand : unit.config.mainHand;
+    basicAction(unit) {
+      const {hand} = this.primaryBasicHand(unit);
       return normalizeAction({
-        id: `basic_${handName}`,
-        name: `${hand.name}${handName === 'off' ? '副攻手' : ''}普攻`,
+        id: 'basic_main',
+        name: `${hand.name}普攻`,
         kind: 'damage',
         releaseType: 'instant',
         cooldown: 0,
@@ -1223,7 +1324,7 @@
       if (action.kind === 'heal' && !action.rescue) {
         const injured = this.activeUnits(unit.config.team).some(target =>
           this.actionCanTarget(unit, target, action)
-          && target.runtime.hp < target.config.maxHp - 1e-9);
+          && target.runtime.hp < effectiveConfig(target).maxHp - 1e-9);
         if (!injured) return false;
       }
       return Boolean(this.selectTarget(unit, action));
@@ -1267,7 +1368,8 @@
       unit.runtime.actionStates[snapshot.id] = {readyAt: this.time + snapshot.cooldown};
       unit.runtime.gcdEnd = Math.max(unit.runtime.gcdEnd, this.time + this.formula.gcd);
       unit.runtime.recoveryEnd = Math.max(unit.runtime.recoveryEnd, this.time + snapshot.recovery);
-      return {actor: unit, action: snapshot, executionId, targetId: target.config.id, source: 'skill'};
+      return {actor: unit, action: snapshot, executionId, targetId: target.config.id,
+        source: 'skill', autoTargetOnStart: snapshot.auto && snapshot.kind === 'damage'};
     }
 
     completeCast(unit) {
@@ -1294,55 +1396,348 @@
       return {actor: unit, action, executionId: cast.executionId, targetId: target.config.id, source: 'skill'};
     }
 
-    tick(delta) {
-      if (this.status !== 'running' || this.status === 'finished') return;
-      const dt = Math.max(0, finite(delta));
-      this.time = round(this.time + dt, 6);
-      const descriptors = [];
-      const ordered = [...this.units].sort((a, b) => a.config.team.localeCompare(b.config.team) || stableUnitSort(a, b));
+    resolveBasicSegments(actor, executionId) {
+      const configured = Array.isArray(actor.config.basicSegments) && actor.config.basicSegments.length
+        ? actor.config.basicSegments : [{power: 1, markerId: ''}];
+      const activeHand = this.primaryBasicHand(actor)?.hand;
+      const segCfg = activeHand?.attackSegments;
+      if (!segCfg || !Equipment?.rollAttackSegments) return clone(configured);
+      const rolledCount = Equipment.rollAttackSegments(segCfg, () => randomFromKey(this.seed, `${executionId || actor.config.id}|attack_segments`));
+      return Array.from({length: rolledCount}, (_, idx) => {
+        const source = configured[idx % configured.length];
+        return {
+          power: nonNegative(source?.power, 1),
+          markerId: String(source?.markerId || ''),
+          ...(source?.clipId ? {clipId: String(source.clipId)} : {})
+        };
+      });
+    }
 
-      for (const unit of ordered) {
-        if (unit.runtime.state !== 'standing') continue;
-        const completedCast = this.completeCast(unit);
-        if (completedCast) descriptors.push(completedCast);
-        if (!unit.runtime.cast) {
-          const autoAction = this.chooseAutoAction(unit);
-          if (autoAction) {
-            const descriptor = this.beginAction(unit, autoAction);
-            if (descriptor) descriptors.push(descriptor);
-          }
-        }
-        if (!this.canBasicAttack(unit)) continue;
-        unit.runtime.mainProgress += dt / this.intervalFor(unit, 'main');
-        if (unit.config.offHand.enabled) unit.runtime.offProgress += dt / this.intervalFor(unit, 'off');
-        if (unit.runtime.mainProgress >= 1 - 1e-9) {
-          unit.runtime.mainProgress = Math.max(0, unit.runtime.mainProgress - 1);
-          const action = this.basicAction(unit, 'main');
-          const target = this.selectTarget(unit, action);
-          if (target) descriptors.push({actor: unit, action, targetId: target.config.id, source: 'basic_main', hand: 'main'});
-          else this.emit({type: 'no_target', actorId: unit.config.id, actionId: action.id, source: 'basic_main', hand: 'main', reason: 'no_legal_target', message: `${unit.config.name}的主攻手普攻没有合法目标，攻击落空`});
-          this.tryEnergyReturn(unit, Boolean(target));
-        }
-        if (unit.config.offHand.enabled && unit.runtime.offProgress >= 1 - 1e-9) {
-          unit.runtime.offProgress = Math.max(0, unit.runtime.offProgress - 1);
-          const action = this.basicAction(unit, 'off');
-          const target = this.selectTarget(unit, action);
-          if (target) descriptors.push({actor: unit, action, targetId: target.config.id, source: 'basic_off', hand: 'off'});
-          else this.emit({type: 'no_target', actorId: unit.config.id, actionId: action.id, source: 'basic_off', hand: 'off', reason: 'no_legal_target', message: `${unit.config.name}的副攻手普攻没有合法目标，攻击落空`});
+    presentationPlan(descriptor) {
+      const basic = descriptor.source === 'basic_main';
+      const segments = basic ? this.resolveBasicSegments(descriptor.actor, descriptor.executionId) : [{power: 1, markerId: ''}];
+      const fallbackMs = typeof this.options.presentationPlanner === 'function' ? 600 : 0;
+      const intervalMs = basic ? Math.max(1, Math.round(this.intervalFor(descriptor.actor) * 1000)) : null;
+      let supplied = null;
+      if (typeof this.options.presentationPlanner === 'function') {
+        try {
+          supplied = this.options.presentationPlanner({
+            actor: descriptor.actor, action: descriptor.action, source: descriptor.source,
+            hand: descriptor.hand || '', targetId: descriptor.targetId, segments: clone(segments),
+            ...(intervalMs !== null ? {intervalMs} : {})
+          });
+        } catch (error) {
+          this.emit({type: 'warning', actorId: descriptor.actor.config.id,
+            message: `动作演出配置读取失败，改用${fallbackMs}毫秒保底窗口：${error.message}`});
         }
       }
-      if (descriptors.length) this.resolveBatch(descriptors);
+      const attackDurationMs = clamp(Math.round(nonNegative(
+        supplied?.attackDurationMs, nonNegative(supplied?.durationMs, fallbackMs)
+      )), 0, MAX_PRESENTATION_MS);
+      const suppliedImpacts = Array.isArray(supplied?.impacts) ? supplied.impacts : [];
+      const impacts = segments.map((segment, index) => {
+        const found = suppliedImpacts.find(item => Number(item?.segmentIndex) === index);
+        return {
+          segmentIndex: index,
+          atMs: clamp(Math.round(nonNegative(found?.atMs, attackDurationMs * (index + 1) / (segments.length + 1))), 0, attackDurationMs),
+          markerId: String(found?.markerId || segment.markerId || ''),
+          clipId: String(found?.clipId || supplied?.clipId || ''),
+          hitRegion: ['head', 'torso', 'lower'].includes(found?.hitRegion) ? found.hitRegion : ''
+        };
+      }).sort((a, b) => a.atMs - b.atMs || a.segmentIndex - b.segmentIndex);
+      const reactionDurationsByTarget = {};
+      for (const [id, durations] of Object.entries(supplied?.reactionDurationsByTarget || {})) {
+        reactionDurationsByTarget[id] = Object.fromEntries(['hit', 'dodge', 'parry'].map(role => [role,
+          clamp(Math.round(nonNegative(durations?.[role])), 0, MAX_PRESENTATION_MS)]));
+      }
+      const effectClips = (Array.isArray(supplied?.effectClips) ? supplied.effectClips : [])
+        .filter(item => item && typeof item.id === 'string' && item.id)
+        .map(item => ({
+          id: item.id,
+          startAtMs: clamp(Math.round(nonNegative(item.startAtMs)), 0, attackDurationMs),
+          durationMs: clamp(Math.round(nonNegative(item.durationMs)), 1, MAX_PRESENTATION_MS),
+          markerId: String(item.markerId || ''),
+          outcome: ['hit', 'dodge', 'parry'].includes(item.outcome) ? item.outcome : 'always'
+        })).sort((a, b) => a.startAtMs - b.startAtMs);
+      return {attackDurationMs, impacts, segments, reactionDurationsByTarget, effectClips,
+        clipId: impacts[0]?.clipId || String(supplied?.clipId || '')};
+    }
+
+    startQueuedAction() {
+      while (this.pendingActions.length && this.status === 'running') {
+        const descriptor = this.pendingActions.shift();
+        const actor = descriptor.actor;
+        if (this.getUnit(actor.config.id) !== actor || actor.runtime.state !== 'standing' || actor.config.stunned) {
+          if (descriptor.source === 'basic_main') actor.runtime.mainProgress = 0;
+          continue;
+        }
+        const basic = descriptor.source === 'basic_main';
+        const reselectTarget = basic || descriptor.autoTargetOnStart;
+        const target = reselectTarget ? this.selectTarget(actor, descriptor.action) : this.getUnit(descriptor.targetId);
+        if (!target || !this.actionCanTarget(actor, target, descriptor.action)) {
+          if (basic) {
+            actor.runtime.mainProgress = 0;
+            this.emit({type: 'no_target', actorId: actor.config.id, actionId: descriptor.action.id,
+              source: descriptor.source, hand: descriptor.hand,
+              reason: 'no_legal_target', message: `${actor.config.name}的普攻没有合法目标，攻击落空`});
+          } else {
+            this.emit({type: 'action_failed', actorId: actor.config.id, targetId: descriptor.targetId,
+              actionId: descriptor.action.id, actionName: descriptor.action.name,
+              executionId: descriptor.executionId, source: descriptor.source,
+              reason: 'target_invalidated', message: `${actor.config.name}的${descriptor.action.name}在行动前失去合法目标`});
+          }
+          continue;
+        }
+        if (reselectTarget) descriptor.targetId = target.config.id;
+        if (descriptor.source === 'basic_main') actor.runtime.mainProgress = 0;
+        actor.runtime.actionOrdinal += 1;
+        descriptor.ordinal = actor.runtime.actionOrdinal;
+        descriptor.executionId ||= `${actor.config.id}|${descriptor.source}|${descriptor.ordinal}`;
+        const plan = this.presentationPlan(descriptor);
+        this.currentAction = {
+          descriptor, plan, elapsedMs: 0, attackElapsedMs: 0, totalReactionMs: 0,
+          reactionElapsedMs: 0, reactionDurationMs: 0, phase: 'attack', nextImpact: 0,
+          effectInstances: [], effectOutcomes: new Map(),
+          pendingDowned: new Set(), pendingDeaths: new Set(), dyingHitTargets: new Set()
+        };
+        this.emit({type: 'action_start', executionId: descriptor.executionId,
+          actorId: actor.config.id, targetId: descriptor.targetId, actionId: descriptor.action.id,
+          actionName: descriptor.action.name, source: descriptor.source, hand: descriptor.hand || '',
+          durationMs: plan.attackDurationMs, attackDurationMs: plan.attackDurationMs,
+          clipId: plan.clipId, segmentCount: plan.segments.length,
+          ...(descriptor.source === 'basic_main' ? {segments: clone(plan.segments)} : {}),
+          message: `${actor.config.name}开始${descriptor.action.name}`});
+        this.advanceCurrentAction(0);
+        return true;
+      }
+      return false;
+    }
+
+    resolveCurrentImpact(impact) {
+      const current = this.currentAction;
+      if (!current) return;
+      const {descriptor, plan} = current;
+      const segment = plan.segments[impact.segmentIndex];
+      const segmentDescriptor = {
+        ...descriptor,
+        action: descriptor.source === 'basic_main'
+          ? {...descriptor.action, power: descriptor.action.power * segment.power}
+          : descriptor.action,
+        segmentIndex: impact.segmentIndex,
+        segmentCount: plan.segments.length,
+        impactAtMs: current.elapsedMs,
+        clipId: impact.clipId,
+        markerId: impact.markerId,
+        hitRegion: impact.hitRegion,
+        deferTerminal: descriptor.source === 'basic_main' || plan.segments.length > 1,
+        dyingHitTargets: current.dyingHitTargets
+      };
+      const results = this.resolveBatch([segmentDescriptor]) || [];
+      for (const result of results) {
+        if (result.type !== 'damage') continue;
+        const role = !result.hit.success ? 'dodge' : result.parry.success ? 'parry' : 'hit';
+        if (impact.markerId) {
+          const outcomes = current.effectOutcomes.get(impact.markerId) || new Map();
+          outcomes.set(result.targetId, role);
+          current.effectOutcomes.set(impact.markerId, outcomes);
+        }
+      }
+    }
+
+    activateCurrentEffects() {
+      const current = this.currentAction;
+      if (!current) return;
+      for (const effect of current.plan.effectClips) {
+        if (effect.started || effect.startAtMs > current.attackElapsedMs + 1e-7) continue;
+        if (effect.outcome === 'always') {
+          effect.started = true;
+          current.effectInstances.push({id:effect.id, targetId:current.descriptor.targetId,
+            startedElapsedMs:current.elapsedMs, durationMs:effect.durationMs});
+          continue;
+        }
+        const outcomes = current.effectOutcomes.get(effect.markerId);
+        if (!outcomes) continue;
+        effect.started = true;
+        for (const [targetId, role] of outcomes) if (role === effect.outcome) {
+          current.effectInstances.push({id:effect.id, targetId,
+            startedElapsedMs:current.elapsedMs, durationMs:effect.durationMs});
+        }
+      }
+    }
+
+    remainingCurrentEffectsMs() {
+      const current = this.currentAction;
+      if (!current) return 0;
+      return current.effectInstances.reduce((remaining, effect) => Math.max(remaining,
+        effect.durationMs - (current.elapsedMs - effect.startedElapsedMs)), 0);
+    }
+
+    finishCurrentAction() {
+      const current = this.currentAction;
+      if (!current) return;
+      const {descriptor, plan} = current;
+      for (const id of current.pendingDowned) {
+        const unit = this.getUnit(id);
+        if (!unit || unit.runtime.state !== 'standing' || unit.runtime.hp > 1) continue;
+        unit.runtime.state = 'downed';
+        unit.runtime.mainProgress = 0;
+        if (unit.runtime.cast) {
+          unit.runtime.reservedMp = Math.max(0, unit.runtime.reservedMp - unit.runtime.cast.action.mpCost);
+          unit.runtime.cast = null;
+        }
+        this.emit({type: 'downed', targetId: id, executionId: descriptor.executionId,
+          message: `${unit.config.name}气血降至1，进入倒地`});
+      }
+      for (const id of current.pendingDeaths) {
+        const unit = this.getUnit(id);
+        if (!unit || unit.runtime.state !== 'downed' || unit.runtime.dyingHits < 3) continue;
+        unit.runtime.state = 'dead';
+        unit.runtime.shield = 0;
+        this.emit({type: 'death', targetId: id, executionId: descriptor.executionId,
+          message: `${unit.config.name}承受三次濒死打击，已经死亡`});
+      }
+      if (descriptor.source === 'basic_main') this.tryEnergyReturn(descriptor.actor, true);
+      this.currentAction = null;
+      this.emit({type: 'action_complete', executionId: descriptor.executionId,
+        actorId: descriptor.actor.config.id, targetId: descriptor.targetId,
+        actionId: descriptor.action.id, source: descriptor.source, hand: descriptor.hand || '',
+        durationMs: plan.attackDurationMs,
+        attackDurationMs: plan.attackDurationMs, clipId: plan.clipId,
+        message: `${descriptor.actor.config.name}完成${descriptor.action.name}`});
       this.checkEnd();
+      if (this.status === 'finished') this.pendingActions.length = 0;
+    }
+
+    advanceCurrentAction(seconds) {
+      const current = this.currentAction;
+      if (!current) return 0;
+      let budgetMs = Math.max(0, finite(seconds)) * 1000;
+      let consumedMs = 0;
+      while (this.currentAction === current) {
+        const impact = current.plan.impacts[current.nextImpact];
+        if (impact && impact.atMs <= current.attackElapsedMs + 1e-7) {
+          current.nextImpact += 1;
+          this.resolveCurrentImpact(impact);
+          this.activateCurrentEffects();
+          continue;
+        }
+        this.activateCurrentEffects();
+        if (current.attackElapsedMs >= current.plan.attackDurationMs - 1e-7) {
+          this.finishCurrentAction();
+          break;
+        }
+        if (budgetMs <= 1e-9) break;
+        const nextEffectStart = current.plan.effectClips.reduce((next, effect) =>
+          !effect.started && effect.startAtMs > current.attackElapsedMs + 1e-7
+            ? Math.min(next, effect.startAtMs) : next, Infinity);
+        const boundary = Math.min(current.plan.attackDurationMs, impact?.atMs ?? Infinity, nextEffectStart);
+        const step = Math.min(budgetMs, boundary - current.attackElapsedMs);
+        current.attackElapsedMs = round(current.attackElapsedMs + step, 6);
+        current.elapsedMs = round(current.elapsedMs + step, 6);
+        budgetMs -= step;
+        consumedMs += step;
+      }
+      return consumedMs / 1000;
+    }
+
+    tick(delta) {
+      if (this.status !== 'running' || this.status === 'finished') return;
+      let remaining = Math.max(0, finite(delta));
+      let inspectBoundary = remaining > 1e-9;
+      while ((remaining > 1e-9 || this.pendingActions.length || inspectBoundary) && this.status === 'running') {
+        if (this.currentAction) {
+          const consumed = this.advanceCurrentAction(remaining);
+          remaining = Math.max(0, remaining - consumed);
+          if (this.currentAction || (remaining <= 1e-9 && !this.pendingActions.length)) break;
+          inspectBoundary = true;
+          continue;
+        }
+        if (this.pendingActions.length) {
+          this.startQueuedAction();
+          inspectBoundary = true;
+          continue;
+        }
+        if (this.checkEnd()) break;
+        if (inspectBoundary) {
+          inspectBoundary = false;
+          const descriptors = [];
+          for (const unit of this.units) {
+            if (unit.runtime.state !== 'standing') continue;
+            const completedCast = this.completeCast(unit);
+            if (completedCast) descriptors.push(completedCast);
+            if (!unit.runtime.cast) {
+              const autoAction = this.chooseAutoAction(unit);
+              if (autoAction) {
+                const actionDescriptor = this.beginAction(unit, autoAction);
+                if (actionDescriptor) descriptors.push(actionDescriptor);
+              }
+            }
+            if (!this.canBasicAttack(unit) || unit.runtime.mainProgress < 1 - 1e-9) continue;
+            const {slot} = this.primaryBasicHand(unit);
+            const action = this.basicAction(unit);
+            const target = this.selectTarget(unit, action);
+            if (target) descriptors.push({actor: unit, action, targetId: target.config.id, source: 'basic_main', hand: slot});
+            else {
+              unit.runtime.mainProgress = 0;
+              this.emit({type: 'no_target', actorId: unit.config.id, actionId: action.id,
+                source: 'basic_main', hand: slot, reason: 'no_legal_target',
+                message: `${unit.config.name}的普攻没有合法目标，攻击落空`});
+            }
+          }
+          if (descriptors.length) {
+            const instantMs = Math.round(this.time * 1000);
+            descriptors.sort((a, b) => {
+              const phase = Number(b.source === 'skill') - Number(a.source === 'skill');
+              if (phase) return phase;
+              const rollA = randomFromKey(this.seed, `${instantMs}|${a.actor.config.id}|${a.source}`);
+              const rollB = randomFromKey(this.seed, `${instantMs}|${b.actor.config.id}|${b.source}`);
+              return rollA - rollB || a.actor.config.id.localeCompare(b.actor.config.id);
+            });
+            this.pendingActions.push(...descriptors);
+            continue;
+          }
+        }
+        if (remaining <= 1e-9) break;
+        const activeBasics = this.units.filter(unit => this.canBasicAttack(unit));
+        const untilBasic = activeBasics.reduce((soonest, unit) => Math.min(soonest,
+          Math.max(0, (1 - unit.runtime.mainProgress) * this.intervalFor(unit))), Infinity);
+        const untilCast = this.units.reduce((soonest, unit) => Math.min(soonest,
+          unit.runtime.cast ? Math.max(0, unit.runtime.cast.endTime - this.time) : Infinity), Infinity);
+        const untilSkill = this.units.reduce((soonest, unit) => {
+          if (!this.canUseSkills(unit) || unit.runtime.cast) return soonest;
+          for (const action of unit.config.actions) {
+            if (!action.enabled || !action.auto || this.availableMp(unit) < action.mpCost
+              || !this.autoActionHasTarget(unit, action)) continue;
+            const readyAt = Math.max(unit.runtime.gcdEnd, unit.runtime.recoveryEnd,
+              unit.runtime.actionStates[action.id]?.readyAt || 0);
+            if (readyAt > this.time + 1e-9) soonest = Math.min(soonest, readyAt - this.time);
+          }
+          return soonest;
+        }, Infinity);
+        const step = Math.min(remaining, untilBasic, untilCast, untilSkill,
+          Math.max(0, this.formula.maxDuration - this.time));
+        if (step <= 1e-9) break;
+        this.time = round(this.time + step, 9);
+        activeBasics.forEach(unit => {
+          const progress = unit.runtime.mainProgress + step / this.intervalFor(unit);
+          unit.runtime.mainProgress = progress >= 1 - 1e-9 ? 1 : progress;
+        });
+        remaining = Math.max(0, remaining - step);
+        inspectBoundary = true;
+        this.checkEnd();
+      }
     }
 
     tryEnergyReturn(unit, hadTarget) {
-      if (!hadTarget || unit.config.maxMp <= 0) return;
-      const chance = clamp(this.formula.energyReturnChance + unit.config.energyReturnChanceBonus, 0, 1);
-      const ratio = Math.max(0, this.formula.energyReturnRatio + unit.config.energyReturnRatioBonus);
-      const ordinal = unit.runtime.actionOrdinal + 1;
+      const eff = effectiveConfig(unit);
+      const unitMaxMp = eff.maxMp;
+      if (!hadTarget || unitMaxMp <= 0) return;
+      const chance = clamp(this.formula.energyReturnChance + finite(eff.energyReturnChanceBonus), 0, 1);
+      const ratio = Math.max(0, this.formula.energyReturnRatio + finite(eff.energyReturnRatioBonus));
+      const ordinal = unit.runtime.actionOrdinal;
       const roll = randomFromKey(this.seed, `${unit.config.id}|${ordinal}|energy`);
       if (roll >= chance) return;
-      const amount = Math.min(unit.config.maxMp - unit.runtime.mp, unit.config.maxMp * ratio);
+      const amount = Math.min(unitMaxMp - unit.runtime.mp, unitMaxMp * ratio);
       if (amount <= 0) return;
       unit.runtime.mp += amount;
       unit.runtime.stats.mpGained += amount;
@@ -1350,6 +1745,24 @@
     }
 
     resolveBatch(descriptors) {
+      // Keep the legacy entry point, but never resolve multiple actors from a
+      // shared HP snapshot. Each descriptor observes the preceding outcome.
+      if (descriptors.length > 1) {
+        const instantMs = Math.round(this.time * 1000);
+        const ordered = [...descriptors].sort((a, b) => {
+          const phase = Number(b.source === 'skill') - Number(a.source === 'skill');
+          if (phase) return phase;
+          const rollA = randomFromKey(this.seed, `${instantMs}|${a.actor.config.id}|${a.source}`);
+          const rollB = randomFromKey(this.seed, `${instantMs}|${b.actor.config.id}|${b.source}`);
+          return rollA - rollB || a.actor.config.id.localeCompare(b.actor.config.id);
+        });
+        for (const descriptor of ordered) {
+          if (!this.standingUnits('ally').length || !this.standingUnits('enemy').length) break;
+          this.resolveBatch([descriptor]);
+          if (this.status === 'running' && this.checkEnd()) break;
+        }
+        return;
+      }
       const batchSnapshot = new Map(this.units.map(unit => [unit.config.id, {
         hp: unit.runtime.hp,
         shield: unit.runtime.shield,
@@ -1369,8 +1782,8 @@
       for (const descriptor of descriptors) {
         const actor = descriptor.actor;
         if (batchSnapshot.get(actor.config.id)?.state !== 'standing') continue;
-        actor.runtime.actionOrdinal += 1;
-        const ordinal = actor.runtime.actionOrdinal;
+        if (!Number.isInteger(descriptor.ordinal)) actor.runtime.actionOrdinal += 1;
+        const ordinal = Number.isInteger(descriptor.ordinal) ? descriptor.ordinal : actor.runtime.actionOrdinal;
         const primary = this.getUnit(descriptor.targetId);
         if (!primary || !this.actionCanTarget(actor, primary, descriptor.action)) {
           this.emit({
@@ -1385,9 +1798,8 @@
         }
         actor.runtime.lastTargetId = primary.config.id;
         if (descriptor.source === 'basic_main') actor.runtime.lastMainTargetId = primary.config.id;
-        else if (descriptor.source === 'basic_off') actor.runtime.lastOffTargetId = primary.config.id;
         else actor.runtime.lastSkillTargetId = primary.config.id;
-        const eventKey = `${actor.config.id}|${ordinal}|${descriptor.action.id}`;
+        const eventKey = `${actor.config.id}|${ordinal}|${descriptor.action.id}|${descriptor.segmentIndex ?? 0}`;
         const targets = this.areaTargets(actor, primary, descriptor.action, eventKey);
         const executionId = descriptor.executionId || eventKey;
         const targetIds = targets.map(target => target.config.id);
@@ -1400,6 +1812,12 @@
             targetIndex,
             targetCount: targets.length,
             isPrimary: target.config.id === primary.config.id,
+            segmentIndex: descriptor.segmentIndex ?? 0,
+            segmentCount: descriptor.segmentCount ?? 1,
+            impactAtMs: descriptor.impactAtMs ?? 0,
+            clipId: descriptor.clipId || '',
+            markerId: descriptor.markerId || '',
+            hitRegion: ['head', 'torso', 'lower'].includes(descriptor.hitRegion) ? descriptor.hitRegion : '',
             source: descriptor.source,
             hand: descriptor.hand || '',
             presetId: descriptor.action.presetId || '',
@@ -1426,12 +1844,19 @@
             if (result.parry.success) actor.runtime.stats.parries += 1;
             const availableShield = scratchShield.get(target.config.id) || 0;
             const absorbed = Math.min(availableShield, result.damage.beforeShield);
-            const hpDamage = Math.max(0, result.damage.beforeShield - absorbed);
+            const rawHpDamage = Math.max(0, result.damage.beforeShield - absorbed);
+            const hpDamage = Math.min(rawHpDamage,
+              Math.max(0, (batchSnapshot.get(target.config.id)?.hp ?? target.runtime.hp) - 1));
             scratchShield.set(target.config.id, availableShield - absorbed);
             result.damage.shieldAbsorbed = absorbed;
             result.damage.hpDamage = hpDamage;
             aggregate.get(target.config.id).damage += hpDamage;
-            if (batchSnapshot.get(target.config.id)?.state === 'downed') aggregate.get(target.config.id).dyingHits += 1;
+            if (batchSnapshot.get(target.config.id)?.state === 'downed' && result.damage.beforeShield > 0
+              && (!descriptor.dyingHitTargets || !descriptor.dyingHitTargets.has(target.config.id))) {
+              aggregate.get(target.config.id).dyingHits += 1;
+              descriptor.dyingHitTargets?.add(target.config.id);
+              result.dyingHit = true;
+            }
             actor.runtime.stats.damageDealt += hpDamage;
             target.runtime.stats.damageTaken += hpDamage;
             target.runtime.stats.shieldAbsorbed += absorbed;
@@ -1439,8 +1864,10 @@
             actor.runtime.stats.parryPrevented += result.damage.parryPrevented;
             results.push(result);
           } else if (descriptor.action.kind === 'heal') {
-            const base = descriptor.action.fixedValue + target.config.maxHp * descriptor.action.percentMax + actor.config.internalAttack * descriptor.action.power;
-            const amount = Math.max(0, base * actor.config.outgoingHealingMultiplier * target.config.incomingHealingMultiplier * targetMultiplier);
+            const effActor = effectiveConfig(actor);
+            const effTarget = effectiveConfig(target);
+            const base = descriptor.action.fixedValue + effTarget.maxHp * descriptor.action.percentMax + effActor.internalAttack * descriptor.action.power;
+            const amount = Math.max(0, base * nonNegative(effActor.outgoingHealingMultiplier, 1) * nonNegative(effTarget.incomingHealingMultiplier, 1) * targetMultiplier);
             aggregate.get(target.config.id).healing += amount;
             actor.runtime.stats.healingDone += amount;
             results.push({
@@ -1449,8 +1876,8 @@
               amount, effectiveAmount: 0, rescue: descriptor.action.rescue, ...resultContext
             });
           } else {
-            const cap = target.config.maxHp * this.formula.shieldMaxHpMultiplier;
-            const base = descriptor.action.fixedValue + target.config.maxHp * descriptor.action.percentMax + actor.config.internalAttack * descriptor.action.power;
+            const cap = effectiveConfig(target).maxHp * this.formula.shieldMaxHpMultiplier;
+            const base = descriptor.action.fixedValue + effectiveConfig(target).maxHp * descriptor.action.percentMax + effectiveConfig(actor).internalAttack * descriptor.action.power;
             const amount = Math.max(0, Math.min(base * targetMultiplier, cap));
             aggregate.get(target.config.id).shield += amount;
             results.push({
@@ -1467,6 +1894,7 @@
         if (!delta) continue;
         unit.runtime.shield = scratchShield.get(unit.config.id) || 0;
         const startHp = batchSnapshot.get(unit.config.id)?.hp ?? unit.runtime.hp;
+        const unitMaxHp = effectiveConfig(unit).maxHp;
         if (unit.runtime.state === 'downed') {
           unit.runtime.dyingHits += delta.dyingHits;
           unit.runtime.stats.dyingHits += delta.dyingHits;
@@ -1474,7 +1902,7 @@
             const rescueResult = results.find(result => result.type === 'heal' && result.targetId === unit.config.id && result.rescue);
             if (rescueResult) {
               unit.runtime.state = 'standing';
-              unit.runtime.hp = clamp(1 + delta.healing, 1, unit.config.maxHp);
+              unit.runtime.hp = clamp(1 + delta.healing, 1, unitMaxHp);
               unit.runtime.dyingHits = 0;
               unit.runtime.stats.healingTaken += unit.runtime.hp - 1;
               unit.runtime.stats.effectiveHealingReceived += unit.runtime.hp - 1;
@@ -1482,18 +1910,21 @@
           }
         } else {
           const beforeCap = startHp - delta.damage + delta.healing;
-          unit.runtime.hp = clamp(beforeCap, 1, unit.config.maxHp);
+          unit.runtime.hp = clamp(beforeCap, 1, unitMaxHp);
           const effectiveHealing = Math.max(0, unit.runtime.hp - Math.max(1, startHp - delta.damage));
           unit.runtime.stats.healingTaken += delta.healing;
           unit.runtime.stats.effectiveHealingReceived += effectiveHealing;
           if (beforeCap <= 1 && unit.runtime.state === 'standing') {
-            unit.runtime.state = 'downed';
             unit.runtime.hp = 1;
-            unit.runtime.mainProgress = 0;
-            unit.runtime.offProgress = 0;
-            if (unit.runtime.cast) {
-              unit.runtime.reservedMp = Math.max(0, unit.runtime.reservedMp - unit.runtime.cast.action.mpCost);
-              unit.runtime.cast = null;
+            if (descriptors[0]?.deferTerminal && this.currentAction) {
+              this.currentAction.pendingDowned.add(unit.config.id);
+            } else {
+              unit.runtime.state = 'downed';
+              unit.runtime.mainProgress = 0;
+              if (unit.runtime.cast) {
+                unit.runtime.reservedMp = Math.max(0, unit.runtime.reservedMp - unit.runtime.cast.action.mpCost);
+                unit.runtime.cast = null;
+              }
             }
           }
         }
@@ -1509,7 +1940,7 @@
             if (healer) healer.runtime.stats.effectiveHealing += result.effectiveAmount;
           });
         }
-        const cap = unit.config.maxHp * this.formula.shieldMaxHpMultiplier;
+        const cap = unitMaxHp * this.formula.shieldMaxHpMultiplier;
         const shieldResults = results.filter(result => result.type === 'shield' && result.targetId === unit.config.id);
         const rawShieldTotal = shieldResults.reduce((sum, result) => sum + result.amount, 0);
         const effectiveShield = Math.max(0, Math.min(rawShieldTotal, cap - unit.runtime.shield));
@@ -1524,13 +1955,18 @@
       for (const result of results) this.emitResult(result);
       for (const unit of this.units) {
         if (unit.runtime.state === 'downed' && unit.runtime.dyingHits >= 3) {
-          unit.runtime.state = 'dead';
-          unit.runtime.shield = 0;
-          this.emit({type: 'death', targetId: unit.config.id, message: `${unit.config.name}承受三次濒死打击，已经死亡`});
+          if (descriptors[0]?.deferTerminal && this.currentAction) {
+            this.currentAction.pendingDeaths.add(unit.config.id);
+          } else {
+            unit.runtime.state = 'dead';
+            unit.runtime.shield = 0;
+            this.emit({type: 'death', targetId: unit.config.id, message: `${unit.config.name}承受三次濒死打击，已经死亡`});
+          }
         } else if (batchSnapshot.get(unit.config.id)?.state === 'standing' && unit.runtime.state === 'downed') {
           this.emit({type: 'downed', targetId: unit.config.id, message: `${unit.config.name}气血降至1，进入倒地`});
         }
       }
+      return results;
     }
 
     calculateDamage(attacker, defender, action, descriptor, targetMultiplier, eventKey) {
@@ -1542,27 +1978,28 @@
       const distance = this.distance(attacker, defender);
       const level = levelFactor(probabilities.levelDiff, this.formula);
       const ratios = normalizeRatios(action.externalRatio, action.internalRatio);
-      const externalTerm = Math.max(0, attacker.config.externalAttack + action.externalPower)
-        / Math.max(0.000001, defender.config.externalDefense + this.formula.externalDefenseConstant);
-      const internalTerm = Math.max(0, attacker.config.internalAttack + action.internalPower)
-        / Math.max(0.000001, defender.config.internalDefense + this.formula.internalDefenseConstant);
+      const aStat = effectiveConfig(attacker);
+      const dStat = effectiveConfig(defender);
+      const externalTerm = Math.max(0, aStat.externalAttack + action.externalPower)
+        / Math.max(0.000001, dStat.externalDefense + this.formula.externalDefenseConstant);
+      const internalTerm = Math.max(0, aStat.internalAttack + action.internalPower)
+        / Math.max(0.000001, dStat.internalDefense + this.formula.internalDefenseConstant);
       const moduleValue = this.formula.profile === 'legacy_exact'
         ? externalTerm + internalTerm
         : externalTerm * ratios.external + internalTerm * ratios.internal;
       const levelBase = this.formula.baseDamage + attacker.config.level * this.formula.baseDamagePerLevel;
-      const handMultiplier = descriptor.hand === 'off'
-        ? Math.min(attacker.config.offhandDamageMultiplier, this.formula.offhandMultiplierMax)
-        : 1;
       const variance = varianceRoll(this.formula, this.seed, `${eventKey}|variance`);
       let beforeCrit = levelBase * moduleValue * level.applied * this.formula.fixedDamageMultiplier
-        * action.power * handMultiplier * targetMultiplier;
+        * action.power * targetMultiplier;
+      const atkOutMult = nonNegative(effectiveConfig(attacker).outgoingDamageMultiplier, 1);
+      const defInMult = nonNegative(effectiveConfig(defender).incomingDamageMultiplier, 1);
       if (!hit.success) {
         return {
           type: 'damage', actorId: attacker.config.id, targetId: defender.config.id,
           actionId: action.id, actionName: action.name, source: descriptor.source,
           distance, protection, probabilities, hit, crit, parry,
           warnings: [...probabilities.warnings, ...(ratios.warned ? ['内外功比例均为0，已按100%外功处理'] : [])],
-          damage: {levelBase, externalTerm, internalTerm, externalRatio: ratios.external, internalRatio: ratios.internal, moduleValue, levelFactorRaw: level.raw, levelFactorApplied: level.applied, fixedMultiplier: this.formula.fixedDamageMultiplier, handMultiplier, actionMultiplier: action.power, targetMultiplier, critMultiplier: 1, parryMultiplier: 1, varianceMultiplier: variance.multiplier, formationMultiplier: protection.multiplier, outgoingMultiplier: attacker.config.outgoingDamageMultiplier, incomingMultiplier: defender.config.incomingDamageMultiplier, beforeShield: 0, shieldAbsorbed: 0, hpDamage: 0, formationPrevented: 0, parryPrevented: 0}
+          damage: {levelBase, externalTerm, internalTerm, externalRatio: ratios.external, internalRatio: ratios.internal, moduleValue, levelFactorRaw: level.raw, levelFactorApplied: level.applied, fixedMultiplier: this.formula.fixedDamageMultiplier, actionMultiplier: action.power, targetMultiplier, critMultiplier: 1, parryMultiplier: 1, varianceMultiplier: variance.multiplier, formationMultiplier: protection.multiplier, outgoingMultiplier: atkOutMult, incomingMultiplier: defInMult, beforeShield: 0, shieldAbsorbed: 0, hpDamage: 0, formationPrevented: 0, parryPrevented: 0}
         };
       }
       if (action.canCrit) Object.assign(crit, rollProbability(probabilities.crit, this.formula, this.seed, `${eventKey}|crit`));
@@ -1575,11 +2012,11 @@
       const afterVariance = afterParry * variance.multiplier;
       const afterFormation = afterVariance * protection.multiplier;
       const formationPrevented = Math.max(0, afterVariance - afterFormation);
-      let beforeShield = afterFormation * attacker.config.outgoingDamageMultiplier * defender.config.incomingDamageMultiplier;
+      let beforeShield = afterFormation * atkOutMult * defInMult;
       if (this.formula.profile === 'legacy_exact') {
         const legacyBeforeVariance = beforeCrit * critMultiplier * parryMultiplier;
         const legacyMinimum = legacyBeforeVariance < 1 ? 1 : legacyBeforeVariance;
-        beforeShield = Math.trunc(legacyMinimum * variance.multiplier * protection.multiplier * attacker.config.outgoingDamageMultiplier * defender.config.incomingDamageMultiplier);
+        beforeShield = Math.trunc(legacyMinimum * variance.multiplier * protection.multiplier * atkOutMult * defInMult);
       } else {
         beforeShield = Math.max(this.formula.minDamage, Math.round(beforeShield));
       }
@@ -1591,10 +2028,10 @@
         damage: {
           levelBase, externalTerm, internalTerm, externalRatio: ratios.external, internalRatio: ratios.internal,
           moduleValue, levelFactorRaw: level.raw, levelFactorApplied: level.applied,
-          fixedMultiplier: this.formula.fixedDamageMultiplier, handMultiplier, actionMultiplier: action.power,
+          fixedMultiplier: this.formula.fixedDamageMultiplier, actionMultiplier: action.power,
           targetMultiplier, critMultiplier, parryMultiplier, varianceMultiplier: variance.multiplier,
-          formationMultiplier: protection.multiplier, outgoingMultiplier: attacker.config.outgoingDamageMultiplier,
-          incomingMultiplier: defender.config.incomingDamageMultiplier, beforeShield, shieldAbsorbed: 0, hpDamage: beforeShield,
+          formationMultiplier: protection.multiplier, outgoingMultiplier: atkOutMult,
+          incomingMultiplier: defInMult, beforeShield, shieldAbsorbed: 0, hpDamage: beforeShield,
           formationPrevented, parryPrevented
         }
       };
@@ -1626,6 +2063,16 @@
       const allyDefeated = this.activeUnits('ally').length === 0 || this.standingUnits('ally').length === 0;
       const enemyDefeated = this.activeUnits('enemy').length === 0 || this.standingUnits('enemy').length === 0;
       if (allyDefeated || enemyDefeated) {
+        for (const team of ['ally', 'enemy']) {
+          if (!(team === 'ally' ? allyDefeated : enemyDefeated)) continue;
+          for (const unit of this.teamUnits(team)) {
+            if (unit.runtime.state !== 'downed') continue;
+            unit.runtime.state = 'dead';
+            unit.runtime.shield = 0;
+            this.emit({type: 'death', targetId: unit.config.id, reason: 'team_defeated',
+              message: `${unit.config.name}所属阵营全员失去战斗能力，已经死亡`});
+          }
+        }
         if (allyDefeated && enemyDefeated) this.finish('draw', '双方同时失去战斗能力');
         else if (enemyDefeated) this.finish('ally', '敌方全员失去战斗能力');
         else this.finish('enemy', '我方全员失去战斗能力');
@@ -1692,7 +2139,21 @@
       if (!unit) throw new Error('未找到要修改的单位');
       const wasBlocked = unit.config.stunned || unit.config.basicBlocked;
       const wasStunned = unit.config.stunned;
-      const next = normalizeUnit({...unit.config, ...clone(patch)}, 0);
+      const merged = {...unit.config, ...clone(patch)};
+      if (patch.paperdoll && typeof patch.paperdoll === 'object') {
+        merged.paperdoll = {...unit.config.paperdoll, ...patch.paperdoll};
+      }
+      if (patch.nativeStats && typeof patch.nativeStats === 'object') {
+        merged.nativeStats = {...unit.config.nativeStats, ...patch.nativeStats};
+      }
+      if (patch.equipped && patch.basicAttackOverride === undefined) {
+        const prevMain = String(unit.config.equipped?.mainWeapon || '');
+        const prevOff = String(unit.config.equipped?.offWeapon || '');
+        const nextMain = String(patch.equipped?.mainWeapon || '');
+        const nextOff = String(patch.equipped?.offWeapon || '');
+        if (prevMain !== nextMain || prevOff !== nextOff) merged.basicAttackOverride = null;
+      }
+      const next = normalizeUnit(merged, 0);
       next.id = unit.config.id;
       next.team = unit.config.team;
       next.isSelf = unit.config.isSelf;
@@ -1706,7 +2167,6 @@
       const nowBlocked = next.stunned || next.basicBlocked;
       if (!wasBlocked && nowBlocked) {
         unit.runtime.mainProgress = 0;
-        unit.runtime.offProgress = 0;
       }
       if (!wasStunned && next.stunned && unit.runtime.cast) {
         const interruptedCast = unit.runtime.cast;
@@ -1722,9 +2182,7 @@
           message: `${next.name}因眩晕中断${interrupted.name}，返还预留内力并进入2秒收招`
         });
       }
-      unit.runtime.hp = clamp(unit.runtime.hp, 1, next.maxHp);
-      unit.runtime.mp = clamp(unit.runtime.mp, 0, next.maxMp);
-      unit.runtime.shield = clamp(unit.runtime.shield, 0, next.maxHp * this.formula.shieldMaxHpMultiplier);
+      this.refreshUnitEffective(unit, {syncFullResources: this.time === 0 && this.status === 'setup'});
       next.actions.forEach(action => {
         if (!unit.runtime.actionStates[action.id]) unit.runtime.actionStates[action.id] = {readyAt: this.time};
       });
@@ -1737,9 +2195,11 @@
     setRuntime(id, patch = {}) {
       const unit = this.getUnit(id);
       if (!unit) throw new Error('未找到要修改的单位');
+      const unitMaxHp = effectiveConfig(unit).maxHp;
+      const unitMaxMp = effectiveConfig(unit).maxMp;
       if (patch.state !== undefined && ['standing', 'downed', 'dead', 'escaped'].includes(patch.state)) {
         unit.runtime.state = patch.state;
-        if (patch.state === 'standing') unit.runtime.hp = Math.min(unit.config.maxHp, Math.max(2, unit.runtime.hp));
+        if (patch.state === 'standing') unit.runtime.hp = Math.min(unitMaxHp, Math.max(2, unit.runtime.hp));
         if (patch.state === 'downed') unit.runtime.hp = 1;
         if (patch.state === 'dead') {
           unit.runtime.hp = 1;
@@ -1747,7 +2207,6 @@
         }
         if (patch.state !== 'standing') {
           unit.runtime.mainProgress = 0;
-          unit.runtime.offProgress = 0;
           if (unit.runtime.cast) {
             unit.runtime.reservedMp = Math.max(0, unit.runtime.reservedMp - unit.runtime.cast.action.mpCost);
             unit.runtime.cast = null;
@@ -1755,14 +2214,14 @@
         }
       }
       if (patch.hp !== undefined) {
-        unit.runtime.hp = clamp(patch.hp, 1, unit.config.maxHp);
+        unit.runtime.hp = clamp(patch.hp, 1, unitMaxHp);
         if (patch.state === undefined) {
           if (unit.runtime.hp <= 1 && unit.runtime.state === 'standing') unit.runtime.state = 'downed';
           else if (unit.runtime.hp > 1 && unit.runtime.state === 'downed') unit.runtime.state = 'standing';
         }
       }
-      if (patch.mp !== undefined) unit.runtime.mp = clamp(patch.mp, 0, unit.config.maxMp);
-      if (patch.shield !== undefined) unit.runtime.shield = clamp(patch.shield, 0, unit.config.maxHp * this.formula.shieldMaxHpMultiplier);
+      if (patch.mp !== undefined) unit.runtime.mp = clamp(patch.mp, 0, unitMaxMp);
+      if (patch.shield !== undefined) unit.runtime.shield = clamp(patch.shield, 0, unitMaxHp * this.formula.shieldMaxHpMultiplier);
       if (patch.dyingHits !== undefined) unit.runtime.dyingHits = clamp(Math.round(patch.dyingHits), 0, 3);
       if (unit.runtime.state === 'downed' && unit.runtime.dyingHits >= 3) {
         unit.runtime.state = 'dead';
@@ -1786,6 +2245,7 @@
       if (config.team === 'ally' && !this.scenario.allowAllyOverflow && this.teamUnits('ally').length >= 5) throw new Error('正式我方编队最多5人');
       if (this.teamUnits(config.team).length >= 9) throw new Error('九宫格最多同时容纳9个活跃单位');
       const unit = {config, runtime: createRuntime(config)};
+      this.refreshUnitEffective(unit, {syncFullResources: true});
       this.units.push(unit);
       this.scenario.units = this.units.map(item => clone(item.config));
       this.commandLog.push({kind: 'SPAWN_UNIT', at: this.time, unit: clone(config)});
@@ -1826,7 +2286,7 @@
         position: unit.config.position,
         state: unit.runtime.state,
         hp: round(unit.runtime.hp),
-        maxHp: unit.config.maxHp,
+        maxHp: effectiveConfig(unit).maxHp,
         mp: round(unit.runtime.mp),
         shield: round(unit.runtime.shield),
         dyingHits: unit.runtime.dyingHits,
@@ -1855,6 +2315,27 @@
       };
     }
 
+    getPresentation() {
+      return this.currentAction ? {
+        executionId: this.currentAction.descriptor.executionId,
+        actorId: this.currentAction.descriptor.actor.config.id,
+        targetId: this.currentAction.descriptor.targetId,
+        actionId: this.currentAction.descriptor.action.id,
+        source: this.currentAction.descriptor.source,
+        clipId: this.currentAction.plan.clipId,
+        durationMs: this.currentAction.plan.attackDurationMs,
+        attackDurationMs: this.currentAction.plan.attackDurationMs,
+        elapsedMs: this.currentAction.elapsedMs,
+        attackElapsedMs: this.currentAction.attackElapsedMs,
+        phase: this.currentAction.phase,
+        reactionElapsedMs: this.currentAction.reactionElapsedMs,
+        reactionDurationMs: this.currentAction.reactionDurationMs,
+        resolvedSegments: this.currentAction.nextImpact,
+        segmentCount: this.currentAction.plan.segments.length,
+        ...(this.currentAction.plan.effectClips.length ? {effectInstances:this.currentAction.effectInstances.map(effect => ({...effect}))} : {})
+      } : null;
+    }
+
     getSnapshot() {
       return {
         status: this.status,
@@ -1864,6 +2345,8 @@
         seed: this.seed,
         formula: clone(this.formula),
         scenario: clone(this.scenario),
+        presentation: this.getPresentation(),
+        pendingActionCount: this.pendingActions.length,
         units: this.units.map(unit => ({config: clone(unit.config), runtime: clone(unit.runtime)})),
         summary: this.getSummary(),
         events: clone(this.events),
@@ -1938,7 +2421,6 @@
     formationDisplayPositions,
     WEAPON_PRESETS,
     WEAPON_TYPE_LABELS,
-    WEAPON_LIBRARY,
     MARTIAL_TYPE_LABELS,
     MARTIAL_ROOT_LABELS,
     MARTIAL_LIBRARY,

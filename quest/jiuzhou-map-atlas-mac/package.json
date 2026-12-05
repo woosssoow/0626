@@ -1,6 +1,6 @@
 {
   "name": "jiuzhou-map-atlas",
-  "version": "6.25.0",
+  "version": "6.90.0",
   "description": "MUD 策划工具（Mac 版）",
   "main": "main.js",
   "scripts": {
@@ -13,14 +13,52 @@
     "productName": "MUD 策划工具",
     "files": [
       "main.js",
+      "planning-backup.js",
+      "planning-storage.js",
+      "ai-audit-storage.js",
+      "ai-api-contract.js",
       "preload.js",
       "package.json",
-      "AI_COLLABORATION.md"
+      "AI_COLLABORATION.md",
+      "AI_WORK_CONTEXT.md",
+      "paperdoll2-storage.js"
     ],
     "extraResources": [
       {
+        "from": "assets/currency-copper.svg",
+        "to": "currency-copper.svg"
+      },
+      {
+        "from": "assets/currency-silver.svg",
+        "to": "currency-silver.svg"
+      },
+      {
+        "from": "assets/currency-gold.svg",
+        "to": "currency-gold.svg"
+      },
+      {
+        "from": "assets/character-silhouette-v2.png",
+        "to": "character-silhouette-v2.png"
+      },
+      {
         "from": "assets/jiuzhou-map-atlas.html",
         "to": "jiuzhou-map-atlas.html"
+      },
+      {
+        "from": "assets/combat-client-preview.html",
+        "to": "combat-client-preview.html"
+      },
+      {
+        "from": "assets/combat-equipment.js",
+        "to": "combat-equipment.js"
+      },
+      {
+        "from": "assets/equipment-picker.js",
+        "to": "equipment-picker.js"
+      },
+      {
+        "from": "assets/equipment-picker.css",
+        "to": "equipment-picker.css"
       },
       {
         "from": "assets/combat-engine.js",
@@ -51,6 +89,50 @@
         "to": "combat-simulator.css"
       },
       {
+        "from": "assets/combat-scene-layers.js",
+        "to": "combat-scene-layers.js"
+      },
+      {
+        "from": "assets/combat-scene-layers.css",
+        "to": "combat-scene-layers.css"
+      },
+      {
+        "from": "assets/item-simulator.js",
+        "to": "item-simulator.js"
+      },
+      {
+        "from": "assets/pinyin-pro.js",
+        "to": "pinyin-pro.js"
+      },
+      {
+        "from": "assets/item-simulator.css",
+        "to": "item-simulator.css"
+      },
+      {
+        "from": "assets/formula-simulator.js",
+        "to": "formula-simulator.js"
+      },
+      {
+        "from": "assets/formula-simulator.css",
+        "to": "formula-simulator.css"
+      },
+      {
+        "from": "assets/ai-collaboration.js",
+        "to": "ai-collaboration.js"
+      },
+      {
+        "from": "assets/ai-collaboration.css",
+        "to": "ai-collaboration.css"
+      },
+      {
+        "from": "assets/archive-manager.js",
+        "to": "archive-manager.js"
+      },
+      {
+        "from": "assets/archive-manager.css",
+        "to": "archive-manager.css"
+      },
+      {
         "from": "COMBAT_EFFECTS_SDK.md",
         "to": "COMBAT_EFFECTS_SDK.md"
       },
@@ -61,6 +143,34 @@
       {
         "from": "AI_COLLABORATION.md",
         "to": "AI_COLLABORATION.md"
+      },
+      {
+        "from": "assets/paperdoll2/paperdoll2-core.js",
+        "to": "paperdoll2/paperdoll2-core.js"
+      },
+      {
+        "from": "assets/paperdoll2/paperdoll2-editor.js",
+        "to": "paperdoll2/paperdoll2-editor.js"
+      },
+      {
+        "from": "assets/paperdoll2/paperdoll2-editor.css",
+        "to": "paperdoll2/paperdoll2-editor.css"
+      },
+      {
+        "from": "assets/paperdoll2/paperdoll2-battle.js",
+        "to": "paperdoll2/paperdoll2-battle.js"
+      },
+      {
+        "from": "assets/paperdoll2/paperdoll2-battle.css",
+        "to": "paperdoll2/paperdoll2-battle.css"
+      },
+      {
+        "from": "PAPERDOLL_PRO_ORIGIN_SPEC.md",
+        "to": "PAPERDOLL_PRO_ORIGIN_SPEC.md"
+      },
+      {
+        "from": "PAPERDOLL_PRO_COMBAT_INTEGRATION_SPEC.md",
+        "to": "PAPERDOLL_PRO_COMBAT_INTEGRATION_SPEC.md"
       }
     ],
     "mac": {

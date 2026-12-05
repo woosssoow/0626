@@ -56,12 +56,13 @@
     return hash >>> 0;
   }
 
-  function createScope() {
+  function createScope(initialSpeed = 1) {
     const cleanups = [];
     const animations = new Set();
     const timers = new Set();
     let disposed = false;
     let paused = false;
+    let speed = initialSpeed;
     const now = () => global.performance?.now?.() ?? Date.now();
 
     function track(resource, cleanup) {
@@ -86,7 +87,7 @@
     function armTimer(record) {
       if (disposed || paused || record.cancelled || record.handle) return;
       record.startedAt = now();
-      record.handle = global.setTimeout(() => fireTimer(record), record.remaining);
+      record.handle = global.setTimeout(() => fireTimer(record), record.remaining / speed);
     }
 
     function timeout(callback, delay = 0) {
@@ -116,6 +117,7 @@
       if (!target?.animate || disposed) return null;
       const animation = target.animate(keyframes, {...timing, fill: timing.fill || 'both'});
       animations.add(animation);
+      try { animation.playbackRate = speed; } catch (_) {}
       const cancel = () => {
         animations.delete(animation);
         try { animation.cancel(); } catch (_) {}
@@ -132,7 +134,7 @@
         if (!record.handle) return;
         global.clearTimeout(record.handle);
         record.handle = 0;
-        record.remaining = Math.max(0, record.remaining - (pausedAt - record.startedAt));
+        record.remaining = Math.max(0, record.remaining - (pausedAt - record.startedAt) * speed);
       });
       animations.forEach(animation => {
         try { animation.pause(); } catch (_) {}
@@ -148,6 +150,23 @@
       });
     }
 
+    function setSpeed(value) {
+      const next = Number(value);
+      if (!Number.isFinite(next) || next <= 0 || disposed) return;
+      const changedAt = now();
+      timers.forEach(record => {
+        if (!record.handle) return;
+        global.clearTimeout(record.handle);
+        record.handle = 0;
+        record.remaining = Math.max(0, record.remaining - (changedAt - record.startedAt) * speed);
+      });
+      speed = next;
+      if (!paused) timers.forEach(armTimer);
+      animations.forEach(animation => {
+        try { animation.playbackRate = speed; } catch (_) {}
+      });
+    }
+
     function dispose() {
       if (disposed) return;
       disposed = true;
@@ -157,7 +176,7 @@
       });
     }
 
-    return {track, timeout, animate, pause, resume, dispose, get disposed() { return disposed; }};
+    return {track, timeout, animate, pause, resume, setSpeed, dispose, get disposed() { return disposed; }};
   }
 
   function createRuntime(adapter, options = {}) {
@@ -166,6 +185,7 @@
     const active = new Map();
     const maxActive = Math.max(1, Math.round(finite(options.maxActive, 12)));
     let paused = false;
+    let speed = 1;
 
     function createContext(scope, execution, definition, scheduled, presented) {
       const surfaces = new Map();
@@ -274,7 +294,7 @@
         executionId,
         outcomes: Array.isArray(execution.outcomes) ? execution.outcomes : []
       };
-      const scope = createScope();
+      const scope = createScope(speed);
       const instance = {execution: normalized, definition, scope, scheduled: new Set(), presented: new Set(), finished: false};
       active.set(executionId, instance);
       const context = createContext(scope, normalized, definition, instance.scheduled, instance.presented);
@@ -320,6 +340,14 @@
       active.forEach(instance => instance.scope.resume());
     }
 
+    function setSpeed(value) {
+      const next = Number(value);
+      if (!Number.isFinite(next) || next <= 0) return speed;
+      speed = next;
+      active.forEach(instance => instance.scope.setSpeed(speed));
+      return speed;
+    }
+
     function resize() {
       adapter.syncSurfaceGeometry?.('martial');
     }
@@ -328,7 +356,8 @@
       reset();
     }
 
-    return Object.freeze({dispatch, cancel, reset, pause, resume, resize, destroy, get activeCount() { return active.size; }});
+    return Object.freeze({dispatch, cancel, reset, pause, resume, setSpeed, resize, destroy,
+      get activeCount() { return active.size; }});
   }
 
   function quadratic(source, target, bend = 0) {

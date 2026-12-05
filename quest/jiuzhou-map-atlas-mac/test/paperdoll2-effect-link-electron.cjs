@@ -1,0 +1,92 @@
+// Run with Electron. A linked pose owns both weapon and effect attachments in
+// its action frames; later source edits update work and saved actions.
+const {app,BrowserWindow,ipcMain}=require('electron');
+const fs=require('node:fs/promises'),fsSync=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+const Core=require('../assets/paperdoll2/paperdoll2-core');
+const {Paperdoll2Storage}=require('../paperdoll2-storage');
+
+const profile=fsSync.mkdtempSync(path.join(os.tmpdir(),'mud-paperdoll2-effect-link-profile-'));
+app.setPath('userData',profile);
+
+app.whenReady().then(async()=>{
+  let win,directory;
+  try{
+    directory=await fs.mkdtemp(path.join(os.tmpdir(),'mud-paperdoll2-effect-link-ui-'));
+    const storage=new Paperdoll2Storage(directory);
+    const weaponSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 100"><rect width="20" height="100" fill="silver"/></svg>';
+    const effectSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="red"/></svg>';
+    await storage.saveAsset({id:'test_sword',kind:'weapon',name:'测试剑',svg:weaponSvg});
+    await storage.saveAsset({id:'test_hit_effect',kind:'effect',name:'测试受击特效',svg:effectSvg});
+    const sourceWeapon=Core.normalizeAttachment({id:'source_sword',kind:'weapon',assetId:'test_sword',name:'源姿势剑',transform:{x:22,y:-10,rotation:15,scaleX:1,scaleY:1}});
+    const actionWeapon=Core.normalizeAttachment({id:'action_sword',kind:'weapon',assetId:'test_sword',name:'动作剑',transform:{x:-40,y:12,rotation:90,scaleX:1,scaleY:1}});
+    const sourceEffect=Core.normalizeAttachment({id:'source_hit',kind:'effect',assetId:'test_hit_effect',name:'受击特效',opacity:1});
+    const source=Core.snapshot({...Core.base,yaw:18},Core.defaultVisibility(),[sourceWeapon,sourceEffect]);
+    const library=Core.defaultLibrary();
+    library.nodes=[{id:'pose_hit',type:'pose',name:'受击姿势',parentId:null,visible:true,snapshot:source}];
+    library.draft={...Core.copy(source),name:'受击姿势',parentId:null,sourceId:'pose_hit'};
+    library.timeline.frames[0]={...library.timeline.frames[0],...Core.snapshot({...Core.base,yaw:-18},Core.defaultVisibility(),[actionWeapon]),poseId:null};
+    library.timelineActions=[Core.normalizeHitReactionAction({id:'action_hit',name:'受击动作',category:'hit',parentId:null,timeline:Core.copy(library.timeline)})];
+    library.activeTimelineId='action_hit';
+    library.timeline=Core.copy(library.timelineActions[0].timeline);
+    Core.validateLibrary(library);
+    await storage.execute({requestId:'seed-effect-link-ui',expectedRevision:0,operations:[{type:'library.replace',library}]});
+    ipcMain.handle('paperdoll2:load',()=>storage.load());
+    ipcMain.handle('paperdoll2:execute',(_,body)=>storage.execute(body));
+    ipcMain.handle('paperdoll2:assets:list',async(_,kind)=>({assets:await storage.listAssets(kind)}));
+    ipcMain.handle('paperdoll2:assets:load',(_,id,kind)=>storage.loadAsset(id,kind));
+    ipcMain.handle('paperdoll2:assets:save',(_,payload)=>storage.saveAsset(payload));
+    ipcMain.handle('paperdoll2:assets:rename',(_,payload)=>storage.renameAsset(payload));
+    ipcMain.handle('paperdoll2:assets:delete',(_,id,kind)=>storage.deleteAsset(id,kind));
+    for(const name of ['planning:load','planning:save','ai:status','icons:save'])ipcMain.handle(name,()=>name==='planning:load'?{data:''}:{ok:true});
+    win=new BrowserWindow({width:1440,height:1050,show:false,webPreferences:{preload:path.join(__dirname,'../preload.js'),contextIsolation:true,nodeIntegration:false}});
+    const errors=[];win.webContents.on('console-message',details=>{if(details.level==='error')errors.push(details.message);});
+    await win.loadFile(path.join(__dirname,'../assets/jiuzhou-map-atlas.html'));
+    const result=await win.webContents.executeJavaScript(`(async()=>{
+      const $=id=>document.getElementById(id),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const check=(value,message)=>{if(!value)throw new Error(message)};
+      const effect=frame=>frame.attachments.filter(item=>item.kind==='effect');
+      document.querySelector('[data-app-page="paperdoll2"]').click();
+      for(let i=0;i<30&&$('sf-save').disabled;i++)await wait(50);
+      check(!$('sf-save').disabled,'PRO editor loaded');
+      $('sf-view-timeline').click();
+      check($('sf-skeleton-view').hidden,'effect editing panel is hidden in timeline view');
+      const selector=$('sf-frame-pose');selector.value='pose_hit';selector.dispatchEvent(new Event('change',{bubbles:true}));
+      await wait(600);
+      let saved=await window.jiuzhouNative.loadPaperdoll2(),frame=saved.library.timeline.frames[0];
+      check(frame.poseId==='pose_hit'&&frame.attachments.some(item=>item.id==='source_sword')&&!frame.attachments.some(item=>item.id==='action_sword'),'selecting a pose replaces the old action weapon');
+      check(frame.attachments.find(item=>item.id==='source_sword')?.transform.x===22,'linked frame uses the source weapon position');
+      check(effect(frame).length===1&&effect(frame)[0].id==='source_hit','selecting a pose imports its effect despite an existing weapon');
+      check($('sf-timeline-preview').querySelector('[data-effect="source_hit"]'),'imported effect is visible in the timeline preview');
+      check($('sf-skeleton-view').hidden&&$('sf-weapon-add').disabled&&$('sf-weapon-eye').disabled,'weapon editing is unavailable in timeline view');
+      $('sf-weapon-x').value='999';$('sf-weapon-x').dispatchEvent(new Event('change',{bubbles:true}));
+      $('sf-weapon-eye').dispatchEvent(new Event('click',{bubbles:true}));
+      await wait(100);
+      frame=(await window.jiuzhouNative.loadPaperdoll2()).library.timeline.frames[0];
+      check(frame.attachments.find(item=>item.id==='source_sword')?.transform.x===22&&frame.attachments.find(item=>item.id==='source_sword')?.visible===true,'hidden weapon controls cannot edit an action frame');
+      $('sf-save-timeline').click();await wait(500);
+      $('sf-view-skeleton').click();await wait(100);
+      document.querySelector('#sf-weapons [data-weapon-select="source_sword"]').click();
+      $('sf-weapon-x').value='37';$('sf-weapon-x').dispatchEvent(new Event('change',{bubbles:true}));
+      document.querySelector('#sf-effects [data-effect-select="source_hit"]').click();
+      const opacity=$('sf-effect-opacity');opacity.value='40';opacity.dispatchEvent(new Event('input',{bubbles:true}));opacity.dispatchEvent(new Event('change',{bubbles:true}));
+      $('sf-save').click();await wait(600);
+      saved=await window.jiuzhouNative.loadPaperdoll2();
+      const work=saved.library.timeline.frames[0],stored=saved.library.timelineActions.find(action=>action.id==='action_hit').timeline.frames[0];
+      check(effect(work)[0]?.opacity===.4&&effect(stored)[0]?.opacity===.4,'saving source effect updates work and saved action immediately');
+      check(work.attachments.find(item=>item.id==='source_sword')?.transform.x===37&&stored.attachments.find(item=>item.id==='source_sword')?.transform.x===37,'saving source weapon position updates work and saved action immediately');
+      $('sf-view-timeline').click();await wait(100);
+      const preview=$('sf-timeline-preview').querySelector('[data-effect="source_hit"]');
+      check(preview&&Math.abs(Number(preview.getAttribute('opacity'))-.4)<.001,'timeline preview updates effect opacity');
+      $('sf-view-skeleton').click();await wait(100);
+      document.querySelector('#sf-effects [data-effect-delete="source_hit"]').click();$('sf-save').click();await wait(600);
+      saved=await window.jiuzhouNative.loadPaperdoll2();
+      check(effect(saved.library.timeline.frames[0]).length===0&&effect(saved.library.timelineActions.find(action=>action.id==='action_hit').timeline.frames[0]).length===0,'removing source effect clears all linked keyframes');
+      $('sf-view-timeline').click();await wait(100);
+      check(!$('sf-timeline-preview').querySelector('[data-effect="source_hit"]'),'removed effect no longer renders');
+      return {revision:saved.revision,linkedPoseId:saved.library.timeline.frames[0].poseId,weaponId:saved.library.timeline.frames[0].attachments[0].id};
+    })()`);
+    assert.deepEqual(errors,[]);
+    console.log(JSON.stringify({passed:true,result}));
+    win.destroy();await fs.rm(directory,{recursive:true,force:true});await fs.rm(profile,{recursive:true,force:true});app.exit(0);
+  }catch(error){console.error(error);if(win)win.destroy();if(directory)await fs.rm(directory,{recursive:true,force:true}).catch(()=>{});await fs.rm(profile,{recursive:true,force:true}).catch(()=>{});app.exit(1);}
+});

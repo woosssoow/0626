@@ -21,3 +21,11 @@ dist/
 
 # 策划工具本机自动存档与历史应用备份
 quest/策划编辑器存档/
+quest/jiuzhou-map-atlas-mac/release-backups/
+
+# 本地参考资料与图标素材（不推送 GitHub）
+参考-烟雨江湖/
+参考-放置江湖/
+npc-icons/
+item-icons/
+weapon-icons/

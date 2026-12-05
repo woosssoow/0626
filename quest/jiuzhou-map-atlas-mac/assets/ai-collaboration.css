@@ -1,0 +1,43 @@
+#jiuzhou-map-atlas .ai-collaboration-button {
+  min-width: 76px;
+  padding: 5px 10px;
+  color: var(--viz-series-2);
+  border-color: color-mix(in srgb, var(--viz-series-2) 70%, var(--border));
+  background: color-mix(in srgb, var(--viz-series-2) 12%, var(--background));
+}
+
+#jiuzhou-map-atlas .ai-collaboration-button:hover {
+  background: color-mix(in srgb, var(--viz-series-2) 22%, var(--background));
+}
+
+#jiuzhou-map-atlas #ai-collaboration-dialog {
+  width: min(640px, calc(100vw - 40px));
+  padding: 0;
+  border-radius: 8px;
+}
+
+#jiuzhou-map-atlas .ai-collaboration-dialog-form { padding: 20px; }
+#jiuzhou-map-atlas .ai-collaboration-dialog-form h3 { margin: 0 0 8px; }
+#jiuzhou-map-atlas .ai-collaboration-note { margin: 0 0 16px; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+#jiuzhou-map-atlas .ai-collaboration-status { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); font-size: 13px; line-height: 1.5; }
+#jiuzhou-map-atlas .ai-collaboration-status strong { color: var(--foreground); }
+#jiuzhou-map-atlas .ai-collaboration-status .enabled { color: var(--viz-series-2); }
+#jiuzhou-map-atlas .ai-collaboration-status .disabled { color: var(--destructive); }
+#jiuzhou-map-atlas .ai-collaboration-scope-list { display: flex; flex-wrap: wrap; gap: 5px; }
+#jiuzhou-map-atlas .ai-collaboration-scope { padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--viz-series-1) 55%, var(--border)); border-radius: 999px; color: var(--viz-series-1); font-size: 11px; }
+#jiuzhou-map-atlas .ai-collaboration-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+#jiuzhou-map-atlas .ai-collaboration-history { display: grid; gap: 8px; margin-top: 14px; }
+#jiuzhou-map-atlas .ai-collaboration-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#jiuzhou-map-atlas .ai-collaboration-history-heading h4 { margin: 0; font-size: 13px; }
+#jiuzhou-map-atlas .ai-collaboration-history-heading button { padding: 3px 8px; font-size: 11px; }
+#jiuzhou-map-atlas .ai-collaboration-history-list { display: grid; gap: 4px; max-height: 132px; overflow: auto; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--background) 70%, var(--card)); font-size: 11px; }
+#jiuzhou-map-atlas .ai-collaboration-history-row { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+#jiuzhou-map-atlas .ai-collaboration-history-row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#jiuzhou-map-atlas .ai-collaboration-history-row time { color: var(--muted-foreground); white-space: nowrap; }
+#jiuzhou-map-atlas .ai-collaboration-history-row button { padding: 2px 6px; font-size: 10px; }
+#jiuzhou-map-atlas #ai-work-document-dialog { width: min(980px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 0; border-radius: 8px; }
+#jiuzhou-map-atlas .ai-work-document-form { padding: 20px; }
+#jiuzhou-map-atlas .ai-work-document-form h3 { margin: 0 0 8px; }
+#jiuzhou-map-atlas .ai-work-document-content { box-sizing: border-box; width: 100%; max-height: min(68vh, 720px); margin: 14px 0 0; padding: 14px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--background) 86%, var(--card)); color: var(--foreground); font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#jiuzhou-map-atlas .ai-work-document-button { color: var(--viz-series-1); border-color: color-mix(in srgb, var(--viz-series-1) 65%, var(--border)); }
+#jiuzhou-map-atlas .ai-work-document-button:hover { background: color-mix(in srgb, var(--viz-series-1) 16%, var(--background)); }

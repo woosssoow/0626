@@ -63,10 +63,14 @@
     };
   }
 
-  function createScope(adapter) {
+  function createScope(adapter, initialSpeed = 1, initiallyPaused = false) {
     let disposed = false;
+    let paused = initiallyPaused;
+    let speed = initialSpeed;
     const cleanups = [];
     const frameCallbacks = new Set();
+    const timers = new Set();
+    const animations = new Set();
 
     function track(resource, cleanup) {
       if (!resource) return resource;
@@ -81,14 +85,87 @@
 
     function timeout(callback, delay = 0) {
       if (disposed) return 0;
-      const timer = global.setTimeout(() => {
-        const index = cleanups.indexOf(cancel);
-        if (index >= 0) cleanups.splice(index, 1);
-        if (!disposed) callback();
-      }, Math.max(0, Number(delay) || 0));
-      const cancel = () => global.clearTimeout(timer);
+      const record = {handle: 0, remaining: Math.max(0, Number(delay) || 0), startedAt: 0, cancelled: false};
+      const cancel = () => {
+        record.cancelled = true;
+        if (record.handle) global.clearTimeout(record.handle);
+        record.handle = 0;
+        timers.delete(record);
+      };
+      record.cancel = cancel;
+      record.callback = callback;
+      timers.add(record);
       cleanups.push(cancel);
-      return timer;
+      armTimer(record);
+      return record;
+    }
+
+    function now() { return global.performance?.now?.() ?? Date.now(); }
+
+    function armTimer(record) {
+      if (disposed || paused || record.cancelled || record.handle) return;
+      record.startedAt = now();
+      record.handle = global.setTimeout(() => {
+        if (disposed || record.cancelled) return;
+        record.handle = 0;
+        timers.delete(record);
+        const index = cleanups.indexOf(record.cancel);
+        if (index >= 0) cleanups.splice(index, 1);
+        record.callback();
+      }, record.remaining / speed);
+    }
+
+    function suspendTimers() {
+      const stoppedAt = now();
+      timers.forEach(record => {
+        if (!record.handle) return;
+        global.clearTimeout(record.handle);
+        record.handle = 0;
+        record.remaining = Math.max(0, record.remaining - (stoppedAt - record.startedAt) * speed);
+      });
+    }
+
+    function setSpeed(value) {
+      if (!Number.isFinite(Number(value)) || Number(value) <= 0 || disposed) return;
+      suspendTimers();
+      speed = Number(value);
+      if (!paused) timers.forEach(armTimer);
+      animations.forEach(animation => {
+        try { animation.playbackRate = speed; } catch (_) {}
+      });
+    }
+
+    function pause() {
+      if (paused || disposed) return;
+      suspendTimers();
+      paused = true;
+      animations.forEach(animation => {
+        try { animation.pause(); } catch (_) {}
+      });
+    }
+
+    function resume() {
+      if (!paused || disposed) return;
+      paused = false;
+      timers.forEach(armTimer);
+      animations.forEach(animation => {
+        try { animation.play(); } catch (_) {}
+      });
+    }
+
+    function animate(target, keyframes, timing = {}) {
+      if (!target?.animate || disposed) return null;
+      const animation = target.animate(keyframes, {...timing, fill: timing.fill || 'both'});
+      animations.add(animation);
+      try { animation.playbackRate = speed; } catch (_) {}
+      if (paused) {
+        try { animation.pause(); } catch (_) {}
+      }
+      track(animation, () => {
+        animations.delete(animation);
+        try { animation.cancel(); } catch (_) {}
+      });
+      return animation;
     }
 
     function onFrame(callback) {
@@ -113,9 +190,12 @@
       cleanups.splice(0).reverse().forEach(cleanup => {
         try { cleanup(); } catch (error) { adapter.reportError?.(error); }
       });
+      timers.clear();
+      animations.clear();
     }
 
-    return {track, timeout, onFrame, frame, dispose, get disposed() { return disposed; }};
+    return {track, timeout, animate, onFrame, frame, pause, resume, setSpeed, dispose,
+      get disposed() { return disposed; }};
   }
 
   function createRuntime(adapter, options = {}) {
@@ -126,6 +206,24 @@
     let instance = null;
     let scope = null;
     let paused = false;
+    let speed = 1;
+    let virtualNow = global.performance?.now?.() ?? Date.now();
+    let lastRealNow = virtualNow;
+
+    function advanceClock(value = global.performance?.now?.() ?? Date.now()) {
+      const observed = Number.isFinite(Number(value)) ? Math.max(lastRealNow, Number(value)) : lastRealNow;
+      if (!paused) virtualNow += (observed - lastRealNow) * speed;
+      lastRealNow = observed;
+      return virtualNow;
+    }
+
+    function setSpeed(value) {
+      if (!Number.isFinite(Number(value)) || Number(value) <= 0) return speed;
+      advanceClock();
+      speed = Number(value);
+      scope?.setSpeed(speed);
+      return speed;
+    }
 
     function reportError(error, phase = '运行') {
       adapter.reportError?.(error, {phase, effectId: activeId});
@@ -159,11 +257,7 @@
       return scope.track(node);
     }
 
-    function animate(target, keyframes, timing = {}) {
-      if (!target?.animate) return null;
-      const animation = target.animate(keyframes, {...timing, fill: timing.fill || 'both'});
-      return scope.track(animation, () => animation.cancel());
-    }
+    function animate(target, keyframes, timing = {}) { return scope?.animate(target, keyframes, timing) || null; }
 
     function wait(duration) {
       return new Promise(resolve => scope.timeout(resolve, duration));
@@ -231,7 +325,7 @@
           hash: hashText
         }),
         clock: Object.freeze({
-          realNow: () => global.performance?.now?.() || Date.now(),
+          realNow: () => advanceClock(),
           battleNow: () => adapter.getBattleTime?.() || 0
         }),
         assets: Object.freeze({
@@ -269,7 +363,7 @@
       scope?.dispose();
       adapter.clearEffectSurfaces?.();
       activeId = nextId;
-      scope = createScope(adapter);
+      scope = createScope(adapter, speed, paused);
       const definition = registry.get(nextId);
       try {
         instance = definition.create(createContext()) || {};
@@ -295,8 +389,9 @@
 
     function frame(frameState) {
       if (paused || !scope) return;
-      scope.frame(frameState);
-      safeCall('frame', frameState);
+      const sampled = {...frameState, realNow: advanceClock(frameState?.realNow), speed};
+      scope.frame(sampled);
+      safeCall('frame', sampled);
     }
 
     function resize(viewState) {
@@ -310,13 +405,17 @@
 
     function pause() {
       if (paused) return;
+      advanceClock();
       paused = true;
+      scope?.pause();
       safeCall('pause');
     }
 
     function resume() {
       if (!paused) return;
+      advanceClock();
       paused = false;
+      scope?.resume();
       safeCall('resume');
     }
 
@@ -340,7 +439,7 @@
     }
 
     return Object.freeze({
-      activate, dispatch, frame, resize, resetScene, pause, resume, destroy,
+      activate, dispatch, frame, resize, resetScene, pause, resume, setSpeed, destroy,
       preferredEffectId, list: listCombatEffects,
       get activeId() { return activeId; },
       get activeManifest() { return registry.get(activeId)?.manifest || null; }

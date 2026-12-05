@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手机客户端预览 · 战斗模拟</title>
+<link rel="stylesheet" href="combat-simulator.css">
+<link rel="stylesheet" href="combat-scene-layers.css">
+<link rel="stylesheet" href="paperdoll2/paperdoll2-battle.css">
+<style>:root {
+  color-scheme: dark;
+  --background: #141414;
+  --foreground: #f7f7f7;
+  --card: #202020;
+  --border: #444;
+  --muted: rgb(255 255 255 / 10%);
+  --muted-foreground: rgb(255 255 255 / 62%);
+  --popover: #2d2d2d;
+  --popover-foreground: #fff;
+  --destructive: #ff8549;
+  --viz-series-1: #6fbeff;
+  --viz-series-2: #64d98b;
+  --viz-series-3: #f0b45c;
+  --viz-series-4: #b896ff;
+  --viz-series-5: #ff7f73;
+  --viz-series-6: #e2c15b;
+}
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0e0e0e;
+}
+body { box-sizing: border-box; }
+#jiuzhou-map-atlas {
+  color: var(--foreground);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  width: 100%;
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#jiuzhou-map-atlas [hidden] { display: none !important; }
+#jiuzhou-map-atlas .app-page {
+  width: 100%;
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+</style>
+</head>
+<body>
+<div id="jiuzhou-map-atlas" class="standalone-client-preview-shell">
+  <section id="combat-simulation-page" class="app-page active" aria-label="手机客户端战斗预览">
+    <div id="combat-simulator-root" class="combat-simulator"></div>
+  </section>
+</div>
+<script>
+window.__mudCombatStandalonePreview = true;
+</script>
+<script src="combat-equipment.js"></script>
+<script src="combat-engine.js"></script>
+<script src="combat-effects.js"></script>
+<script src="combat-effect-presets.js"></script>
+<script src="combat-effect-cinematics.js"></script>
+<script src="combat-martial-effects.js"></script>
+<script src="combat-scene-layers.js"></script>
+<script src="paperdoll2/paperdoll2-core.js"></script>
+<script src="paperdoll2/paperdoll2-battle.js"></script>
+<script src="combat-simulator.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "version": "6.85.1",
+  "nodeTestsPassed": 139,
+  "electronRenderer": {
+    "passed": true,
+    "results": {
+      "nodes": 3,
+      "halfTurn": true,
+      "visibility": true
+    },
+    "reloaded": {
+      "name": "左侧起手",
+      "tree": 3
+    },
+    "errors": []
+  },
+  "installedHealth": true,
+  "draftAndSvgDataUnchanged": true,
+  "visualChanges": [
+    "pure black solid head",
+    "external head handle with drag offset compensation",
+    "opaque continuous depth shading from black to light gray"
+  ],
+  "dist": [
+    "MUD 策划工具-6.85.1-arm64.dmg",
+    "MUD 策划工具-6.85.1-arm64.dmg.blockmap"
+  ]
+}

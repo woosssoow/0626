@@ -14,7 +14,7 @@
   }
 
   const {
-    POSITIONS, POSITION_LABELS, WEAPON_PRESETS, WEAPON_TYPE_LABELS, WEAPON_LIBRARY,
+    POSITIONS, POSITION_LABELS, WEAPON_PRESETS, WEAPON_TYPE_LABELS,
     MARTIAL_TYPE_LABELS, MARTIAL_ROOT_LABELS, MARTIAL_LIBRARY, DEFAULT_ACTION,
     formationDisplayRows, formationDisplayPositions,
     pickUniqueUnitNamePreset,
@@ -47,13 +47,16 @@
   const BATTLEFIELD_ZOOM_MIN = 0.7;
   const BATTLEFIELD_ZOOM_MAX = 1.5;
   const BATTLEFIELD_ZOOM_STEP = 0.1;
-  const CLIENT_UI_SPEC_VERSION = '3.6';
+  const CLIENT_UI_SPEC_VERSION = '3.19';
   const CLIENT_VIEWPORT = Object.freeze({id: '390x844', width: 390, height: 844, label: '390 × 844'});
-  const CLIENT_PERSPECTIVE_MIN = -100;
-  const CLIENT_PERSPECTIVE_MAX = 100;
-  const CLIENT_PERSPECTIVE_DEFAULTS = Object.freeze({enemy: 80, ally: -100});
+  const CLIENT_SPEED_OPTIONS = Object.freeze([0.5, 1, 1.5, 2, 3, 4]);
   const COMBAT_FLOAT_MS = 620;
   const COMBAT_FLOAT_CLEANUP_MS = 760;
+  const MOBILE_CRIT_FLOAT_MS = 960;
+  const MOBILE_CRIT_FLOAT_CLEANUP_MS = 1140;
+  const MOBILE_DAMAGE_FLOAT_MS = 660;
+  const MOBILE_PARRY_FLOAT_MS = 580;
+  const MOBILE_CRIT_SHAKE_MS = 130;
   const CLIENT_FORMATION_INTRO_MS = 1900;
   const CLIENT_FORMATION_CUE_MS = 1900;
   const CLIENT_STATUS_PAINT_INTERVAL_MS = 80;
@@ -111,9 +114,22 @@
     {x: -15, y: 14}, {x: 18, y: 17}, {x: -41, y: 10},
     {x: 42, y: 7}, {x: 1, y: 24}
   ];
+  const MOBILE_FLOAT_FAN_SLOTS = Object.freeze([
+    Object.freeze({x: -22, y: -12, driftX: -16}),
+    Object.freeze({x: 2, y: -24, driftX: 0}),
+    Object.freeze({x: 24, y: -10, driftX: 18}),
+    Object.freeze({x: -14, y: 4, driftX: -12}),
+    Object.freeze({x: 16, y: 4, driftX: 14}),
+    Object.freeze({x: 0, y: -32, driftX: 0})
+  ]);
   const cardEffectRevisions = new WeakMap();
+  const clientLogUnitSnapshots = new WeakMap();
+  const dyingHitFlashBoundActors = new WeakSet();
+  const isStandalonePreview = Boolean(window.__mudCombatStandalonePreview);
+  const hasStandaloneWindowBridge = typeof window.jiuzhouNative?.toggleCombatPreviewWindow === 'function';
+
   const state = {
-    planning: {schemaVersion: 1, activeScenarioId: '', scenarios: []},
+    planning: {schemaVersion: 1, activeScenarioId: '', scenarios: [], scene: {layers: []}},
     scenario: null,
     engine: null,
     selectedUnitId: '',
@@ -123,22 +139,36 @@
     speed: 1,
     battlefieldZoom: 1,
     effectMode: CombatEffects.DEFAULT_EFFECT_ID,
-    clientPreview: false,
-    clientPerspectiveOpen: false,
-    clientPerspective: {...CLIENT_PERSPECTIVE_DEFAULTS},
+    clientPreview: isStandalonePreview,
+    standaloneBridgeActive: false,
+    standaloneWindowOpen: false,
+    standaloneWindowPinned: false,
+    lastPreviewSyncSignature: '',
+    previewBridgeUnsubscribes: [],
     clientTargetId: '',
+    clientActionRailSelectedId: '',
     clientStatsOpen: false,
     clientStatsMetric: 'damageDealt',
     lastClientStatsPaintAt: 0,
     effectRuntime: null,
     martialRuntime: null,
+    paperdollPlayer: null,
+    paperdollActions: [],
+    paperdollLibraryReady: false,
+    paperdollActiveExecutions: new Set(),
+    paperdollCompletedPresentation: null,
+    paperdollChangeUnsubscribe: null,
+    sceneLayerController: null,
     pendingMartialExecutions: new Map(),
     martialFlushQueued: false,
     martialHpPresentation: new Map(),
     impactTimers: new Set(),
+    presentationClock: {realAt: 0, virtualNow: 0},
     clientFormationIntroTimer: 0,
     clientFormationCueTimer: 0,
     clientFormationCueFrame: 0,
+    clientFormationBreakRaf: 0,
+    clientFormationBreakFx: null,
     clientFormationCue: null,
     clientFrontlines: {ally: -1, enemy: -1},
     lastClientFormationExecutionId: '',
@@ -160,12 +190,6 @@
     formulaAttackerId: '',
     formulaTargetId: '',
     formulaActionKey: 'main',
-    weaponLibraryHand: 'mainHand',
-    weaponLibrarySelectedId: WEAPON_LIBRARY[0]?.id || '',
-    weaponLibraryMode: 'distance',
-    weaponLibraryDirection: 'asc',
-    weaponLibraryType: 'all',
-    weaponLibraryCollapsedGroups: new Set(),
     martialLibrarySelectedId: MARTIAL_LIBRARY[0]?.id || '',
     martialLibraryMode: 'role',
     martialLibraryDirection: 'asc',
@@ -192,6 +216,11 @@
     batchRunning: false,
     batchResult: null,
     batchError: '',
+    clientCombatLogEngine: null,
+    clientCombatLogEvents: null,
+    clientCombatLogLength: -1,
+    clientCombatLogLastEvent: null,
+    clientCombatLogHost: null,
     lastEventMessage: '在九宫格空位添加单位，然后开始模拟。',
     initialized: false
   };
@@ -281,6 +310,77 @@
     return normalizeScenario({...clone(source || {}), allowAllyOverflow: true});
   }
 
+  function normalizeCombatScene(source) {
+    const raw = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+    const validId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+    const sceneNumber = (value, fallback, minimum, maximum) => {
+      const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+      return Number.isFinite(parsed) ? Math.min(maximum, Math.max(minimum, parsed)) : fallback;
+    };
+    const normalizeLayerList = input => {
+      const list = [];
+      const seenIds = new Set();
+      for (const item of Array.isArray(input) ? input : []) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+        const id = typeof item.id === 'string' ? item.id.trim() : '';
+        const assetId = typeof item.assetId === 'string' ? item.assetId.trim() : '';
+        if (!validId.test(id) || !validId.test(assetId) || seenIds.has(id)) continue;
+        seenIds.add(id);
+        const name = typeof item.name === 'string' ? item.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) : '';
+        list.push({
+          id, assetId, name: name || assetId,
+          visible: item.visible !== false,
+          locked: item.locked === true,
+          x: sceneNumber(item.x, .5, -1, 2),
+          y: sceneNumber(item.y, .5, -1, 2),
+          scaleX: sceneNumber(item.scaleX, 1, .05, 20),
+          scaleY: sceneNumber(item.scaleY, 1, .05, 20),
+          rotation: sceneNumber(item.rotation, 0, -360, 360),
+          fit: item.fit === 'contain' ? 'contain' : 'cover'
+        });
+      }
+      return list;
+    };
+    const groups = [];
+    const seenGroupIds = new Set();
+    for (const item of Array.isArray(raw.groups) ? raw.groups : []) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const id = typeof item.id === 'string' ? item.id.trim() : '';
+      if (!validId.test(id) || seenGroupIds.has(id)) continue;
+      seenGroupIds.add(id);
+      const name = typeof item.name === 'string' ? item.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80) : '';
+      groups.push({
+        id,
+        name: name || `场景 ${groups.length + 1}`,
+        layers: normalizeLayerList(item.layers)
+      });
+    }
+    let layers = normalizeLayerList(raw.layers);
+    let activeGroupId = '';
+    if (groups.length) {
+      const requested = typeof raw.activeGroupId === 'string' ? raw.activeGroupId.trim() : '';
+      const active = groups.find(group => group.id === requested) || groups[0];
+      activeGroupId = active.id;
+      layers = active.layers.map(layer => ({...layer}));
+    }
+    const formationAnchors = {};
+    const sourceAnchors = raw.formationAnchors;
+    for (const position of POSITIONS) {
+      const point = sourceAnchors?.[position];
+      if (!point || typeof point !== 'object') continue;
+      const x = sceneNumber(point.x, NaN, .02, .48);
+      const y = sceneNumber(point.y, NaN, .02, .98);
+      if (Number.isFinite(x) && Number.isFinite(y)) formationAnchors[position] = {x, y};
+    }
+    const result = {layers};
+    if (groups.length) {
+      result.groups = groups;
+      result.activeGroupId = activeGroupId;
+    }
+    if (Object.keys(formationAnchors).length === POSITIONS.length) result.formationAnchors = formationAnchors;
+    return result;
+  }
+
   function normalizePlanningContainer(source) {
     const input = source && typeof source === 'object' ? source : {};
     const scenarios = (Array.isArray(input.scenarios) ? input.scenarios : [])
@@ -289,7 +389,7 @@
     const activeScenarioId = scenarios.some(item => item.id === input.activeScenarioId)
       ? input.activeScenarioId
       : scenarios[0].id;
-    return {schemaVersion: 1, activeScenarioId, scenarios};
+    return {schemaVersion: 1, activeScenarioId, scenarios, scene: normalizeCombatScene(input.scene)};
   }
 
   function readPlanningContainer() {
@@ -311,6 +411,43 @@
     return state.planning.scenarios.findIndex(item => item.id === state.planning.activeScenarioId);
   }
 
+  function isStaticPlannerMode() {
+    return !isStandalonePreview && state.standaloneBridgeActive;
+  }
+
+  function pushCombatPreviewSnapshot(force = false) {
+    if (isStandalonePreview || !state.standaloneBridgeActive || !window.jiuzhouNative?.syncCombatPreviewSnapshot) return;
+    try {
+      const snapshot = clone(state.planning);
+      const signature = JSON.stringify(snapshot);
+      if (!force && signature === state.lastPreviewSyncSignature) return;
+      state.lastPreviewSyncSignature = signature;
+      window.jiuzhouNative.syncCombatPreviewSnapshot(snapshot).catch(() => {});
+    } catch (error) {
+      console.warn('同步手机客户端预览窗口失败', error);
+    }
+  }
+
+  function applyIncomingPreviewSnapshot(snapshot) {
+    if (!isStandalonePreview || !snapshot || typeof snapshot !== 'object') return;
+    const incoming = normalizePlanningContainer(snapshot);
+    const signature = JSON.stringify(incoming);
+    if (signature === state.lastPreviewSyncSignature && state.initialized) return;
+    const scenarioChanged = !state.initialized
+      || state.planning.activeScenarioId !== incoming.activeScenarioId
+      || JSON.stringify(state.planning.scenarios) !== JSON.stringify(incoming.scenarios);
+    state.lastPreviewSyncSignature = signature;
+    state.planning = incoming;
+    if (!scenarioChanged) {
+      state.sceneLayerController?.refresh();
+      return;
+    }
+    const scenario = incoming.scenarios.find(item => item.id === incoming.activeScenarioId) || incoming.scenarios[0];
+    attachEngine(scenario, {keepSelection: true});
+    render();
+    state.sceneLayerController?.refresh();
+  }
+
   function replaceActiveScenario(scenario, persist = true) {
     const normalized = normalizeSimulatorScenario(scenario);
     const index = activeScenarioIndex();
@@ -319,17 +456,20 @@
     state.planning.activeScenarioId = normalized.id;
     state.scenario = normalized;
     if (persist) scheduleSave();
+    if (state.initialized) pushCombatPreviewSnapshot();
     return normalized;
   }
 
   function savePlanningNow(showMessage = false) {
     window.clearTimeout(state.saveTimer);
     state.saveTimer = 0;
+    if (isStandalonePreview) return;
     if (state.engine) replaceActiveScenario(state.engine.scenario, false);
     const store = getStore();
     try {
       if (store?.save) store.save(clone(state.planning));
       else localStorage.setItem('mud-combat-simulation-fallback', JSON.stringify(state.planning));
+      pushCombatPreviewSnapshot();
       if (showMessage) toast('战斗方案已保存；本场运行态与日志未写入存档');
     } catch (error) {
       toast(`保存失败：${error.message}`, true);
@@ -341,54 +481,111 @@
     state.saveTimer = window.setTimeout(() => savePlanningNow(false), 700);
   }
 
+  function planBattlePresentation(payload) {
+    if (payload.source !== 'skill') return state.paperdollPlayer?.planFor(payload);
+    const profile = MartialEffects.getPerformance(payload.action?.presentationId);
+    const count = clamp(number(payload.action?.targetCount, 1), 1, 9);
+    const impactDelay = number(profile?.impactDelay, 260);
+    const stagger = number(profile?.stagger, 45);
+    const durationMs = Math.max(
+      600,
+      number(profile?.duration, 900) + 260,
+      number(profile?.titleDuration, 0) + 120,
+      impactDelay + (count - 1) * stagger + COMBAT_FLOAT_MS
+    );
+    return {durationMs, impacts: [{segmentIndex: 0, atMs: 0}]};
+  }
+
   function attachEngine(scenario, options = {}) {
     state.runToken += 1;
     state.suppressCombatPresentation = false;
+    state.paperdollPlayer?.resetPlayback();
+    resetPaperdollHudPositions();
     clearCombatPresentation();
     clearClientFormationPresentation();
     clearClientTestStatuses();
+    state.paperdollActiveExecutions.clear();
+    state.paperdollCompletedPresentation = null;
+    state.clientActionRailSelectedId = '';
     state.scenario = normalizeSimulatorScenario(scenario);
-    state.engine = new BattleSimulation(state.scenario);
+    state.engine = new BattleSimulation(state.scenario, {
+      presentationPlanner: planBattlePresentation
+    });
     state.clientFrontlines = {
       ally: state.engine.effectiveRow('ally'),
       enemy: state.engine.effectiveRow('enemy')
     };
     state.engine.onEvent(event => {
+      const logUnits = {};
+      for (const id of [event.actorId, event.targetId]) {
+        if (!id || logUnits[id]) continue;
+        const config = state.engine.getUnit(id)?.config;
+        if (config) logUnits[id] = {config: {name: config.name, team: config.team}};
+      }
+      clientLogUnitSnapshots.set(event, logUnits);
       state.lastEventMessage = event.message || event.type;
+      const suppressVisualCombat = state.suppressCombatPresentation || isStaticPlannerMode();
       if (event.type === 'battle_start') showClientFormationIntro();
-      if (!state.suppressCombatPresentation
+      if (!suppressVisualCombat && event.type === 'action_start') {
+        if (state.paperdollPlayer?.playAction(event)) {
+          state.paperdollActiveExecutions.add(event.executionId);
+        }
+      }
+      if (!suppressVisualCombat && event.type === 'damage' && event.source === 'basic_main' && event.targetId) {
+        state.paperdollPlayer?.playReaction(event);
+      }
+      if (!suppressVisualCombat && event.type === 'damage' && event.dyingHit) {
+        flashPaperdollDyingHit(event.targetId);
+      }
+      const paperdollExecution = event.executionId && state.paperdollActiveExecutions.has(event.executionId);
+      if (!suppressVisualCombat
         && (event.type === 'cast_start' || (event.source === 'skill' && ['damage', 'heal', 'shield'].includes(event.type)))) {
         const actor = state.engine.getUnit(event.actorId);
         const action = actor?.config.actions.find(item => item.id === event.actionId);
         presentClientFormationActionCue(actor, action, event.executionId, event.primaryTargetId || event.targetId);
       }
-      if (!state.suppressCombatPresentation && state.clientPreview
+      if (!suppressVisualCombat && state.clientPreview
         && event.source === 'skill' && ['damage', 'heal', 'shield'].includes(event.type)) {
         const actor = state.engine.getUnit(event.actorId);
         const action = actor?.config.actions.find(item => item.id === event.actionId);
         const target = state.engine.getUnit(event.targetId);
         applyClientActionTestStatuses(actor, action, target ? [target] : [], event.executionId || event.id);
       }
-      if (!state.suppressCombatPresentation && event.type === 'damage' && event.actorId && event.targetId) {
-        if (event.source === 'skill') queueMartialOutcome(event);
+      if (!suppressVisualCombat && event.type === 'damage' && event.actorId && event.targetId) {
+        if (paperdollExecution) presentCombatResult(event);
+        else if (event.source === 'skill') queueMartialOutcome(event);
         else presentDamageEvent(event);
       }
-      if (!state.suppressCombatPresentation
+      if (!suppressVisualCombat
         && (event.type === 'no_target' || event.type === 'action_failed')
-        && event.actorId && ['main', 'off'].includes(event.hand)) {
+        && event.actorId && ['main', 'off', 'fist'].includes(event.hand)) {
         presentNoTargetEvent(event);
       }
-      if (!state.suppressCombatPresentation && ['heal', 'shield'].includes(event.type) && event.targetId) {
-        if (event.source === 'skill') queueMartialOutcome(event);
+      if (!suppressVisualCombat && ['heal', 'shield'].includes(event.type) && event.targetId) {
+        if (paperdollExecution) presentCombatResult(event);
+        else if (event.source === 'skill') queueMartialOutcome(event);
         else presentCombatResult(event);
       }
-      if (!state.suppressCombatPresentation && event.type === 'cast_start' && event.executionId) {
+      if (!suppressVisualCombat && event.type === 'cast_start' && event.executionId) {
         presentMartialCast(event);
       }
       if (['action_failed', 'action_interrupted'].includes(event.type) && event.executionId) {
         state.martialRuntime?.cancel(event.executionId, false);
       }
       syncClientFrontlineCue(event);
+      if (event.type === 'action_complete' && event.executionId) {
+        state.paperdollPlayer?.completeAction?.(event);
+        paintPaperdollHudPositions();
+        if (event.source === 'basic_main') {
+          state.paperdollCompletedPresentation = {
+            executionId: event.executionId,
+            elapsedMs: event.durationMs,
+            durationMs: event.durationMs,
+            complete: true
+          };
+        }
+        state.paperdollActiveExecutions.delete(event.executionId);
+      }
       if (event.type === 'battle_end') state.lastPaintAt = 0;
     });
     if (!options.keepSelection || !state.engine.getUnit(state.selectedUnitId)) {
@@ -447,16 +644,13 @@
         <div class="combat-client-preview-control-row">
           <button type="button" class="combat-client-preview-primary" data-action="toggle-run">开始</button>
           <button type="button" data-action="reset">重置本场</button>
+          <button type="button" class="combat-client-preview-pin" data-action="toggle-preview-pin" aria-pressed="false" title="窗口置顶，方便边编辑边观察" hidden>📌 置顶</button>
           <button type="button" data-action="exit-client-preview">退出预览</button>
         </div>
         <button type="button" class="combat-client-martial-auto" data-action="toggle-client-martial-auto" aria-pressed="true"><span>武学自动释放</span><strong data-role="client-martial-auto-state">已开启</strong></button>
-        <button type="button" class="combat-client-perspective-toggle" data-action="toggle-client-perspective" aria-expanded="false"><span>透视调节</span><strong data-role="client-perspective-summary">敌 +80 · 我 -100</strong></button>
-        <div class="combat-client-perspective-panel" data-role="client-perspective-panel" hidden>
-          <div class="combat-client-perspective-head"><strong>阵型透视</strong><button type="button" data-action="reset-client-perspective">恢复默认</button></div>
-          <label><span>敌方</span><input type="range" min="-100" max="100" step="1" value="80" data-client-perspective="enemy" aria-label="敌方透视"><input type="number" min="-100" max="100" step="1" value="80" data-client-perspective="enemy" aria-label="敌方透视数值"></label>
-          <label><span>我方</span><input type="range" min="-100" max="100" step="1" value="-100" data-client-perspective="ally" aria-label="我方透视"><input type="number" min="-100" max="100" step="1" value="-100" data-client-perspective="ally" aria-label="我方透视数值"></label>
-          <small>正数：上窄下宽　负数：上宽下窄　0：关闭</small>
-        </div>
+        <label class="combat-client-speed">整体播放速度
+          <select data-control="client-speed" aria-label="手机客户端预览整体播放速度">${optionList(CLIENT_SPEED_OPTIONS.map(value => String(value)), '1', Object.fromEntries(CLIENT_SPEED_OPTIONS.map(value => [String(value), `${value}×`])) )}</select>
+        </label>
       </div>
       <div class="combat-toolbar">
         <label>战斗方案
@@ -469,17 +663,17 @@
         <button type="button" data-action="save-scenario">保存方案</button>
         <button type="button" data-action="export-scenario">导出 JSON</button>
         <button type="button" data-action="import-scenario">导入 JSON</button>
-        <button type="button" class="combat-client-preview-toggle" data-action="toggle-client-preview" aria-pressed="false">手机客户端预览</button>
         <input type="file" data-control="import-file" accept="application/json,.json" hidden>
         <span class="combat-formula-source"></span>
       </div>
       <div class="combat-controlbar">
         <button type="button" class="combat-primary" data-action="toggle-run">开始</button>
-        <button type="button" data-action="step">单步到事件</button>
         <button type="button" data-action="reset">重置本场</button>
-        <button type="button" data-action="run-to-end">快速结算</button>
-        <label>速度
-          <select data-control="speed">${optionList(['0.25', '0.5', '1', '2', '5', '10', '20'], '1', {'0.25': '0.25×', '0.5': '0.5×', '1': '1×', '2': '2×', '5': '5×', '10': '10×', '20': '20×'})}</select>
+        <button type="button" class="combat-client-preview-toggle" data-action="toggle-client-preview" aria-pressed="false">手机客户端预览</button>
+        <button type="button" data-action="step">单步到事件</button>
+        <button type="button" class="combat-quick-resolve" data-action="run-to-end">快速结算</button>
+        <label class="combat-speed-control">速度
+          <select data-control="speed">${optionList(['0.25', '0.5', '1', '1.5', '2', '3', '4', '5', '10', '20'], '1', {'0.25': '0.25×', '0.5': '0.5×', '1': '1×', '1.5': '1.5×', '2': '2×', '3': '3×', '4': '4×', '5': '5×', '10': '10×', '20': '20×'})}</select>
         </label>
         <label>种子 <input data-control="seed" type="text" maxlength="80"></label>
         <button type="button" data-action="formula">公式参数</button>
@@ -504,19 +698,26 @@
               <output data-role="battlefield-zoom" aria-live="polite">100%</output>
               <button type="button" class="combat-zoom-button" data-action="zoom-in" aria-label="放大战场" title="放大战场">＋</button>
             </div>
+            <div class="combat-client-action-rail" role="group" aria-label="全员普攻行动进度">
+              <span class="combat-client-action-rail-readout" data-role="client-action-rail-readout">全员普攻进度</span>
+              <div class="combat-client-action-track" data-role="client-action-track"></div>
+            </div>
             <div class="combat-battlefield"></div>
             <section class="combat-client-stats-drawer" aria-label="手机客户端实时统计"></section>
           </div>
+          <section class="combat-client-battle-log" role="log" aria-label="战斗文字记录" aria-live="off"></section>
           <section class="combat-client-action-dock" aria-label="手机客户端战斗操作"></section>
           <div class="combat-live-events" aria-live="polite"></div>
         </main>
         <div class="combat-column-resizer" data-column-resizer="right" role="separator" aria-orientation="vertical" aria-label="调整战斗布局与统计区域宽度" title="左右拖动调整区域宽度"></div>
         <aside class="combat-inspector-panel">
           <div class="combat-inspector-tabs">
+            <button type="button" data-tab="scene">场景图层</button>
             <button type="button" data-tab="stats">实时统计</button>
             <button type="button" data-tab="log">事件日志</button>
             <button type="button" data-tab="batch">批量校准</button>
           </div>
+          <div class="combat-inspector-scene-pane" hidden></div>
           <div class="combat-inspector-body"></div>
         </aside>
       </div>
@@ -528,19 +729,6 @@
             <button type="button" data-action="reset-formula">恢复新版预设</button>
             <button type="button" data-action="cancel-formula">取消</button>
             <button type="button" class="combat-primary" data-action="apply-formula">应用到当前战斗</button>
-          </div>
-        </form>
-      </dialog>
-      <dialog class="combat-weapon-library-dialog">
-        <form method="dialog">
-          <div class="weapon-library-heading">
-            <div><h3>武器库</h3><p>选择完整武器预设；秒伤由当前战斗公式实时计算，不能手工修改。</p></div>
-            <span data-role="weapon-library-hand"></span>
-          </div>
-          <div class="combat-weapon-library-content"></div>
-          <div class="combat-dialog-actions">
-            <button type="button" data-action="cancel-weapon-library">取消</button>
-            <button type="button" class="combat-primary" data-action="apply-weapon-preset">应用到主攻手</button>
           </div>
         </form>
       </dialog>
@@ -589,67 +777,6 @@
     }
   }
 
-  function normalizeClientPerspective(value, fallback = 0) {
-    const numeric = Number(value);
-    return Math.round(clamp(Number.isFinite(numeric) ? numeric : fallback, CLIENT_PERSPECTIVE_MIN, CLIENT_PERSPECTIVE_MAX));
-  }
-
-  function signedClientPerspective(value) {
-    return value > 0 ? `+${value}` : String(value);
-  }
-
-  function applyClientPerspective() {
-    root.style.setProperty('--client-enemy-perspective-angle', `${state.clientPerspective.enemy / 10}deg`);
-    root.style.setProperty('--client-ally-perspective-angle', `${state.clientPerspective.ally / 10}deg`);
-  }
-
-  function renderClientPerspectiveTools(preserveActiveNumber = false) {
-    const panel = root.querySelector('[data-role="client-perspective-panel"]');
-    const toggle = root.querySelector('[data-action="toggle-client-perspective"]');
-    if (!panel || !toggle) return;
-    panel.hidden = !state.clientPerspectiveOpen;
-    toggle.classList.toggle('active', state.clientPerspectiveOpen);
-    toggle.setAttribute('aria-expanded', String(state.clientPerspectiveOpen));
-    setText(toggle.querySelector('[data-role="client-perspective-summary"]'), `敌 ${signedClientPerspective(state.clientPerspective.enemy)} · 我 ${signedClientPerspective(state.clientPerspective.ally)}`);
-    ['enemy', 'ally'].forEach(team => {
-      root.querySelectorAll(`[data-client-perspective="${team}"]`).forEach(input => {
-        const inputValue = Number(input.value);
-        const editingValidNumber = preserveActiveNumber
-          && document.activeElement === input
-          && input.type === 'number'
-          && Number.isFinite(inputValue)
-          && inputValue >= CLIENT_PERSPECTIVE_MIN
-          && inputValue <= CLIENT_PERSPECTIVE_MAX;
-        if (!editingValidNumber) {
-          const nextValue = state.clientPerspective[team];
-          input.value = String(nextValue);
-          input.valueAsNumber = nextValue;
-          input.setAttribute('value', String(nextValue));
-        }
-      });
-    });
-  }
-
-  function setClientPerspective(options = {}, renderOptions = {}) {
-    ['enemy', 'ally'].forEach(team => {
-      if (options[team] !== undefined) state.clientPerspective[team] = normalizeClientPerspective(options[team], state.clientPerspective[team]);
-    });
-    applyClientPerspective();
-    renderClientPerspectiveTools(Boolean(renderOptions.preserveActiveNumber));
-    window.requestAnimationFrame(() => {
-      invalidateBattlefieldGeometry();
-      syncEffectSurfaceGeometry();
-      state.effectRuntime?.resize(readBattlefieldGeometry());
-      state.martialRuntime?.resize(readBattlefieldGeometry());
-    });
-    return clientPreviewState();
-  }
-
-  function toggleClientPerspectiveTools() {
-    state.clientPerspectiveOpen = !state.clientPerspectiveOpen;
-    renderClientPerspectiveTools();
-  }
-
   function clientPreviewState() {
     return {
       enabled: state.clientPreview,
@@ -657,41 +784,101 @@
       width: CLIENT_VIEWPORT.width,
       height: CLIENT_VIEWPORT.height,
       specVersion: CLIENT_UI_SPEC_VERSION,
-      perspective: {...state.clientPerspective}
+      speed: state.speed
     };
+  }
+
+  function syncStandaloneWindowButtons() {
+    const staticMode = isStaticPlannerMode();
+    const toggle = root.querySelector('[data-action="toggle-client-preview"]');
+    if (toggle) {
+      const active = staticMode ? state.standaloneWindowOpen : state.clientPreview;
+      toggle.classList.toggle('active', active);
+      toggle.setAttribute('aria-pressed', String(active));
+      if (staticMode) {
+        toggle.textContent = active ? '隐藏手机预览' : '手机客户端预览';
+        toggle.title = active ? '点击隐藏独立手机预览窗口（保留位置与状态）' : '弹出独立常驻的手机客户端预览窗口';
+      }
+    }
+    const pinBtn = root.querySelector('[data-action="toggle-preview-pin"]');
+    if (pinBtn) {
+      pinBtn.hidden = !isStandalonePreview;
+      pinBtn.classList.toggle('active', state.standaloneWindowPinned);
+      pinBtn.setAttribute('aria-pressed', String(state.standaloneWindowPinned));
+      pinBtn.textContent = state.standaloneWindowPinned ? '📌 已置顶' : '📌 置顶';
+    }
+    const exitBtn = root.querySelector('[data-action="exit-client-preview"]');
+    if (exitBtn && isStandalonePreview) {
+      exitBtn.textContent = '隐藏窗口';
+      exitBtn.title = '隐藏预览窗口（保留位置，再次点击主窗口按钮可重新显示）';
+    }
   }
 
   function applyClientPreview(recenter = true) {
     root.classList.toggle('client-preview-active', state.clientPreview);
+    root.classList.toggle('combat-planner-static-mode', isStaticPlannerMode());
+    if (!state.clientPreview) resetPaperdollHudPositions();
     root.style.setProperty('--client-preview-width', `${CLIENT_VIEWPORT.width}px`);
     root.style.setProperty('--client-preview-height', `${CLIENT_VIEWPORT.height}px`);
-    applyClientPerspective();
-    const toggle = root.querySelector('[data-action="toggle-client-preview"]');
-    if (toggle) {
-      toggle.classList.toggle('active', state.clientPreview);
-      toggle.setAttribute('aria-pressed', String(state.clientPreview));
-    }
+    const clientSpeedInput = root.querySelector('[data-control="client-speed"]');
+    if (clientSpeedInput && CLIENT_SPEED_OPTIONS.includes(state.speed)) clientSpeedInput.value = String(state.speed);
+    syncStandaloneWindowButtons();
     sizeBattlefieldStage(recenter);
     window.requestAnimationFrame(() => {
       invalidateBattlefieldGeometry();
       syncEffectSurfaceGeometry();
       state.effectRuntime?.resize(readBattlefieldGeometry());
       state.martialRuntime?.resize(readBattlefieldGeometry());
+      if (state.clientFormationCue?.kind === 'break') paintClientFormationBreak(state.clientFormationCue);
     });
   }
 
   function clearClientFormationIntro() {
-    window.clearTimeout(state.clientFormationIntroTimer);
+    cancelCombatPresentationTimer(state.clientFormationIntroTimer);
     state.clientFormationIntroTimer = 0;
     root.classList.remove('client-formation-intro');
   }
 
+  function resetClientFormationCamera() {
+    const stage = root.querySelector('[data-role="battlefield-stage"]');
+    if (!stage) return;
+    stage.style.removeProperty('--formation-cam-x');
+    stage.style.removeProperty('--formation-cam-y');
+    stage.style.removeProperty('--formation-cam-scale');
+    stage.style.removeProperty('--formation-cam-ox');
+    stage.style.removeProperty('--formation-cam-oy');
+  }
+
+  function stopClientFormationBreakFx() {
+    if (state.clientFormationBreakRaf) {
+      window.cancelAnimationFrame(state.clientFormationBreakRaf);
+      state.clientFormationBreakRaf = 0;
+    }
+    state.clientFormationBreakFx = null;
+    resetClientFormationCamera();
+    const layer = root.querySelector('[data-role="client-formation-break-layer"]');
+    if (layer) {
+      const fxCanvas = layer.querySelector('[data-role="client-formation-fx-canvas"]');
+      if (fxCanvas) {
+        const ctx = fxCanvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      }
+      const vig = layer.querySelector('[data-role="client-formation-vignette"]');
+      if (vig) vig.style.opacity = '0';
+      const seal = layer.querySelector('[data-role="client-formation-seal"]');
+      if (seal) seal.innerHTML = '';
+      const shields = layer.querySelector('[data-role="client-formation-shields"]');
+      if (shields) shields.innerHTML = '';
+    }
+  }
+
   function clearClientFormationCue() {
-    window.clearTimeout(state.clientFormationCueTimer);
+    cancelCombatPresentationTimer(state.clientFormationCueTimer);
     window.cancelAnimationFrame(state.clientFormationCueFrame);
     state.clientFormationCueTimer = 0;
     state.clientFormationCueFrame = 0;
     state.clientFormationCue = null;
+    stopClientFormationBreakFx();
     const notice = root.querySelector('[data-role="client-formation-notice"]');
     if (notice) {
       notice.textContent = '';
@@ -706,7 +893,7 @@
       .forEach(slot => {
         slot.classList.remove('client-line-cue', 'client-line-exposed');
         slot.style.removeProperty('--formation-slot-index');
-        slot.style.removeProperty('--formation-entry-y');
+        slot.style.removeProperty('--formation-entry-x');
         slot.style.removeProperty('--formation-accent');
       });
   }
@@ -722,7 +909,7 @@
     clearClientFormationIntro();
     void root.offsetWidth;
     root.classList.add('client-formation-intro');
-    state.clientFormationIntroTimer = window.setTimeout(clearClientFormationIntro, CLIENT_FORMATION_INTRO_MS);
+    state.clientFormationIntroTimer = scheduleCombatPresentation(clearClientFormationIntro, CLIENT_FORMATION_INTRO_MS);
   }
 
   function paintClientFormationCue() {
@@ -735,7 +922,7 @@
       .forEach(slot => {
         slot.classList.remove('client-line-cue', 'client-line-exposed');
         slot.style.removeProperty('--formation-slot-index');
-        slot.style.removeProperty('--formation-entry-y');
+        slot.style.removeProperty('--formation-entry-x');
         slot.style.removeProperty('--formation-accent');
       });
     if (layer) {
@@ -756,28 +943,28 @@
     const brokenRow = ['front', 'middle', 'back'][cue.brokenRowIndex];
     if (!brokenRow) return;
     exposedSlots
-      .sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)
+      .sort((upper, lower) => upper.getBoundingClientRect().top - lower.getBoundingClientRect().top)
       .forEach((slot, index) => {
         slot.classList.add('client-line-exposed');
         slot.style.setProperty('--formation-slot-index', index);
-        slot.style.setProperty('--formation-entry-y', cue.team === 'enemy' ? '7px' : '-7px');
+        slot.style.setProperty('--formation-entry-x', cue.team === 'enemy' ? '-7px' : '7px');
         slot.style.setProperty('--formation-accent', cue.team === 'enemy' ? '#f0d496' : '#ee746d');
       });
     state.clientFormationCueFrame = window.requestAnimationFrame(() => paintClientFormationBreak(cue));
   }
 
-  function formationRowBounds(team, rowIndex, stageRect) {
+  function formationRowBounds(team, rowIndex, stageRect, zoom = 1) {
     const row = ['front', 'middle', 'back'][rowIndex];
     if (!row) return null;
     const rects = [...root.querySelectorAll(`.combat-slot[data-team="${team}"][data-slot^="${row}_"]`)]
       .map(slot => slot.getBoundingClientRect())
       .filter(rect => rect.width > 0 && rect.height > 0);
     if (!rects.length) return null;
-    const left = Math.min(...rects.map(rect => rect.left)) - stageRect.left;
-    const right = Math.max(...rects.map(rect => rect.right)) - stageRect.left;
-    const top = Math.min(...rects.map(rect => rect.top)) - stageRect.top;
-    const bottom = Math.max(...rects.map(rect => rect.bottom)) - stageRect.top;
-    return {left, right, top, bottom, centerY: (top + bottom) / 2};
+    const left = (Math.min(...rects.map(rect => rect.left)) - stageRect.left) / zoom;
+    const right = (Math.max(...rects.map(rect => rect.right)) - stageRect.left) / zoom;
+    const top = (Math.min(...rects.map(rect => rect.top)) - stageRect.top) / zoom;
+    const bottom = (Math.max(...rects.map(rect => rect.bottom)) - stageRect.top) / zoom;
+    return {top, bottom, centerX: (left + right) / 2};
   }
 
   function paintClientFormationBreak(cue) {
@@ -787,21 +974,408 @@
     const layer = root.querySelector('[data-role="client-formation-break-layer"]');
     const notice = root.querySelector('[data-role="client-formation-notice"]');
     if (!stage || !layer) return;
+    const zoom = state.battlefieldZoom || 1;
     const stageRect = stage.getBoundingClientRect();
-    const broken = formationRowBounds(cue.team, cue.brokenRowIndex, stageRect);
-    const exposed = formationRowBounds(cue.team, cue.rowIndex, stageRect);
+    const broken = formationRowBounds(cue.team, cue.brokenRowIndex, stageRect, zoom);
+    const exposed = formationRowBounds(cue.team, cue.rowIndex, stageRect, zoom);
     if (!broken || !exposed) return;
-    const left = Math.max(4, Math.min(broken.left, exposed.left) - 3);
-    const right = Math.min(stageRect.width - 4, Math.max(broken.right, exposed.right) + 3);
-    const travelY = exposed.centerY - broken.centerY;
-    layer.style.setProperty('--formation-left', `${left}px`);
-    layer.style.setProperty('--formation-width', `${Math.max(40, right - left)}px`);
-    layer.style.setProperty('--formation-break-y', `${broken.centerY}px`);
-    layer.style.setProperty('--formation-travel-y', `${travelY}px`);
-    layer.style.setProperty('--formation-travel-20', `${travelY * .2}px`);
-    layer.style.setProperty('--formation-travel-82', `${travelY * .82}px`);
-    layer.className = `combat-formation-break-layer active team-${cue.team}`;
-    if (notice) notice.style.setProperty('--formation-notice-y', `${broken.centerY + travelY * .52}px`);
+    const stageW = Math.max(1, stage.offsetWidth || stageRect.width / zoom);
+    const stageH = Math.max(1, stage.offsetHeight || stageRect.height / zoom);
+    const top = Math.max(4, Math.min(broken.top, exposed.top) - 3);
+    const bottom = Math.min(stageH - 4, Math.max(broken.bottom, exposed.bottom) + 3);
+    const height = Math.max(40, bottom - top);
+    const travelX = exposed.centerX - broken.centerX;
+    layer.style.setProperty('--formation-top', `${top}px`);
+    layer.style.setProperty('--formation-height', `${height}px`);
+    layer.style.setProperty('--formation-break-x', `${broken.centerX}px`);
+    layer.style.setProperty('--formation-travel-x', `${travelX}px`);
+    layer.style.setProperty('--formation-travel-20', `${travelX * .2}px`);
+    layer.style.setProperty('--formation-travel-82', `${travelX * .82}px`);
+    layer.className = `combat-formation-break-layer active combo-fx team-${cue.team}`;
+    if (notice) {
+      notice.style.setProperty('--formation-notice-x', `${broken.centerX + travelX * .52}px`);
+      notice.classList.add('combo-seal-active');
+    }
+
+    // Launch Scheme F ("王炸混搭") 1:1 Demo hi-DPI Canvas + Camera + Vermilion Seal + Split Shield FX
+    const fxCanvas = layer.querySelector('[data-role="client-formation-fx-canvas"]');
+    const vig = layer.querySelector('[data-role="client-formation-vignette"]');
+    const sealHost = layer.querySelector('[data-role="client-formation-seal"]');
+    const shieldHost = layer.querySelector('[data-role="client-formation-shields"]');
+    if (!fxCanvas) return;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    fxCanvas.width = Math.round(stageW * dpr);
+    fxCanvas.height = Math.round(stageH * dpr);
+    const ctx = fxCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const isEnemy = cue.team === 'enemy';
+    const dir = travelX >= 0 ? 1 : -1;
+    const accent = isEnemy ? '#f0c96e' : '#f87171';
+    const hot = isEnemy ? '#fff7db' : '#ffe4e6';
+    const bx = broken.centerX;
+    const ex = exposed.centerX;
+    const midY = (top + bottom) * 0.5;
+    const scaleK = Math.max(0.82, Math.min(1.5, stageW / 390));
+
+    // Angle-locked heroic 16.5° diagonal slash geometry matching Demo proportions
+    const slashH = Math.min(stageH - 46 * scaleK, Math.max(255 * scaleK, height * 0.84));
+    const slashY1 = clamp(midY - slashH * 0.52, 24 * scaleK, stageH * 0.34);
+    const slashY2 = Math.min(stageH - 12 * scaleK, slashY1 + slashH);
+    const slashDy = Math.max(120, slashY2 - slashY1);
+    const slant = slashDy * 0.285;
+    const slashX1 = bx - dir * slant * 0.48;
+    const slashX2 = bx + dir * slant * 0.52;
+
+    // Build Vermilion/Gold Calligraphy Seal ("破阵" / "阵溃") in clear upper band below progress rail
+    if (sealHost) {
+      const mainTitle = isEnemy ? '破阵' : '阵溃';
+      const sealX = clamp((stageW * 0.5 + bx) * 0.5, stageW * 0.34, stageW * 0.66);
+      const sealY = clamp(top - 22 * scaleK, 68 * scaleK, Math.max(72 * scaleK, top - 16 * scaleK));
+      sealHost.innerHTML = `<div class="combat-formation-seal-box team-${cue.team}" style="left:${sealX.toFixed(1)}px;top:${sealY.toFixed(1)}px">
+        <div class="combat-formation-seal-main">${mainTitle}</div>
+        <div class="combat-formation-seal-sub">${escapeHtml(cue.message || '')}</div>
+      </div>`;
+    }
+
+    // Build Split-Shield Badges ("失护暴露") strictly above living standing units in newly exposed row
+    const exposedRowKey = ['front', 'middle', 'back'][cue.rowIndex];
+    const exposedSlotCenters = [];
+    if (shieldHost && exposedRowKey) {
+      const aliveSlotSet = state.engine && typeof state.engine.standingUnits === 'function'
+        ? new Set(
+          state.engine.standingUnits(cue.team)
+            .filter(u => String(u.config?.position || '').startsWith(`${exposedRowKey}_`))
+            .map(u => u.config.position)
+        )
+        : null;
+      const slots = [...root.querySelectorAll(`.combat-slot[data-team="${cue.team}"][data-slot^="${exposedRowKey}_"]`)];
+      const badgesHtml = [];
+      for (const slot of slots) {
+        const slotKey = slot.dataset.slot || '';
+        if (aliveSlotSet ? !aliveSlotSet.has(slotKey) : !slot.querySelector('.combat-unit-card:not(.dead):not(.downed)')) continue;
+        const r = slot.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const sx = (r.left + r.width * 0.5 - stageRect.left) / zoom;
+        const syTop = Math.max(28, (r.top - stageRect.top) / zoom - 2);
+        const syFoot = (r.bottom - stageRect.top) / zoom - 6;
+        exposedSlotCenters.push({x: sx, footY: syFoot});
+        badgesHtml.push(`<div class="combat-formation-shield-badge team-${cue.team}" data-role="formation-shield-badge" style="left:${sx.toFixed(1)}px;top:${syTop.toFixed(1)}px">
+          <svg width="26" height="24" viewBox="0 0 26 24" style="overflow:visible">
+            <path class="sh-l" d="M12 2 L3 5 V12 C3 17 7 20.5 12 22 Z" fill="rgba(255,245,215,.22)" stroke="${accent}" stroke-width="1.6"/>
+            <path class="sh-r" d="M14 2 L23 5 V12 C23 17 19 20.5 14 22 Z" fill="rgba(255,245,215,.22)" stroke="${accent}" stroke-width="1.6"/>
+          </svg>
+          <span class="combat-formation-shield-tag">失护暴露</span>
+        </div>`);
+      }
+      shieldHost.innerHTML = badgesHtml.join('');
+    }
+
+    // High-contrast Demo Scheme F particle bursts concentrated along the diagonal cut
+    const particles = [];
+    for (let i = 0; i < 48; i++) {
+      const isEmber = i % 3 === 0;
+      const tSlash = 0.08 + Math.random() * 0.84;
+      const baseX = slashX1 + (slashX2 - slashX1) * tSlash;
+      const baseY = slashY1 + (slashY2 - slashY1) * tSlash;
+      const spd = (75 + Math.random() * 225) * scaleK * (isEmber ? 1.25 : 0.92);
+      const ang = (Math.random() - 0.5) * 1.45;
+      particles.push({
+        x: baseX + (Math.random() - 0.5) * 16 * scaleK,
+        y: baseY + (Math.random() - 0.5) * 18 * scaleK,
+        vx: Math.cos(ang) * spd * dir + (Math.random() - 0.5) * 28 * scaleK,
+        vy: Math.sin(ang) * spd * 0.65 - Math.random() * 44 * scaleK,
+        r: (isEmber ? (2.0 + Math.random() * 2.6) : (3.0 + Math.random() * 7.2)) * scaleK,
+        ink: !isEmber,
+        life: 0.48 + Math.random() * 0.74,
+        delay: Math.random() * 0.14
+      });
+    }
+    const shards = [];
+    for (let i = 0; i < 34; i++) {
+      const z = 0.65 + Math.random() * 1.1;
+      const tSlash = 0.08 + Math.random() * 0.84;
+      const baseX = slashX1 + (slashX2 - slashX1) * tSlash;
+      const baseY = slashY1 + (slashY2 - slashY1) * tSlash;
+      const ang = (Math.random() - 0.5) * 2.0;
+      const spd = (95 + Math.random() * 225) * z * scaleK;
+      shards.push({
+        x: baseX + (Math.random() - 0.5) * 14 * scaleK,
+        y: baseY + (Math.random() - 0.5) * 14 * scaleK,
+        vx: Math.cos(ang) * spd * dir + (Math.random() - 0.5) * 52 * scaleK,
+        vy: Math.sin(ang) * spd * 0.82,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
+        w: 11.2 * z * scaleK,
+        h: 7.0 * z * scaleK,
+        z,
+        delay: 0.06 + Math.random() * 0.16,
+        life: 0.55 + Math.random() * 0.65
+      });
+    }
+    const wind = [];
+    for (let i = 0; i < 38; i++) {
+      wind.push({
+        x: isEnemy ? (-48 * scaleK + Math.random() * stageW * 0.56) : (stageW + 48 * scaleK - Math.random() * stageW * 0.56),
+        y: slashY1 + slashDy * Math.random(),
+        len: (40 + Math.random() * 102) * scaleK,
+        spd: (400 + Math.random() * 450) * scaleK * dir,
+        w: (1.0 + Math.random() * 1.7) * scaleK,
+        hot: i % 4 === 0,
+        delay: Math.random() * 0.34,
+        life: 0.45 + Math.random() * 0.55
+      });
+    }
+
+    if (state.clientFormationBreakRaf) window.cancelAnimationFrame(state.clientFormationBreakRaf);
+    const fx = {
+      cue,
+      startMs: performance.now(),
+      durationMs: 1650,
+      stageW, stageH, dpr, bx, ex, top, bottom, height, midY, dir, scaleK,
+      slashX1, slashY1, slashX2, slashY2,
+      accent, hot, particles, shards, wind, exposedSlotCenters
+    };
+    state.clientFormationBreakFx = fx;
+
+    const drawTaperedSlash = (x1, y1, x2, y2, halfW, fill, blur, blurCol) => {
+      const dx = x2 - x1, dy = y2 - y1, len = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / len, ny = dx / len;
+      const mx = (x1 + x2) * 0.5 + nx * (dir * 11 * scaleK);
+      const my = (y1 + y2) * 0.5 + ny * (dir * 11 * scaleK);
+      ctx.save();
+      ctx.fillStyle = fill;
+      if (blur) { ctx.shadowColor = blurCol || fill; ctx.shadowBlur = blur; }
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(mx + nx * halfW, my + ny * halfW, x2, y2);
+      ctx.quadraticCurveTo(mx - nx * halfW, my - ny * halfW, x1, y1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const stepFx = now => {
+      if (state.clientFormationBreakFx !== fx || state.clientFormationCue !== cue) {
+        state.clientFormationBreakRaf = 0;
+        return;
+      }
+      // Keep formation-break playback dramatic even at 2x/3x combat speed (never truncated!)
+      const speedMul = Math.max(0.5, Math.min(1.35, state.speed || 1));
+      const elapsed = (now - fx.startMs) * speedMul;
+      const sec = elapsed / 1000;
+      const p = elapsed / fx.durationMs;
+      if (p >= 1) {
+        stopClientFormationBreakFx();
+        return;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, stageW, stageH);
+
+      // 1. Camera micro-zoom + damped impact shake + radial focus vignette
+      let shakeX = 0, shakeY = 0, camScale = 1;
+      if (p < 0.26) {
+        const k = Math.pow(1 - p / 0.26, 1.7);
+        shakeX = Math.sin(sec * 78) * 5.2 * k;
+        shakeY = Math.cos(sec * 94) * 2.2 * k;
+      }
+      if (p < 0.65) {
+        const zp = p < 0.14 ? (p / 0.14) : (1 - (p - 0.14) / 0.51);
+        camScale = 1 + Math.max(0, zp) * 0.045;
+      }
+      stage.style.setProperty('--formation-cam-ox', `${((bx / stageW) * 100).toFixed(1)}%`);
+      stage.style.setProperty('--formation-cam-oy', `${((midY / stageH) * 100).toFixed(1)}%`);
+      stage.style.setProperty('--formation-cam-x', `${shakeX.toFixed(2)}px`);
+      stage.style.setProperty('--formation-cam-y', `${shakeY.toFixed(2)}px`);
+      stage.style.setProperty('--formation-cam-scale', camScale.toFixed(4));
+
+      if (vig) {
+        const vigAlpha = p < 0.12 ? (p / 0.12) * 0.74 : Math.max(0, (1 - (p - 0.12) / 0.64) * 0.74);
+        vig.style.setProperty('--vx', `${((bx / stageW) * 100).toFixed(1)}%`);
+        vig.style.setProperty('--vy', `${((midY / stageH) * 100).toFixed(1)}%`);
+        vig.style.opacity = vigAlpha.toFixed(3);
+      }
+
+      // 2. Brief curved flash arc right as the blade shatters the frontline
+      if (p < 0.14) {
+        const a = p < 0.07 ? Math.min(1, p / 0.05) : Math.max(0, 1 - (p - 0.07) / 0.07);
+        ctx.save();
+        ctx.globalAlpha = a * 0.62;
+        ctx.strokeStyle = hot;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 2.8 * scaleK;
+        ctx.beginPath();
+        ctx.moveTo(bx, slashY1 + 14);
+        ctx.quadraticCurveTo(bx - dir * 24 * scaleK, midY, bx, slashY2 - 14);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Sleek translucent crescent sword-qi arc sweeping toward newly exposed row
+      if (p > 0.10 && p < 0.62) {
+        const wp = (p - 0.10) / 0.52;
+        const ease = 1 - Math.pow(1 - wp, 3);
+        const wx = bx + (ex - bx) * ease;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(wp * Math.PI) * 0.44;
+        const grad = ctx.createLinearGradient(wx - dir * 18 * scaleK, 0, wx + dir * 26 * scaleK, 0);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.58, accent);
+        grad.addColorStop(1, hot);
+        ctx.fillStyle = grad;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(wx, slashY1 + 16);
+        ctx.quadraticCurveTo(wx + dir * 28 * scaleK, midY, wx, slashY2 - 16);
+        ctx.quadraticCurveTo(wx + dir * 8 * scaleK, midY, wx, slashY1 + 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Tapered ink sword slash ripping diagonally across the frontline (hero focal element)
+      if (p < 0.62) {
+        const sp = Math.min(1, p / 0.11);
+        const fade = p < 0.30 ? 1 : Math.max(0, 1 - (p - 0.30) / 0.32);
+        const cx2 = slashX1 + (slashX2 - slashX1) * sp;
+        const cy2 = slashY1 + (slashY2 - slashY1) * sp;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        drawTaperedSlash(slashX1, slashY1, cx2, cy2, 18 * scaleK * (1 - p * 0.40), '#05070b', 10, '#000');
+        drawTaperedSlash(slashX1 + dir * 7 * scaleK, slashY1 + 16 * scaleK, cx2 - dir * 5 * scaleK, cy2 - 12 * scaleK, 10 * scaleK * (1 - p * 0.48), accent, 16, accent);
+        drawTaperedSlash(slashX1 + dir * 2 * scaleK, slashY1 + 5 * scaleK, cx2, cy2, 3.8 * scaleK * (1 - p * 0.58), '#ffffff', 10, hot);
+        ctx.restore();
+      }
+
+      // 5. Exposed ground warning rings under newly exposed living units
+      if (p > 0.18 && p < 0.72) {
+        const rp = (p - 0.18) / 0.54;
+        const glow = Math.sin(rp * Math.PI);
+        ctx.save();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.4 * scaleK;
+        ctx.globalAlpha = glow * 0.85;
+        for (const pt of exposedSlotCenters) {
+          ctx.beginPath();
+          ctx.ellipse(pt.x, pt.footY, (22 + rp * 16) * scaleK, (6 + rp * 4.5) * scaleK, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 6. High-contrast ink splatter drops + glowing embers (1:1 Demo style)
+      for (const pt of particles) {
+        const tp = (sec - pt.delay) / pt.life;
+        if (tp <= 0 || tp >= 1) continue;
+        const ease = 1 - Math.pow(1 - tp, 2.2);
+        const px = pt.x + pt.vx * ease * 0.55;
+        const py = pt.y + pt.vy * ease * 0.55 + tp * tp * 28 * scaleK;
+        ctx.save();
+        ctx.globalAlpha = (1 - tp) * (pt.ink ? 0.90 : 0.96);
+        ctx.fillStyle = pt.ink ? '#07090e' : hot;
+        if (!pt.ink) {
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 10;
+        }
+        ctx.beginPath();
+        ctx.ellipse(px, py, pt.r * (1.3 - tp * 0.5), pt.r * 0.65, Math.atan2(pt.vy, pt.vx), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 7. Sharp 3D-depth qi shards blasting toward exposed column
+      if (p >= 0.05) {
+        for (const s of shards) {
+          const sp = (sec - s.delay) / s.life;
+          if (sp <= 0 || sp >= 1) continue;
+          const ease = 1 - Math.pow(1 - sp, 2.4);
+          const sx = s.x + s.vx * ease * 0.68;
+          const sy = s.y + s.vy * ease * 0.68;
+          ctx.save();
+          ctx.globalAlpha = (1 - sp) * 0.92;
+          ctx.translate(sx, sy);
+          ctx.rotate(s.rot + s.vrot * sp);
+          ctx.fillStyle = s.z > 1.15 ? '#ffffff' : accent;
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 10 * s.z;
+          ctx.beginPath();
+          ctx.moveTo(-s.w * 0.6, -s.h * 0.3);
+          ctx.lineTo(s.w * 0.72, 0);
+          ctx.lineTo(-s.w * 0.2, s.h * 0.68);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 8. Full-battlefield directional gale & embers
+      const galeFade = p < 0.14 ? p / 0.14 : Math.max(0, 1 - (p - 0.14) / 0.74);
+      for (const w of wind) {
+        const wp = (sec - w.delay) / w.life;
+        if (wp <= 0 || wp >= 1) continue;
+        const wx = w.x + w.spd * wp * 0.85;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(wp * Math.PI) * galeFade * (w.hot ? 0.92 : 0.48);
+        const grad = ctx.createLinearGradient(wx - w.len * dir, w.y, wx, w.y);
+        grad.addColorStop(0, 'transparent');
+        grad.addColorStop(1, w.hot ? hot : accent);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = w.w;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wx - w.len * dir, w.y);
+        ctx.lineTo(wx, w.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 9. Animate Vermilion Seal stamp drop & Split Shield badges
+      const sealBox = sealHost?.querySelector('.combat-formation-seal-box');
+      if (sealBox) {
+        if (p < 0.06) {
+          sealBox.style.opacity = '0';
+        } else if (p < 0.18) {
+          const sp = (p - 0.06) / 0.12;
+          const sc = 2.35 - 1.42 * (1 - Math.pow(1 - sp, 3));
+          sealBox.style.opacity = String(Math.min(1, sp * 1.5));
+          sealBox.style.transform = `translate(-50%, -50%) scale(${sc.toFixed(3)}) rotate(-4deg)`;
+        } else if (p < 0.72) {
+          const sc = 0.93 + Math.min(1, (p - 0.18) / 0.08) * 0.07;
+          sealBox.style.opacity = '1';
+          sealBox.style.transform = `translate(-50%, -50%) scale(${sc.toFixed(3)}) rotate(-4deg)`;
+        } else {
+          const fp = (p - 0.72) / 0.28;
+          sealBox.style.opacity = String(Math.max(0, 1 - fp));
+          sealBox.style.transform = `translate(-50%, ${(-50 - fp * 14).toFixed(1)}%) scale(1.04) rotate(-4deg)`;
+        }
+      }
+
+      if (shieldHost) {
+        shieldHost.querySelectorAll('[data-role="formation-shield-badge"]').forEach(b => {
+          const sl = b.querySelector('.sh-l');
+          const sr = b.querySelector('.sh-r');
+          if (p < 0.16) {
+            b.style.opacity = '0';
+          } else if (p < 0.88) {
+            const bp = (p - 0.16) / 0.72;
+            const split = Math.min(1, bp / 0.35);
+            const fade = bp < 0.68 ? 1 : Math.max(0, 1 - (bp - 0.68) / 0.32);
+            b.style.opacity = fade.toFixed(3);
+            if (sl) sl.setAttribute('transform', `translate(${(-split * 6).toFixed(1)} ${(split * 2).toFixed(1)}) rotate(${(-split * 24).toFixed(1)} 12 12)`);
+            if (sr) sr.setAttribute('transform', `translate(${(split * 6).toFixed(1)} ${(split * 2).toFixed(1)}) rotate(${(split * 24).toFixed(1)} 14 12)`);
+          } else {
+            b.style.opacity = '0';
+          }
+        });
+      }
+
+      state.clientFormationBreakRaf = window.requestAnimationFrame(stepFx);
+    };
+    state.clientFormationBreakRaf = window.requestAnimationFrame(stepFx);
   }
 
   function showClientFormationCue(message, team, rowIndex, options = {}) {
@@ -811,7 +1385,12 @@
     clearClientFormationCue();
     state.clientFormationCue = {message, team, rowIndex, kind, brokenRowIndex: Number(options.brokenRowIndex)};
     paintClientFormationCue();
-    state.clientFormationCueTimer = window.setTimeout(clearClientFormationCue, CLIENT_FORMATION_CUE_MS);
+    const curSpeed = Math.max(0.5, state.speed || 1);
+    const fxSpeed = Math.min(1.35, curSpeed);
+    const cueDelayMs = kind === 'break'
+      ? Math.round(CLIENT_FORMATION_CUE_MS * (curSpeed / fxSpeed))
+      : CLIENT_FORMATION_CUE_MS;
+    state.clientFormationCueTimer = scheduleCombatPresentation(clearClientFormationCue, cueDelayMs);
   }
 
   function syncClientFrontlineCue(event = {}) {
@@ -852,23 +1431,61 @@
     const wasEnabled = state.clientPreview;
     if (options.viewport !== undefined && options.viewport !== CLIENT_VIEWPORT.id) throw new Error('手机客户端预览尺寸固定为 390x844');
     if (options.enabled !== undefined) state.clientPreview = Boolean(options.enabled);
+    if (!wasEnabled && state.clientPreview && !CLIENT_SPEED_OPTIONS.includes(state.speed)) setPlaybackSpeed(1);
     if (!wasEnabled && state.clientPreview) state.clientStatsOpen = false;
     if (!state.clientPreview) {
       state.clientStatsOpen = false;
-      state.clientPerspectiveOpen = false;
       clearClientFormationPresentation();
       clearClientTestStatuses();
     }
     if (state.clientPreview && !document.getElementById('combat-simulation-page')?.classList.contains('active')) switchPage('combat');
     applyClientPreview(true);
+    paintClientActionRail();
+    state.sceneLayerController?.refresh();
+    renderClientCombatLog();
     renderClientActionDock();
     renderClientStatsDrawer();
-    renderClientPerspectiveTools();
     return clientPreviewState();
   }
 
   function toggleClientPreview(enabled = !state.clientPreview) {
+    if (isStaticPlannerMode() && window.jiuzhouNative?.toggleCombatPreviewWindow) {
+      const snapshot = clone(state.planning);
+      state.lastPreviewSyncSignature = JSON.stringify(snapshot);
+      window.jiuzhouNative.toggleCombatPreviewWindow(snapshot)
+        .then(info => {
+          if (!info) return;
+          state.standaloneWindowOpen = Boolean(info.open);
+          state.standaloneWindowPinned = Boolean(info.pinned);
+          syncStandaloneWindowButtons();
+        })
+        .catch(error => toast(`手机客户端预览窗口切换失败：${error.message}`, true));
+      return;
+    }
     setClientPreview({enabled});
+  }
+
+  function exitClientPreview() {
+    if (isStandalonePreview && window.jiuzhouNative?.hideCombatPreviewWindow) {
+      if (state.engine?.status === 'running') {
+        state.engine.pause();
+        renderToolbar();
+      }
+      window.jiuzhouNative.hideCombatPreviewWindow().catch(() => {});
+      return;
+    }
+    setClientPreview({enabled: false});
+  }
+
+  function togglePreviewWindowPin() {
+    if (!isStandalonePreview || !window.jiuzhouNative?.setCombatPreviewPinned) return;
+    window.jiuzhouNative.setCombatPreviewPinned(!state.standaloneWindowPinned)
+      .then(info => {
+        if (!info) return;
+        state.standaloneWindowPinned = Boolean(info.pinned);
+        syncStandaloneWindowButtons();
+      })
+      .catch(() => {});
   }
 
   function startColumnResize(event, handle) {
@@ -926,6 +1543,8 @@
     const speedInput = root.querySelector('[data-control="speed"]');
     if (document.activeElement !== seedInput) seedInput.value = state.engine.seed;
     if (document.activeElement !== speedInput) speedInput.value = String(state.speed);
+    const clientSpeedInput = root.querySelector('[data-control="client-speed"]');
+    if (clientSpeedInput && CLIENT_SPEED_OPTIONS.includes(state.speed)) clientSpeedInput.value = String(state.speed);
     const effectSelect = root.querySelector('[data-control="effect-mode"]');
     if (effectSelect) {
       const manifests = CombatEffects.listCombatEffects();
@@ -958,6 +1577,7 @@
     const zoomIn = root.querySelector('[data-action="zoom-in"]');
     if (zoomOut) zoomOut.disabled = state.battlefieldZoom <= BATTLEFIELD_ZOOM_MIN + 1e-9;
     if (zoomIn) zoomIn.disabled = state.battlefieldZoom >= BATTLEFIELD_ZOOM_MAX - 1e-9;
+    state.sceneLayerController?.refreshPositionInteractivity();
   }
 
   function clientMartialAutoEnabled(actor = clientActionActor()) {
@@ -1014,6 +1634,157 @@
     root.querySelector('.combat-live-events').textContent = state.lastEventMessage;
   }
 
+  function clientCombatLogEntry(event, lookupUnit) {
+    const fragments = [];
+    const add = (value, tone = '') => fragments.push({text: String(value), tone});
+    const unit = id => {
+      const config = lookupUnit(id)?.config;
+      const tone = config?.team === 'enemy' ? 'enemy' : config?.team === 'ally' ? 'ally' : 'system';
+      return {name: String(config?.name || id || '未知单位'), tone};
+    };
+    const addUnit = id => {
+      const value = unit(id);
+      add(value.name, value.tone);
+    };
+    const amount = value => String(Math.round(Math.max(0, Number(value) || 0) * 10) / 10);
+    if (event?.type === 'damage') {
+      addUnit(event.actorId);
+      add('以');
+      add(String(event.actionName || '普攻'), 'action');
+      if (Number(event.segmentCount) > 1) add(`（第${Number(event.segmentIndex) + 1}击）`, 'segment');
+      add('攻击');
+      addUnit(event.targetId);
+      add('，');
+      if (!event.hit?.success) {
+        add('攻击被闪避', 'dodge');
+      } else {
+        const hpDamage = Math.max(0, Number(event.damage?.hpDamage) || 0);
+        const shieldAbsorbed = Math.max(0, Number(event.damage?.shieldAbsorbed) || 0);
+        add(event.crit?.success ? '会心命中' : '命中', event.crit?.success ? 'crit' : 'hit');
+        if (event.parry?.success) add('，但遭到招架', 'parry');
+        if (hpDamage > 0) {
+          add(event.parry?.success ? '，仍造成' : '，造成');
+          add(amount(hpDamage), 'damage');
+          add('点气血伤害');
+        } else if (shieldAbsorbed <= 0) {
+          add('，未造成气血伤害');
+        }
+        if (shieldAbsorbed > 0) {
+          add('，护盾吸收');
+          add(amount(shieldAbsorbed), 'shield');
+          add('点伤害');
+        }
+      }
+      add('。');
+      return {category: 'damage', fragments};
+    }
+    if (event?.type === 'heal' || event?.type === 'shield') {
+      addUnit(event.actorId);
+      add('以');
+      add(String(event.actionName || '招式'), 'action');
+      add('为');
+      addUnit(event.targetId);
+      const effective = Math.max(0, Number(event.effectiveAmount) || 0);
+      if (event.type === 'heal') {
+        if (effective > 0) { add('恢复'); add(amount(effective), 'heal'); add('点气血'); }
+        else add('治疗，但未产生有效恢复');
+      } else if (effective > 0) {
+        add('提供'); add(amount(effective), 'shield'); add('点护盾');
+      } else add('施加护盾，但未增加护盾值');
+      add('。');
+      return {category: event.type, fragments};
+    }
+    if (event?.type === 'downed' || event?.type === 'death') {
+      addUnit(event.targetId);
+      add(event.type === 'downed' ? '倒地了。' : '死亡了。', event.type);
+      return {category: event.type, fragments};
+    }
+    if (event?.type === 'battle_end') {
+      add(String(event.message || '战斗结束'), event.winner === 'ally' ? 'ally' : event.winner === 'enemy' ? 'enemy' : 'system');
+      return {category: 'system', fragments};
+    }
+    if (event?.type === 'battle_start') {
+      add('战斗开始。', 'system');
+      return {category: 'system', fragments};
+    }
+    if (event?.type === 'no_target') {
+      addUnit(event.actorId);
+      add('的普攻没有合法目标，攻击落空。', 'dodge');
+      return {category: 'system', fragments};
+    }
+    if (event?.type === 'action_failed' || event?.type === 'action_interrupted') {
+      add(String(event.message || '本次行动未能完成。'), 'system');
+      return {category: 'system', fragments};
+    }
+    return null;
+  }
+
+  function renderClientCombatLog() {
+    if (!state.clientPreview) return;
+    const host = root.querySelector('.combat-client-battle-log');
+    const events = state.engine?.events || [];
+    if (!host) return;
+    const lastEvent = events[events.length - 1] || null;
+    if (state.clientCombatLogEngine === state.engine
+      && state.clientCombatLogEvents === events
+      && state.clientCombatLogLength === events.length
+      && state.clientCombatLogLastEvent === lastEvent
+      && state.clientCombatLogHost === host) return;
+
+    const nearBottom = host.scrollHeight - host.scrollTop - host.clientHeight <= 28;
+    const oldTop = host.scrollTop;
+    const sameStream = state.clientCombatLogEngine === state.engine
+      && state.clientCombatLogEvents === events
+      && state.clientCombatLogHost === host;
+    const previousIndex = sameStream && state.clientCombatLogLastEvent
+      ? events.indexOf(state.clientCombatLogLastEvent) : -1;
+    const append = previousIndex >= 0 && state.clientCombatLogLength <= events.length;
+    const anchor = !append && !nearBottom
+      ? [...host.querySelectorAll('[data-client-log-event-id]')].find(row => row.offsetTop + row.offsetHeight > oldTop)
+      : null;
+    const anchorId = anchor?.dataset.clientLogEventId || '';
+    const anchorOffset = anchor ? anchor.offsetTop - oldTop : 0;
+    const source = append ? events.slice(previousIndex + 1) : events;
+    const entries = source.map(event => ({event, entry: clientCombatLogEntry(event, id => clientLogUnitSnapshots.get(event)?.[id] || state.engine.getUnit(id))}))
+      .filter(item => item.entry);
+    const html = entries.map(({event, entry}) => {
+      const fragments = entry.fragments.map(fragment => {
+        const content = escapeHtml(fragment.text);
+        return fragment.tone ? `<span class="combat-client-log-${fragment.tone}">${content}</span>` : content;
+      }).join('');
+      return `<div class="combat-client-log-line ${entry.category}" data-client-log-event-id="${escapeHtml(event.id)}">${fragments}</div>`;
+    }).join('');
+    if (append) {
+      if (html) {
+        host.querySelector('.combat-client-log-empty')?.remove();
+        host.insertAdjacentHTML('beforeend', html);
+      }
+      if (events.length >= 5000) {
+        const retained = new Set(events.map(event => event.id));
+        while (host.firstElementChild?.dataset.clientLogEventId
+          && !retained.has(host.firstElementChild.dataset.clientLogEventId)) {
+          const removed = host.firstElementChild;
+          const height = removed.offsetHeight;
+          removed.remove();
+          if (!nearBottom) host.scrollTop = Math.max(0, host.scrollTop - height);
+        }
+      }
+    } else {
+      host.innerHTML = html || '<div class="combat-client-log-empty">战斗信息将在这里出现</div>';
+    }
+    if (nearBottom) host.scrollTop = host.scrollHeight;
+    else if (!append) {
+      const nextAnchor = [...host.querySelectorAll('[data-client-log-event-id]')]
+        .find(row => row.dataset.clientLogEventId === anchorId);
+      host.scrollTop = nextAnchor ? nextAnchor.offsetTop - anchorOffset : oldTop;
+    }
+    state.clientCombatLogEngine = state.engine;
+    state.clientCombatLogEvents = events;
+    state.clientCombatLogLength = events.length;
+    state.clientCombatLogLastEvent = lastEvent;
+    state.clientCombatLogHost = host;
+  }
+
   function targetName(targetId) {
     return targetId ? state.engine.getUnit(targetId)?.config.name || '已离场' : '';
   }
@@ -1022,9 +1793,8 @@
     return unit.config.targetPolicy === 'locked' ? unit.config.lockedTargetId : '';
   }
 
-  function handTarget(unit, hand) {
-    const runtimeKey = hand === 'off' ? 'lastOffTargetId' : 'lastMainTargetId';
-    const actualTargetId = unit.runtime[runtimeKey] || '';
+  function actionTarget(unit) {
+    const actualTargetId = unit.runtime.lastTargetId || '';
     const intendedTargetId = actualTargetId ? '' : lockedTargetId(unit);
     const targetId = actualTargetId || intendedTargetId;
     const mode = actualTargetId ? 'last' : intendedTargetId ? 'locked' : 'pending';
@@ -1034,10 +1804,10 @@
       mode,
       label: targetId ? `→${name}` : '→待选',
       title: actualTargetId
-        ? `${hand === 'off' ? '副攻手' : '主攻手'}上次实际目标：${name}`
+        ? `上次行动目标：${name}`
         : intendedTargetId
           ? `锁定目标：${name}；实际出手时仍会重新检查距离与阵线`
-          : `${hand === 'off' ? '副攻手' : '主攻手'}将在普攻计时完成时选择合法目标`
+          : '行动条完成时选择合法目标'
     };
   }
 
@@ -1059,7 +1829,7 @@
       .sort((left, right) => left.startedAt - right.startedAt);
   }
 
-  function clientTestStatusMarkup(unitId, now = performance.now()) {
+  function clientTestStatusMarkup(unitId, now = presentationNow()) {
     return visibleClientTestStatuses(unitId).map(status => {
       const remaining = Math.max(0, status.expiresAt - now);
       const ratio = clamp(remaining / status.durationMs, 0, 1);
@@ -1069,7 +1839,7 @@
     }).join('');
   }
 
-  function renderClientTestStatusArea(unitId, now = performance.now(), scrollToNewest = false) {
+  function renderClientTestStatusArea(unitId, now = presentationNow(), scrollToNewest = false) {
     const area = root.querySelector(`[data-client-statuses="${CSS.escape(unitId)}"]`);
     if (!area) return;
     const previousScroll = area.scrollLeft;
@@ -1107,7 +1877,7 @@
     const applicationKey = `${executionId || 'manual'}|${definition.id}|${unitId}`;
     if (state.clientTestStatusApplications.has(applicationKey)) return;
     state.clientTestStatusApplications.add(applicationKey);
-    const now = performance.now();
+    const now = presentationNow();
     const statuses = state.clientTestStatuses.get(unitId) || [];
     const current = statuses.find(item => item.id === definition.id);
     const durationMs = definition.duration * 1000;
@@ -1182,9 +1952,10 @@
     state.clientStatusPointer = null;
   }
 
-  function paintClientTestStatuses(now = performance.now()) {
-    if (!state.clientPreview || now - state.lastClientStatusPaintAt < CLIENT_STATUS_PAINT_INTERVAL_MS) return;
-    state.lastClientStatusPaintAt = now;
+  function paintClientTestStatuses(realNow = performance.now()) {
+    if (!state.clientPreview || realNow - state.lastClientStatusPaintAt < CLIENT_STATUS_PAINT_INTERVAL_MS) return;
+    state.lastClientStatusPaintAt = realNow;
+    const now = presentationNow(realNow);
     for (const [unitId, statuses] of state.clientTestStatuses) {
       const unit = state.engine?.getUnit(unitId);
       if (!unit || unit.runtime.state !== 'standing') {
@@ -1212,45 +1983,55 @@
     });
   }
 
+  function unitMaxHp(unit) {
+    return unit?.effective?.maxHp ?? unit?.config?.maxHp ?? 1;
+  }
+
+  function unitMaxMp(unit) {
+    return unit?.effective?.maxMp ?? unit?.config?.maxMp ?? 0;
+  }
+
+  function currentItemStoreData() {
+    try { return window.__mudItemStore?.get?.() || {items: [], sets: [], equipped: {}, equippedInstances: {}}; }
+    catch (_) { return {items: [], sets: [], equipped: {}, equippedInstances: {}}; }
+  }
+
   function presentedHp(unit) {
     const pending = state.martialHpPresentation.get(unit.config.id);
-    return pending ? clamp(pending.hp, 0, unit.config.maxHp) : unit.runtime.hp;
+    return pending ? clamp(pending.hp, 0, unitMaxHp(unit)) : unit.runtime.hp;
   }
 
   function unitCard(unit) {
     const {config, runtime} = unit;
+    const maxHp = unitMaxHp(unit);
+    const maxMp = unitMaxMp(unit);
     const visibleHp = presentedHp(unit);
     const lifeState = presentedLifeState(unit);
-    const hpRatio = clamp(visibleHp / config.maxHp, 0, 1);
-    const mpRatio = config.maxMp ? clamp(runtime.mp / config.maxMp, 0, 1) : 0;
-    const stateText = unitStateText(unit);
-    const attackTimer = (hand, label, progress) => {
+    const defeated = runtime.state === 'downed' || runtime.state === 'dead';
+    const hpRatio = clamp(visibleHp / maxHp, 0, 1);
+    const mpRatio = maxMp ? clamp(runtime.mp / maxMp, 0, 1) : 0;
+    const actionTimer = progress => {
       const ratio = clamp(progress, 0, 1);
       const percent = Math.round(ratio * 100);
-      const target = handTarget(unit, hand);
-      return `<span class="combat-attack-timer ${hand}" title="${label}普攻进度 ${percent}%">
-        <span class="combat-attack-label">${label}</span>
-        <span class="combat-meter attack ${hand}" data-attack-hand="${hand}" data-attack-progress="${percent}" role="progressbar" aria-label="${label}普攻进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" style="--meter-ratio:${ratio}"><i></i></span>
-        <span class="combat-attack-target ${target.mode}" data-attack-target="${hand}" title="${escapeHtml(target.title)}">${escapeHtml(target.label)}</span>
+      return `<span class="combat-attack-timer" title="行动进度 ${percent}%">
+        <span class="combat-meter attack" data-action-progress="${percent}" role="progressbar" aria-label="行动进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" style="--meter-ratio:${ratio}"><i></i></span>
       </span>`;
     };
-    return `<button type="button" draggable="true" data-unit-id="${escapeHtml(config.id)}" class="combat-unit-card${config.team === 'enemy' ? ' enemy' : ''}${config.isSelf ? ' self' : ''} ${lifeState}${config.id === state.selectedUnitId ? ' selected' : ''}${config.id === state.clientTargetId ? ' client-targeted' : ''}" title="左键编辑；右键打开操作菜单；可拖到本方其他阵位">
-      <span class="combat-card-top"><span class="combat-card-name" data-card-name>${escapeHtml(config.name)}</span><span class="combat-card-state" data-card-state${stateText ? '' : ' hidden'}>${escapeHtml(stateText)}</span><span class="combat-card-level" data-card-level>Lv.${config.level}</span></span>
-      <span class="combat-meter hp" data-meter="hp" data-hp-ratio="${hpRatio}" role="progressbar" aria-label="气血" aria-valuemin="0" aria-valuemax="${config.maxHp}" aria-valuenow="${visibleHp}" style="--hp-current-ratio:${hpRatio};--hp-trail-ratio:${hpRatio};--hp-heal-ratio:${hpRatio}"><i class="combat-hp-trail"></i><i class="combat-hp-heal"></i><i class="combat-hp-current"></i><span class="combat-hp-value" data-card-hp>${round(visibleHp, 0)}/${round(config.maxHp, 0)}</span></span>
+    return `<button type="button" draggable="true" data-unit-id="${escapeHtml(config.id)}" class="combat-unit-card${config.team === 'enemy' ? ' enemy' : ''}${config.isSelf ? ' self' : ''} ${lifeState}${defeated ? ' combat-defeated' : ''}${config.id === state.selectedUnitId ? ' selected' : ''}${config.id === state.clientTargetId ? ' client-targeted' : ''}" title="左键编辑；右键打开操作菜单；可拖到本方其他阵位">
+      <span class="combat-card-hud">
+      <span class="combat-card-top"><span class="combat-card-name" data-card-name>${escapeHtml(config.name)}</span></span>
+      <span class="combat-meter hp" data-meter="hp" data-hp-ratio="${hpRatio}" role="progressbar" aria-label="气血" aria-valuemin="0" aria-valuemax="${maxHp}" aria-valuenow="${visibleHp}" style="--hp-current-ratio:${hpRatio};--hp-trail-ratio:${hpRatio};--hp-heal-ratio:${hpRatio}"><i class="combat-hp-trail"></i><i class="combat-hp-heal"></i><i class="combat-hp-current"></i><span class="combat-hp-value" data-card-hp>${round(visibleHp, 0)}/${round(maxHp, 0)}</span></span>
       <span class="combat-meter mp" data-meter="mp" style="--meter-ratio:${mpRatio}"><i></i></span>
-      <span class="combat-attack-timers">
-        ${attackTimer('main', '主', runtime.mainProgress)}
-        ${config.offHand.enabled ? attackTimer('off', '副', runtime.offProgress) : '<span class="combat-attack-timer combat-attack-timer-placeholder" aria-hidden="true"><span class="combat-attack-label">副</span><span class="combat-meter attack off"><i></i></span></span>'}
+      ${actionTimer(runtime.mainProgress)}
       </span>
-      <span class="combat-client-statuses" data-client-statuses="${escapeHtml(config.id)}" aria-label="增益与减益">${clientTestStatusMarkup(config.id)}</span>
     </button>`;
   }
 
   function gridForTeam(team) {
     const units = state.engine.teamUnits(team);
-    // 双方前阵都必须朝向交战中线。敌方九宫格位于画面上方，因此它的
-    // 视觉顺序应当从上到下显示后阵、中阵、前阵；阵位稳定 ID 与引擎中的
-    // front/middle/back 纵深语义保持不变，避免影响距离、保护层和旧存档。
+    // 我方位于左侧、敌方位于右侧，双方前阵都朝向中央。
+    // 每个屏幕横行是同一侧向列，上中下对应稳定阵位的 left/center/right；
+    // 只转换显示顺序，不改变 front/middle/back 的距离与保护层语义。
     const displayRows = formationDisplayRows(team);
     const displayPositions = formationDisplayPositions(team);
     const slots = displayPositions.map(position => {
@@ -1261,7 +2042,7 @@
       </div>`;
     }).join('');
     const count = units.length;
-    return `<section class="combat-team-zone">
+    return `<section class="combat-team-zone" data-team="${team}">
       <div class="combat-team-heading"><strong>${TEAM_LABELS[team]}九宫格</strong><span>${count}/${team === 'ally' && !state.engine.scenario.allowAllyOverflow ? 5 : 9} 人 · 倒地占位但不保护阵线</span></div>
       <div class="combat-grid-wrap">
         <div class="combat-row-labels" aria-label="${TEAM_LABELS[team]}阵线提示">${displayRows.map(row => `<span>${row === 'front' ? '前阵' : row === 'middle' ? '中阵' : '后阵'}</span>`).join('')}</div>
@@ -1418,22 +2199,27 @@
     battlefield.innerHTML = `<div class="combat-battlefield-center">
       <div class="combat-battlefield-stage" data-role="battlefield-stage" style="--battlefield-zoom:${state.battlefieldZoom}">
         <div class="combat-battlefield-content">
-          ${gridForTeam('enemy')}
-          <div class="combat-facing"><span class="combat-facing-planner">敌方前阵 ↑　交战方向　↓ 我方前阵</span><span class="combat-facing-client" aria-hidden="true"></span></div>
           ${gridForTeam('ally')}
+          <div class="combat-facing"><span class="combat-facing-planner">我方前阵 →　交战方向　← 敌方前阵</span><span class="combat-facing-client" aria-hidden="true"></span></div>
+          ${gridForTeam('enemy')}
         </div>
+        <div class="combat-paperdoll-layer" data-role="paperdoll-layer" aria-hidden="true"></div>
         <div class="combat-formation-break-layer" data-role="client-formation-break-layer" aria-hidden="true">
+          <canvas class="combat-formation-fx-canvas" data-role="client-formation-fx-canvas"></canvas>
+          <div class="combat-formation-vignette" data-role="client-formation-vignette"></div>
+          <div class="combat-formation-seal" data-role="client-formation-seal"></div>
+          <div class="combat-formation-shields" data-role="client-formation-shields"></div>
           <div class="combat-formation-fracture">
             <span class="combat-formation-burst"></span>
-            <svg class="combat-formation-cracks" viewBox="0 0 1000 180" preserveAspectRatio="none" focusable="false">
-              <path class="combat-formation-ward ward-left" d="M18 90 L118 88 L222 92 L328 88 L430 92 L488 89" />
-              <path class="combat-formation-ward ward-right" d="M512 91 L574 87 L680 92 L786 88 L892 92 L982 89" />
-              <path class="combat-formation-crack crack-core" d="M501 72 L486 93 L505 108 L489 127 L502 143 L475 168" />
-              <path class="combat-formation-crack crack-left-one" d="M489 94 L447 80 L416 88 L376 67 L330 73" />
-              <path class="combat-formation-crack crack-left-two" d="M489 126 L448 139 L407 128 L361 151 L312 144" />
-              <path class="combat-formation-crack crack-right-one" d="M504 107 L548 91 L586 101 L628 77 L679 85" />
-              <path class="combat-formation-crack crack-right-two" d="M500 143 L542 151 L579 137 L621 158 L675 149" />
-              <path class="combat-formation-crack crack-fine" d="M448 80 L431 53 M407 128 L387 108 M548 91 L566 61 M579 137 L601 116" />
+            <svg class="combat-formation-cracks" viewBox="0 0 180 1000" preserveAspectRatio="none" focusable="false">
+              <path class="combat-formation-ward ward-top" d="M90 18 L88 118 L92 222 L88 328 L92 430 L89 488" />
+              <path class="combat-formation-ward ward-bottom" d="M91 512 L87 574 L92 680 L88 786 L92 892 L89 982" />
+              <path class="combat-formation-crack crack-core" d="M72 501 L93 486 L108 505 L127 489 L143 502 L168 475" />
+              <path class="combat-formation-crack crack-top-one" d="M94 489 L80 447 L88 416 L67 376 L73 330" />
+              <path class="combat-formation-crack crack-top-two" d="M126 489 L139 448 L128 407 L151 361 L144 312" />
+              <path class="combat-formation-crack crack-bottom-one" d="M107 504 L91 548 L101 586 L77 628 L85 679" />
+              <path class="combat-formation-crack crack-bottom-two" d="M143 500 L151 542 L137 579 L158 621 L149 675" />
+              <path class="combat-formation-crack crack-fine" d="M80 448 L53 431 M128 407 L108 387 M91 548 L61 566 M137 579 L116 601" />
             </svg>
             <span class="combat-formation-shard shard-1"></span><span class="combat-formation-shard shard-2"></span>
             <span class="combat-formation-shard shard-3"></span><span class="combat-formation-shard shard-4"></span>
@@ -1451,6 +2237,7 @@
     paintClientFormationCue();
     invalidateBattlefieldGeometry();
     sizeBattlefieldStage(true);
+    syncPaperdollScene();
     state.effectRuntime?.resetScene();
     paintBattlefieldLive(performance.now());
   }
@@ -1503,6 +2290,43 @@
     state.battlefieldGeometry = null;
   }
 
+  function resetPaperdollHudPositions() {
+    const stage = root.querySelector('[data-role="battlefield-stage"]');
+    if (!stage) return;
+    stage.querySelectorAll('.combat-card-hud').forEach(hud => {
+      hud.style.removeProperty('--paperdoll-hud-shift-x');
+      hud.style.removeProperty('--paperdoll-hud-shift-y');
+    });
+    stage.querySelectorAll('.combat-paperdoll-traveling').forEach(node =>
+      node.classList.remove('combat-paperdoll-traveling'));
+  }
+
+  function paintPaperdollHudPositions() {
+    const stage = root.querySelector('[data-role="battlefield-stage"]');
+    if (!stage) return;
+    const enabled = state.clientPreview && stage.classList.contains('combat-paperdoll-ready');
+    const positions = enabled ? new Map((state.paperdollPlayer?.positions?.() || [])
+      .map(item => [String(item.unitId), item])) : new Map();
+    const travelingGrids = new Set();
+    stage.querySelectorAll('.combat-unit-card[data-unit-id]').forEach(card => {
+      const hud = card.querySelector('.combat-card-hud');
+      if (!hud) return;
+      const position = positions.get(card.dataset.unitId);
+      const dx = enabled && Number.isFinite(position?.dx) ? Math.round(position.dx * 100) / 100 : 0;
+      const dy = enabled && Number.isFinite(position?.dy) ? Math.round(position.dy * 100) / 100 : 0;
+      const x = `${dx}px`, y = `${dy}px`;
+      if (hud.style.getPropertyValue('--paperdoll-hud-shift-x') !== x)
+        hud.style.setProperty('--paperdoll-hud-shift-x', x);
+      if (hud.style.getPropertyValue('--paperdoll-hud-shift-y') !== y)
+        hud.style.setProperty('--paperdoll-hud-shift-y', y);
+      const traveling = Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01;
+      card.closest('.combat-slot')?.classList.toggle('combat-paperdoll-traveling', traveling);
+      if (traveling) travelingGrids.add(card.closest('.combat-grid'));
+    });
+    stage.querySelectorAll('.combat-grid').forEach(grid =>
+      grid.classList.toggle('combat-paperdoll-traveling', travelingGrids.has(grid)));
+  }
+
   function readBattlefieldGeometry() {
     const stage = root.querySelector('[data-role="battlefield-stage"]');
     if (!stage) return null;
@@ -1511,12 +2335,22 @@
     const zoom = state.battlefieldZoom || 1;
     const stageRect = stage.getBoundingClientRect();
     const cards = new Map();
+    const actors = new Map();
     root.querySelectorAll('.combat-unit-card').forEach(card => {
       const rect = card.getBoundingClientRect();
+      const slotRect = card.closest('.combat-slot')?.getBoundingClientRect() || rect;
+      const unit = state.engine?.getUnit(card.dataset.unitId);
       cards.set(card.dataset.unitId, {
         x: (rect.left + rect.width / 2 - stageRect.left) / zoom,
         y: (rect.top + rect.height / 2 - stageRect.top) / zoom,
         radius: Math.max(8, Math.min(rect.width, rect.height) / zoom * 0.43)
+      });
+      const bodyHeight = Math.max(28, Math.min(100, slotRect.height / zoom - 36));
+      actors.set(card.dataset.unitId, {
+        x: (slotRect.left + slotRect.width / 2 - stageRect.left) / zoom,
+        y: (slotRect.bottom - stageRect.top - 5) / zoom,
+        bodyHeight: bodyHeight * (state.clientPreview ? 0.7 : 1),
+        facing: unit?.config.team === 'enemy' ? -1 : 1
       });
     });
     state.battlefieldGeometry = {
@@ -1524,22 +2358,84 @@
       stage,
       width: stageRect.width / zoom,
       height: stageRect.height / zoom,
-      cards
+      cards,
+      actors
     };
     return state.battlefieldGeometry;
   }
 
-  function paintHand(unit, card, hand) {
-    const progress = hand === 'off' ? unit.runtime.offProgress : unit.runtime.mainProgress;
-    const meter = card.querySelector(`[data-attack-hand="${hand}"]`);
+  function syncPaperdollScene() {
+    const player = state.paperdollPlayer;
+    const stage = root.querySelector('[data-role="battlefield-stage"]');
+    if (!player || !stage || !state.engine) return;
+    stage.classList.add('combat-paperdoll-ready');
+    player.setStage(stage);
+    player.syncUnits(state.engine.units, readBattlefieldGeometry());
+  }
+
+  async function loadPaperdollActions() {
+    const player = state.paperdollPlayer;
+    if (!player) return;
+    try {
+      await player.load();
+      state.paperdollActions = player.actions();
+      state.paperdollLibraryReady = true;
+      if (state.pendingWeaponPaperdollSyncIds?.size && state.engine) {
+        const ids = [...state.pendingWeaponPaperdollSyncIds];
+        state.pendingWeaponPaperdollSyncIds.clear();
+        let anySynced = false;
+        for (const id of ids) {
+          const unit = state.engine.getUnit(id);
+          if (!unit) continue;
+          const synced = syncPaperdollPatchForWeaponChange(unit, unit.config.mainHand, unit.config.offHand);
+          if (synced.changed) {
+            const p = {};
+            if (synced.paperdoll) p.paperdoll = synced.paperdoll;
+            if (synced.basicSegments) p.basicSegments = synced.basicSegments;
+            state.engine.updateUnit(id, p);
+            if (p.paperdoll) player.setBindings(id, p.paperdoll);
+            anySynced = true;
+          }
+        }
+        if (anySynced) updateScenarioFromEngine(false);
+      }
+      syncPaperdollScene();
+      if (state.initialized) renderEditor();
+    } catch (error) {
+      console.error('读取纸娃娃 PRO 动作库失败', error);
+      state.paperdollActions = [];
+      state.paperdollLibraryReady = false;
+      if (state.initialized) toast(`读取纸娃娃 PRO 动作库失败：${error.message}`, true);
+    }
+  }
+
+  function initializePaperdollPlayer() {
+    const adapter = window.Paperdoll2Battle;
+    if (!adapter?.create) return;
+    state.paperdollPlayer = adapter.create({
+      stage: root.querySelector('[data-role="battlefield-stage"]'),
+      native: window.jiuzhouNative,
+      core: window.Paperdoll2Core
+    });
+    loadPaperdollActions();
+    if (typeof window.jiuzhouNative?.onPaperdoll2Changed === 'function') {
+      state.paperdollChangeUnsubscribe = window.jiuzhouNative.onPaperdoll2Changed(() => loadPaperdollActions());
+    }
+  }
+
+  function paintActionProgress(unit, card) {
+    const progress = unit.runtime.mainProgress;
+    const meter = card.querySelector('[data-action-progress]');
     if (!meter) return;
     const ratio = clamp(progress, 0, 1);
     const percent = Math.round(ratio * 100);
     setMeter(meter, ratio);
-    if (meter.dataset.attackProgress !== String(percent)) meter.dataset.attackProgress = String(percent);
+    if (meter.dataset.actionProgress !== String(percent)) meter.dataset.actionProgress = String(percent);
     if (meter.getAttribute('aria-valuenow') !== String(percent)) meter.setAttribute('aria-valuenow', String(percent));
-    const target = handTarget(unit, hand);
-    const targetNode = card.querySelector(`[data-attack-target="${hand}"]`);
+    const timer = meter.closest('.combat-attack-timer');
+    if (timer) timer.title = `行动进度 ${percent}%`;
+    const target = actionTarget(unit);
+    const targetNode = card.querySelector('[data-action-target]');
     if (targetNode) {
       setText(targetNode, target.label);
       targetNode.className = `combat-attack-target ${target.mode}`;
@@ -1547,10 +2443,52 @@
     }
   }
 
+  function clientActionRailItems(units, presentation) {
+    const actingBasicId = presentation?.source === 'basic_main' ? presentation.actorId : '';
+    const items = (units || []).filter(unit => unit.runtime?.state === 'standing').map(unit => {
+      const actual = Number(unit.runtime.mainProgress);
+      const ratio = unit.config.id === actingBasicId ? 1 : Math.max(0, Math.min(1, Number.isFinite(actual) ? actual : 0));
+      return {
+        id: unit.config.id,
+        name: unit.config.name,
+        team: unit.config.team,
+        ratio,
+        percent: Math.round(ratio * 100)
+      };
+    }).sort((a, b) => Number(a.team === 'enemy') - Number(b.team === 'enemy') || a.id.localeCompare(b.id));
+    return items;
+  }
+
+  function paintClientActionRail() {
+    if (!state.clientPreview || !state.engine) return;
+    const rail = root.querySelector('.combat-client-action-rail');
+    const track = rail?.querySelector('[data-role="client-action-track"]');
+    if (!track) return;
+    const items = clientActionRailItems(state.engine.units, state.engine.getPresentation());
+    const dots = [...track.querySelectorAll('.combat-client-action-dot')];
+    if (dots.length !== items.length || dots.some((dot, index) => dot.dataset.railUnitId !== items[index].id)) {
+      track.innerHTML = items.map(item => `<button type="button" class="combat-client-action-dot" data-rail-unit-id="${escapeHtml(item.id)}" data-team="${escapeHtml(item.team)}" data-progress="${item.percent}"></button>`).join('');
+    }
+    [...track.querySelectorAll('.combat-client-action-dot')].forEach((dot, index) => {
+      const item = items[index];
+      dot.style.setProperty('--client-rail-progress', `${item.ratio * 100}%`);
+      if (dot.dataset.progress !== String(item.percent)) dot.dataset.progress = String(item.percent);
+      const label = `${TEAM_LABELS[item.team] || item.team} · ${item.name} · 普攻 ${item.percent}%`;
+      if (dot.title !== label) dot.title = label;
+      if (dot.getAttribute('aria-label') !== label) dot.setAttribute('aria-label', label);
+      dot.classList.toggle('is-selected', item.id === state.clientActionRailSelectedId);
+    });
+    const selected = items.find(item => item.id === state.clientActionRailSelectedId);
+    if (!selected) state.clientActionRailSelectedId = '';
+    setText(rail.querySelector('[data-role="client-action-rail-readout"]'), selected
+      ? `${TEAM_LABELS[selected.team] || selected.team} · ${selected.name} · 普攻 ${selected.percent}%`
+      : `全员普攻进度 · ${items.length} 人`);
+  }
+
   function presentNoTargetEvent(event) {
     const card = [...root.querySelectorAll('.combat-unit-card')]
       .find(item => item.dataset.unitId === event.actorId);
-    const meter = card?.querySelector(`[data-attack-hand="${event.hand}"]`);
+    const meter = card?.querySelector('[data-action-progress]');
     if (!meter) return;
     const revision = number(meter.dataset.noTargetRevision) + 1;
     meter.dataset.noTargetRevision = String(revision);
@@ -1558,7 +2496,7 @@
     window.requestAnimationFrame(() => {
       if (!meter.isConnected || meter.dataset.noTargetRevision !== String(revision)) return;
       meter.classList.add('no-target');
-      window.setTimeout(() => {
+      scheduleCombatPresentation(() => {
         if (meter.isConnected && meter.dataset.noTargetRevision === String(revision)) {
           meter.classList.remove('no-target');
         }
@@ -1569,24 +2507,19 @@
   function paintUnitCard(unit, card) {
     if (unit.runtime.state !== 'standing') clearClientTestStatusesForUnit(unit.config.id);
     setText(card.querySelector('[data-card-name]'), unit.config.name);
-    setText(card.querySelector('[data-card-level]'), `Lv.${unit.config.level}`);
-    const stateNode = card.querySelector('[data-card-state]');
-    const stateText = unitStateText(unit);
-    setText(stateNode, stateText);
-    if (stateNode) stateNode.hidden = !stateText;
     const visibleHp = presentedHp(unit);
     const lifeState = presentedLifeState(unit);
-    setText(card.querySelector('[data-card-hp]'), `${round(visibleHp, 0)}/${round(unit.config.maxHp, 0)}`);
-    setHpMeter(card.querySelector('[data-meter="hp"]'), visibleHp, unit.config.maxHp);
-    setMeter(card.querySelector('[data-meter="mp"]'), unit.config.maxMp ? unit.runtime.mp / unit.config.maxMp : 0);
+    const maxHp = unitMaxHp(unit);
+    const maxMp = unitMaxMp(unit);
+    setText(card.querySelector('[data-card-hp]'), `${round(visibleHp, 0)}/${round(maxHp, 0)}`);
+    setHpMeter(card.querySelector('[data-meter="hp"]'), visibleHp, maxHp);
+    setMeter(card.querySelector('[data-meter="mp"]'), maxMp ? unit.runtime.mp / maxMp : 0);
     ['standing', 'downed', 'dead', 'escaped'].forEach(value => card.classList.toggle(value, lifeState === value));
+    card.classList.toggle('combat-defeated', unit.runtime.state === 'downed' || unit.runtime.state === 'dead');
     card.classList.toggle('selected', unit.config.id === state.selectedUnitId);
     card.classList.toggle('client-targeted', unit.config.id === state.clientTargetId);
     card.classList.toggle('self', unit.config.isSelf);
-    paintHand(unit, card, 'main');
-    if (unit.config.offHand.enabled) paintHand(unit, card, 'off');
-    if (!card.querySelector('[data-client-statuses]')) return;
-    paintClientTestStatuses(performance.now());
+    paintActionProgress(unit, card);
   }
 
   function centerBattlefield() {
@@ -1600,7 +2533,7 @@
     const viewport = root.querySelector('.combat-battlefield');
     const stage = root.querySelector('[data-role="battlefield-stage"]');
     if (!viewport || !stage || !viewport.clientWidth) return;
-    const minimumWidth = state.clientPreview ? 0 : 390;
+    const minimumWidth = state.clientPreview ? 0 : 760;
     const horizontalPadding = state.clientPreview ? 12 : 28;
     const width = `${Math.max(minimumWidth, viewport.clientWidth - horizontalPadding)}px`;
     const zoom = String(state.battlefieldZoom);
@@ -1635,9 +2568,8 @@
   }
 
   function traceWeaponType(actor, hand) {
-    const candidate = hand === 'off'
-      ? actor?.config.offHand?.weaponType
-      : actor?.config.mainHand?.weaponType;
+    const candidate = (actor && state.engine?.primaryBasicHand(actor)?.hand?.weaponType)
+      || (hand === 'off' ? actor?.config.offHand?.weaponType : actor?.config.mainHand?.weaponType);
     return WEAPON_PRESETS[candidate] ? candidate : 'fist';
   }
 
@@ -1657,7 +2589,7 @@
 
   function removeCombatFloat(entry) {
     if (!entry) return;
-    window.clearTimeout(entry.cleanupTimer);
+    cancelCombatPresentationTimer(entry.cleanupTimer);
     entry.node?.remove();
     const index = state.combatFloats.indexOf(entry);
     if (index >= 0) state.combatFloats.splice(index, 1);
@@ -1669,7 +2601,7 @@
   }
 
   function clearCombatPresentation() {
-    state.impactTimers.forEach(timer => window.clearTimeout(timer));
+    state.impactTimers.forEach(timer => window.clearTimeout(timer.handle));
     state.impactTimers.clear();
     clearCombatFloats();
     state.effectRuntime?.resetScene();
@@ -1680,19 +2612,100 @@
     root.querySelectorAll('.combat-unit-card.combat-impact').forEach(card => {
       card.classList.remove('combat-impact', 'impact-self', 'impact-ally', 'impact-enemy');
     });
+    root.querySelectorAll('.paperdoll-battle-actor.dying-hit-flash')
+      .forEach(actor => actor.classList.remove('dying-hit-flash'));
+    root.querySelectorAll('.combat-battlefield-stage.is-crit-shaking')
+      .forEach(stage => stage.classList.remove('is-crit-shaking'));
   }
 
   function scheduleCombatPresentation(callback, delay) {
-    const timer = window.setTimeout(() => {
-      state.impactTimers.delete(timer);
-      callback();
-    }, delay);
+    const timer = {callback, remaining: Math.max(0, number(delay)), startedAt: 0, speed: state.speed, handle: 0};
     state.impactTimers.add(timer);
+    armCombatPresentationTimer(timer);
     return timer;
+  }
+
+  function armCombatPresentationTimer(timer) {
+    timer.startedAt = performance.now();
+    timer.speed = state.speed;
+    timer.handle = window.setTimeout(() => {
+      state.impactTimers.delete(timer);
+      timer.handle = 0;
+      timer.callback();
+    }, timer.remaining / state.speed);
+  }
+
+  function cancelCombatPresentationTimer(timer) {
+    if (!timer) return;
+    window.clearTimeout(timer.handle);
+    state.impactTimers.delete(timer);
+  }
+
+  function presentationNow(realNow = performance.now()) {
+    const clock = state.presentationClock;
+    if (!clock.realAt) {
+      clock.realAt = realNow;
+      clock.virtualNow = realNow;
+    } else {
+      clock.virtualNow += Math.max(0, realNow - clock.realAt) * state.speed;
+      clock.realAt = realNow;
+    }
+    return clock.virtualNow;
+  }
+
+  function setPlaybackSpeed(value) {
+    const next = number(value, 1);
+    if (!Number.isFinite(next) || next <= 0 || next === state.speed) return;
+    const now = performance.now();
+    presentationNow(now);
+    state.impactTimers.forEach(timer => {
+      window.clearTimeout(timer.handle);
+      timer.remaining = Math.max(0, timer.remaining - (now - timer.startedAt) * timer.speed);
+    });
+    state.speed = next;
+    state.impactTimers.forEach(armCombatPresentationTimer);
+    state.effectRuntime?.setSpeed?.(next);
+    state.martialRuntime?.setSpeed?.(next);
+    root.querySelectorAll('[data-control="speed"], [data-control="client-speed"]').forEach(input => {
+      if ([...input.options].some(option => Number(option.value) === next)) input.value = String(next);
+    });
+    syncCombatAnimationSpeed();
+  }
+
+  function setClientPlaybackSpeed(value) {
+    const speed = Number(value);
+    if (!CLIENT_SPEED_OPTIONS.includes(speed)) throw new Error('手机客户端整体播放速度只支持 0.5、1、1.5、2、3、4 倍');
+    setPlaybackSpeed(speed);
+    return clientPreviewState();
+  }
+
+  function syncCombatAnimationSpeed() {
+    if (!state.clientPreview) return;
+    root.querySelectorAll('.combat-battlefield-stage').forEach(surface => {
+      surface.getAnimations?.({subtree: true}).forEach(animation => {
+        if (animation.playbackRate !== state.speed) animation.playbackRate = state.speed;
+      });
+    });
   }
 
   function formatFloatValue(value) {
     return String(round(Math.max(0, number(value)), 1));
+  }
+
+  function triggerMobileCritShake(stage) {
+    if (!stage || !state.clientPreview) return;
+    const revision = number(stage.dataset.critShakeRevision) + 1;
+    stage.dataset.critShakeRevision = String(revision);
+    stage.classList.remove('is-crit-shaking');
+    window.requestAnimationFrame(() => {
+      if (!stage.isConnected || stage.dataset.critShakeRevision !== String(revision)) return;
+      stage.classList.add('is-crit-shaking');
+      scheduleCombatPresentation(() => {
+        if (stage.isConnected && stage.dataset.critShakeRevision === String(revision)) {
+          stage.classList.remove('is-crit-shaking');
+        }
+      }, MOBILE_CRIT_SHAKE_MS + 40);
+    });
   }
 
   function spawnCombatFloat(targetId, kind, value, eventId) {
@@ -1701,80 +2714,168 @@
     const targetGeometry = geometry?.cards.get(targetId);
     if (!layer || !targetGeometry) return;
 
+    const isMobile = Boolean(state.clientPreview);
     [...state.combatFloats].forEach(entry => {
-      if (!entry.node?.isConnected || entry.expiresAt <= performance.now()) removeCombatFloat(entry);
+      if (!entry.node?.isConnected || entry.expiresAt <= presentationNow()) removeCombatFloat(entry);
     });
     const targetFloats = () => state.combatFloats.filter(entry => entry.targetId === targetId);
-    while (targetFloats().length >= MAX_FLOATS_PER_TARGET) removeCombatFloat(targetFloats()[0]);
-    while (state.combatFloats.length >= MAX_FLOATS_TOTAL) removeCombatFloat(state.combatFloats[0]);
+    while (targetFloats().length >= MAX_FLOATS_PER_TARGET) {
+      const list = targetFloats();
+      const victim = isMobile ? (list.find(item => item.kind !== 'crit') || list[0]) : list[0];
+      removeCombatFloat(victim);
+    }
+    while (state.combatFloats.length >= MAX_FLOATS_TOTAL) {
+      const victim = isMobile
+        ? (state.combatFloats.find(item => item.kind !== 'crit') || state.combatFloats[0])
+        : state.combatFloats[0];
+      removeCombatFloat(victim);
+    }
 
     const sequence = state.combatFloatSequence += 1;
     const hash = hashText(`${eventId}|${targetId}|${kind}|${sequence}`);
     const occupied = new Set(targetFloats().map(entry => entry.slotIndex));
-    const start = hash % COMBAT_FLOAT_SLOTS.length;
+    const slotPool = isMobile ? MOBILE_FLOAT_FAN_SLOTS : COMBAT_FLOAT_SLOTS;
+    const start = isMobile ? ((sequence - 1) % slotPool.length) : (hash % slotPool.length);
     let slotIndex = start;
-    for (let offset = 0; offset < COMBAT_FLOAT_SLOTS.length; offset += 1) {
-      const candidate = (start + offset) % COMBAT_FLOAT_SLOTS.length;
+    for (let offset = 0; offset < slotPool.length; offset += 1) {
+      const candidate = (start + offset) % slotPool.length;
       if (!occupied.has(candidate)) {
         slotIndex = candidate;
         break;
       }
     }
-    const slot = COMBAT_FLOAT_SLOTS[slotIndex];
-    const jitterX = ((hash >>> 7) % 7) - 3;
-    const jitterY = ((hash >>> 13) % 7) - 3;
-    const driftX = ((hash >>> 19) % 11) - 5;
+    const slot = slotPool[slotIndex];
+    const formattedValue = formatFloatValue(value);
+    const displayText = kind === 'dodge'
+      ? '闪避'
+      : kind === 'absorb'
+        ? `吸收 ${formattedValue}`
+        : kind === 'heal'
+          ? `+${formattedValue}`
+          : kind === 'shield'
+            ? `护盾 +${formattedValue}`
+            : `-${formattedValue}`;
+
+    let leftPx;
+    let topPx;
+    let driftX;
+    if (isMobile) {
+      const jitterX = ((hash >>> 7) % 5) - 2;
+      const jitterY = ((hash >>> 13) % 5) - 2;
+      const stageWidth = Math.max(120, number(geometry.width, 378));
+      const stageHeight = Math.max(120, number(geometry.height, 260));
+      const halfSafeX = kind === 'crit'
+        ? Math.min(stageWidth * 0.44, Math.max(60, (displayText.length + 0.5) * 13 + 16))
+        : kind === 'parry' || kind === 'absorb' || kind === 'shield'
+          ? Math.min(stageWidth * 0.42, Math.max(48, displayText.length * 8 + 20))
+          : Math.min(stageWidth * 0.4, Math.max(36, displayText.length * 8.5 + 12));
+      const minX = halfSafeX;
+      const maxX = Math.max(minX, stageWidth - halfSafeX);
+      const safeTop = Math.min(stageHeight * 0.48, kind === 'crit' ? 72 : 44);
+      const safeBottom = Math.max(safeTop, stageHeight - (kind === 'crit' ? 30 : 22));
+      const rawX = targetGeometry.x + slot.x + jitterX;
+      const rawY = targetGeometry.y + slot.y + jitterY;
+      leftPx = clamp(rawX, minX, maxX);
+      topPx = clamp(rawY, safeTop, safeBottom);
+      const preferredDriftX = kind === 'parry'
+        ? (targetGeometry.x >= stageWidth * 0.5 ? 16 : -16)
+        : slot.driftX;
+      const driftScale = kind === 'parry' ? 1.4 : kind === 'crit' ? 1 : 1.15;
+      const minDrift = (minX - leftPx) / driftScale;
+      const maxDrift = (maxX - leftPx) / driftScale;
+      driftX = round(clamp(preferredDriftX, minDrift, maxDrift), 2);
+    } else {
+      const jitterX = ((hash >>> 7) % 7) - 3;
+      const jitterY = ((hash >>> 13) % 7) - 3;
+      driftX = ((hash >>> 19) % 11) - 5;
+      leftPx = targetGeometry.x + slot.x + jitterX;
+      topPx = targetGeometry.y + slot.y + jitterY;
+    }
 
     const node = document.createElement('span');
     node.className = `combat-float combat-float-${kind} ${kind}`;
     node.dataset.floatKind = kind;
     node.dataset.floatTargetId = targetId;
-    node.style.left = `${round(targetGeometry.x + slot.x + jitterX, 2)}px`;
-    node.style.top = `${round(targetGeometry.y + slot.y + jitterY, 2)}px`;
+    node.style.left = `${round(leftPx, 2)}px`;
+    node.style.top = `${round(topPx, 2)}px`;
     node.style.setProperty('--float-drift-x', `${driftX}px`);
     const motion = document.createElement('span');
     motion.className = 'combat-float-motion';
     const pop = document.createElement('span');
     pop.className = 'combat-float-pop';
-    if (kind === 'crit') {
-      const icon = document.createElement('i');
-      icon.className = 'combat-crit-icon';
-      pop.append(icon);
+
+    if (isMobile && kind === 'crit') {
+      const burst = document.createElement('i');
+      burst.className = 'combat-crit-burst';
+      burst.setAttribute('aria-hidden', 'true');
+      const badge = document.createElement('span');
+      badge.className = 'combat-crit-badge';
+      badge.textContent = '暴击';
+      const numWrap = document.createElement('span');
+      numWrap.className = 'combat-crit-num-wrap';
+      const numStroke = document.createElement('span');
+      numStroke.className = 'combat-crit-num-stroke';
+      numStroke.setAttribute('aria-hidden', 'true');
+      numStroke.textContent = displayText;
+      const numFill = document.createElement('span');
+      numFill.className = 'combat-crit-num-fill';
+      numFill.textContent = displayText;
+      numWrap.append(numStroke, numFill);
+      pop.append(burst, badge, numWrap);
+      triggerMobileCritShake(geometry.stage);
+    } else if (isMobile && kind === 'parry') {
+      const tag = document.createElement('span');
+      tag.className = 'combat-parry-tag';
+      tag.textContent = '招架';
+      const label = document.createElement('span');
+      label.className = 'combat-parry-num';
+      label.textContent = displayText;
+      pop.append(tag, label);
+    } else {
+      if (kind === 'crit') {
+        const icon = document.createElement('i');
+        icon.className = 'combat-crit-icon';
+        pop.append(icon);
+      }
+      if (kind === 'heal') {
+        const icon = document.createElement('i');
+        icon.className = 'combat-heal-icon';
+        pop.append(icon);
+      }
+      if (kind === 'shield') {
+        const icon = document.createElement('i');
+        icon.className = 'combat-shield-icon';
+        pop.append(icon);
+      }
+      const label = document.createElement('span');
+      label.textContent = displayText;
+      pop.append(label);
     }
-    if (kind === 'heal') {
-      const icon = document.createElement('i');
-      icon.className = 'combat-heal-icon';
-      pop.append(icon);
-    }
-    if (kind === 'shield') {
-      const icon = document.createElement('i');
-      icon.className = 'combat-shield-icon';
-      pop.append(icon);
-    }
-    const label = document.createElement('span');
-    label.textContent = kind === 'dodge'
-      ? '闪避'
-      : kind === 'absorb'
-        ? `吸收 ${formatFloatValue(value)}`
-        : kind === 'heal'
-          ? `+${formatFloatValue(value)}`
-          : kind === 'shield'
-            ? `护盾 +${formatFloatValue(value)}`
-          : `-${formatFloatValue(value)}`;
-    pop.append(label);
     motion.append(pop);
     node.append(motion);
     layer.append(node);
 
+    const floatMs = isMobile
+      ? (kind === 'crit'
+        ? MOBILE_CRIT_FLOAT_MS
+        : kind === 'parry'
+          ? MOBILE_PARRY_FLOAT_MS
+          : kind === 'damage' || kind === 'heal'
+            ? MOBILE_DAMAGE_FLOAT_MS
+            : COMBAT_FLOAT_MS)
+      : COMBAT_FLOAT_MS;
+    const cleanupMs = isMobile && kind === 'crit'
+      ? MOBILE_CRIT_FLOAT_CLEANUP_MS
+      : Math.max(COMBAT_FLOAT_CLEANUP_MS, floatMs + 140);
     const entry = {
-      node, targetId, slotIndex, createdAt: performance.now(),
-      expiresAt: performance.now() + COMBAT_FLOAT_MS, cleanupTimer: 0
+      node, targetId, kind, slotIndex, createdAt: presentationNow(),
+      expiresAt: presentationNow() + floatMs, cleanupTimer: 0
     };
     state.combatFloats.push(entry);
     motion.addEventListener('animationend', event => {
-      if (event.target === motion && event.animationName === 'combat-float-rise') removeCombatFloat(entry);
+      if (event.target === motion && event.animationName.startsWith('combat-float-rise')) removeCombatFloat(entry);
     });
-    entry.cleanupTimer = window.setTimeout(() => removeCombatFloat(entry), COMBAT_FLOAT_CLEANUP_MS);
+    entry.cleanupTimer = scheduleCombatPresentation(() => removeCombatFloat(entry), cleanupMs);
   }
 
   function presentImpact(targetId, sourceStyle) {
@@ -1805,16 +2906,36 @@
     const hpDamage = Math.max(0, number(event.damage?.hpDamage));
     if (absorbed > 0) spawnCombatFloat(event.targetId, 'absorb', absorbed, event.id);
     if (hpDamage > 0) {
-      spawnCombatFloat(event.targetId, event.crit?.success ? 'crit' : 'damage', hpDamage, event.id);
+      const floatKind = state.clientPreview && !event.crit?.success && event.parry?.success
+        ? 'parry'
+        : (event.crit?.success ? 'crit' : 'damage');
+      spawnCombatFloat(event.targetId, floatKind, hpDamage, event.id);
+    }
+  }
+
+  function flashPaperdollDyingHit(targetId) {
+    const actor = [...root.querySelectorAll('.paperdoll-battle-actor[data-paperdoll-unit]')]
+      .find(node => node.getAttribute('data-paperdoll-unit') === targetId);
+    if (!actor) return;
+    actor.classList.remove('dying-hit-flash');
+    void actor.getBoundingClientRect().width;
+    actor.classList.add('dying-hit-flash');
+    if (!dyingHitFlashBoundActors.has(actor)) {
+      actor.addEventListener('animationend', event => {
+        if (event.target === actor && event.animationName === 'paperdoll-dying-hit-flash') {
+          actor.classList.remove('dying-hit-flash');
+        }
+      });
+      dyingHitFlashBoundActors.add(actor);
     }
   }
 
   function presentDamageEvent(event) {
     const actor = state.engine?.getUnit(event.actorId);
     const target = state.engine?.getUnit(event.targetId);
-    const hand = traceHand(event.source);
+    const hand = event.hand || traceHand(event.source);
     const sourceStyle = traceSourceStyle(actor);
-    const handConfig = hand === 'off' ? actor?.config.offHand : actor?.config.mainHand;
+    const handConfig = actor ? state.engine.primaryBasicHand(actor).hand : null;
     state.effectRuntime?.dispatch({
       ...event,
       kind: 'attack',
@@ -1859,7 +2980,7 @@
         .find(item => item.dataset.unitId === event.targetId);
       const lifeState = ['standing', 'downed', 'dead', 'escaped'].find(value => card?.classList.contains(value));
       entry = {
-        hp: clamp(readCardHp(event.targetId, target.runtime.hp - delta), 0, target.config.maxHp),
+        hp: clamp(readCardHp(event.targetId, target.runtime.hp - delta), 0, unitMaxHp(target)),
         lifeState: lifeState || target.runtime.state,
         stateText: card?.querySelector('[data-card-state]')?.textContent,
         pending: new Map()
@@ -1876,7 +2997,7 @@
     const delta = entry.pending.get(event.id);
     entry.pending.delete(event.id);
     if (!entry.pending.size) state.martialHpPresentation.delete(event.targetId);
-    else if (target) entry.hp = clamp(entry.hp + delta, 0, target.config.maxHp);
+    else if (target) entry.hp = clamp(entry.hp + delta, 0, unitMaxHp(target));
     const card = [...root.querySelectorAll('.combat-unit-card')]
       .find(item => item.dataset.unitId === event.targetId);
     if (target && card) paintUnitCard(target, card);
@@ -2068,6 +3189,7 @@
         blade: 'M -7 -4.2 Q 1 -3.4 8 0 Q 1 5.2 -7 4 Q -2 .2 -7 -4.2 Z',
         sword: 'M -8 -1.35 L 2 -1.35 L 9 0 L 2 1.35 L -8 1.35 Z',
         staff: 'M -8 -1.8 Q -9 0 -8 1.8 L 7 1.8 Q 9 0 7 -1.8 Z',
+        spear: 'M -9 -1.2 L 2 -1.2 L 2 -3 L 9 0 L 2 3 L 2 1.2 L -9 1.2 Z',
         whip: 'M -8 2.3 C -4 -5.2 0 5 4 -2 C 6 -4.8 7 -1.8 8 0',
         dart: 'M -7 0 L -1.6 -1.6 L 0 -6 L 1.6 -1.6 L 8 0 L 1.6 1.6 L 0 6 L -1.6 1.6 Z'
       })[weaponType] || null,
@@ -2083,6 +3205,7 @@
       }
     }, {defaultEffectId: CombatEffects.DEFAULT_EFFECT_ID});
     state.effectMode = state.effectRuntime.preferredEffectId();
+    state.effectRuntime.setSpeed?.(state.speed);
     state.effectRuntime.activate(state.effectMode, {persist: false});
   }
 
@@ -2103,6 +3226,7 @@
         if (state.initialized) toast(`招式演出“${detail?.presentationId || '未知'}”运行失败，已显示基础战斗结果`, true);
       }
     });
+    state.martialRuntime.setSpeed?.(state.speed);
   }
 
   function changeEffectMode(effectId) {
@@ -2122,6 +3246,7 @@
       const unit = state.engine.getUnit(card.dataset.unitId);
       if (unit) paintUnitCard(unit, card);
     });
+    paintClientActionRail();
     paintClientActionDock();
     if (state.clientPreview && state.clientStatsOpen && now - state.lastClientStatsPaintAt >= CLIENT_STATS_REFRESH_MS) {
       state.lastClientStatsPaintAt = now;
@@ -2135,188 +3260,39 @@
     'area', 'targetCount', 'secondaryMultiplier', 'canCrit', 'canParry'
   ];
 
-  function weaponPresetById(id) {
-    return WEAPON_LIBRARY.find(item => item.id === id) || null;
-  }
-
-  function weaponPayload(preset, enabled = true) {
-    return Object.fromEntries([
-      ['enabled', enabled],
-      ['presetId', preset.id],
-      ...WEAPON_HAND_FIELDS.map(key => [key, preset[key]])
-    ]);
-  }
-
-  function weaponPresetMatchesHand(preset, hand) {
-    if (!preset || !hand) return false;
-    return WEAPON_HAND_FIELDS.every(key => {
-      if (typeof preset[key] === 'number') return Math.abs(number(hand[key]) - preset[key]) < 1e-9;
-      return hand[key] === preset[key];
-    });
-  }
-
-  function weaponLibraryMetric(preset, unit, handName) {
-    const standard = estimateWeaponDps(preset, state.engine.formula);
-    const equipped = estimateWeaponDps(preset, state.engine.formula, {
-      attackerConfig: unit?.config,
-      hand: handName === 'offHand' ? 'off' : 'main'
-    });
-    return {preset, standard, equipped};
-  }
-
-  function weaponLibraryItems() {
+  function openEquipmentSlotPicker(slotKey) {
+    const Equipment = window.MudCombatEquipment;
+    const Picker = window.MudEquipmentPicker;
     const unit = state.engine.getUnit(state.selectedUnitId);
-    const direction = state.weaponLibraryDirection === 'desc' ? -1 : 1;
-    const items = WEAPON_LIBRARY
-      .filter(item => state.weaponLibraryType === 'all' || item.weaponType === state.weaponLibraryType)
-      .map(item => weaponLibraryMetric(item, unit, state.weaponLibraryHand));
-    items.sort((a, b) => {
-      if (state.weaponLibraryMode === 'dps') {
-        return direction * (a.standard.dps - b.standard.dps || a.preset.range - b.preset.range || a.preset.name.localeCompare(b.preset.name, 'zh-CN'));
+    if (!unit || !Equipment || !Picker) return;
+    const itemStore = currentItemStoreData();
+    const summary = unit.equipmentSummary || Equipment.computeUnitEffectiveStats(unit.config, itemStore);
+    if (slotKey === 'offWeapon' && Equipment.isTwoHandedWeapon(summary.equippedBySlot?.mainWeapon)) {
+      toast('当前主武器为双手武器，已占用副武器槽', true);
+      return;
+    }
+    const currentItemId = unit.config.equipped?.[slotKey] || '';
+    const currentItem = summary.equippedBySlot?.[slotKey] || null;
+    Picker.open({
+      slotKey,
+      slotLabel: Equipment.ROLE_SLOT_LABELS?.[slotKey] || slotKey,
+      items: Array.isArray(itemStore.items) ? itemStore.items : [],
+      icons: Array.isArray(itemStore.icons) ? itemStore.icons : [],
+      sets: Array.isArray(itemStore.sets) ? itemStore.sets : [],
+      itemStoreData: itemStore,
+      unitConfig: unit.config,
+      formula: state.engine.formula,
+      characterLevel: unit.config.level,
+      characterLabel: `${TEAM_LABELS[unit.config.team]} · ${unit.config.name} (LV${unit.config.level})`,
+      currentItemId,
+      currentItem,
+      onEquip: item => applyEquipSlotChange(slotKey, item.id),
+      onUnequip: () => applyEquipSlotChange(slotKey, ''),
+      onEditInItemSim: item => {
+        switchPage('items');
+        window.requestAnimationFrame(() => window.__mudOpenItemInEditor?.(item.id));
       }
-      return direction * (a.preset.range - b.preset.range || a.standard.dps - b.standard.dps || a.preset.name.localeCompare(b.preset.name, 'zh-CN'));
     });
-    return items;
-  }
-
-  function weaponLibraryCard(item, maxDps) {
-    const preset = item.preset;
-    const selected = preset.id === state.weaponLibrarySelectedId;
-    const ratio = maxDps > 0 ? item.standard.dps / maxDps : 0;
-    return `<button type="button" class="weapon-library-card${selected ? ' selected' : ''}" data-weapon-preset-id="${escapeHtml(preset.id)}" aria-pressed="${selected}">
-      <span class="weapon-card-head"><strong>${escapeHtml(preset.name)}</strong><em>${escapeHtml(WEAPON_TYPE_LABELS[preset.weaponType])}</em></span>
-      <span class="weapon-card-stats"><span>距离 ${preset.range}</span><span>${round(preset.interval, 2)}秒</span><span>破阵 ${preset.breakLayers}</span><b>${round(item.standard.dps, 1)} DPS</b></span>
-      <span class="weapon-dps-bar" aria-hidden="true"><i style="--weapon-dps-ratio:${clamp(ratio, 0, 1)}"></i></span>
-      <small>${escapeHtml(preset.description)}</small>
-    </button>`;
-  }
-
-  function weaponLibraryList(items) {
-    if (!items.length) return '<div class="weapon-library-empty">没有符合当前筛选条件的武器。</div>';
-    const maxDps = Math.max(...WEAPON_LIBRARY.map(item => estimateWeaponDps(item, state.engine.formula).dps), 1);
-    if (state.weaponLibraryMode === 'dps') {
-      return `<div class="weapon-library-order-note">按标准单体非会心秒伤${state.weaponLibraryDirection === 'desc' ? '从高到低' : '从低到高'}排列</div>
-        <div class="weapon-library-cards">${items.map(item => weaponLibraryCard(item, maxDps)).join('')}</div>`;
-    }
-    const groups = new Map();
-    items.forEach(item => {
-      const group = groups.get(item.preset.range) || [];
-      group.push(item);
-      groups.set(item.preset.range, group);
-    });
-    return [...groups.entries()].map(([range, group]) => {
-      const groupKey = `distance:${range}`;
-      const open = !state.weaponLibraryCollapsedGroups.has(groupKey);
-      return `<details class="weapon-distance-group" data-weapon-library-group="${groupKey}"${open ? ' open' : ''}>
-      <summary><strong>距离 ${range} · ${range === 1 ? '贴身' : range === 2 ? '近距' : range === 3 ? '中距' : range === 4 ? '长距' : '远距'}</strong><span>${group.length}把</span></summary>
-      <div class="weapon-library-cards">${group.map(item => weaponLibraryCard(item, maxDps)).join('')}</div>
-    </details>`;
-    }).join('');
-  }
-
-  function weaponComparisonRow(label, current, next, digits = 2) {
-    const before = typeof current === 'number' ? round(current, digits) : current;
-    const after = typeof next === 'number' ? round(next, digits) : next;
-    const changed = String(before) !== String(after);
-    return `<div><span>${escapeHtml(label)}</span><b>${escapeHtml(before)}</b><i>→</i><strong class="${changed ? 'changed' : ''}">${escapeHtml(after)}</strong></div>`;
-  }
-
-  function weaponLibraryDetails(item) {
-    if (!item) return '<div class="weapon-library-empty">请选择一把武器查看详细参数。</div>';
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    const hand = unit?.config[state.weaponLibraryHand];
-    const preset = item.preset;
-    const currentMetric = hand ? estimateWeaponDps(hand, state.engine.formula, {
-      attackerConfig: unit.config,
-      hand: state.weaponLibraryHand === 'offHand' ? 'off' : 'main'
-    }) : item.equipped;
-    const areaLabel = AREA_LABELS[preset.area] || preset.area;
-    const currentAreaLabel = AREA_LABELS[hand?.area] || hand?.area || '—';
-    const comparisons = [
-      weaponComparisonRow('基础间隔', hand?.interval ?? '—', preset.interval, 2),
-      weaponComparisonRow('攻击距离', hand?.range ?? '—', preset.range, 0),
-      weaponComparisonRow('破阵层数', hand?.breakLayers ?? '—', preset.breakLayers, 0),
-      weaponComparisonRow('伤害系数', hand?.power ?? '—', preset.power, 2),
-      weaponComparisonRow('外功构成', `${round(hand?.externalRatio ?? 0)}%`, `${round(preset.externalRatio)}%`),
-      weaponComparisonRow('内功构成', `${round(hand?.internalRatio ?? 0)}%`, `${round(preset.internalRatio)}%`),
-      weaponComparisonRow('攻击范围', currentAreaLabel, areaLabel),
-      weaponComparisonRow('当前单位秒伤', currentMetric.dps, item.equipped.dps, 1)
-    ].join('');
-    return `<article class="weapon-library-detail">
-      <header><div><span>${escapeHtml(WEAPON_TYPE_LABELS[preset.weaponType])}</span><h4>${escapeHtml(preset.name)}</h4><p>${escapeHtml(preset.description)}</p></div><em>推荐：${escapeHtml(preset.recommendedPosition)}</em></header>
-      <div class="weapon-library-dps-summary">
-        <div><span>标准非会心秒伤</span><strong>${round(item.standard.dps, 1)}</strong><small>固定标准攻防与目标</small></div>
-        <div><span>平均单次期望</span><strong>${round(item.standard.expectedPerAttack, 1)}</strong><small>含命中与招架，不含会心</small></div>
-        <div><span>每秒攻击次数</span><strong>${round(item.standard.attacksPerSecond, 2)}</strong><small>无额外攻速修正</small></div>
-        <div><span>当前单位预估</span><strong>${round(item.equipped.dps, 1)}</strong><small>${state.weaponLibraryHand === 'offHand' ? '已计入当前副手倍率' : '按当前主攻手属性'}</small></div>
-      </div>
-      <section class="weapon-library-parameters">
-        <h5>完整武器参数</h5>
-        <dl>
-          <div><dt>基础间隔</dt><dd>${round(preset.interval, 2)}秒</dd></div><div><dt>攻击距离</dt><dd>${preset.range}</dd></div>
-          <div><dt>破阵层数</dt><dd>${preset.breakLayers}</dd></div><div><dt>伤害系数</dt><dd>${round(preset.power, 2)}</dd></div>
-          <div><dt>额外外攻</dt><dd>${round(preset.externalPower)}</dd></div><div><dt>额外内攻</dt><dd>${round(preset.internalPower)}</dd></div>
-          <div><dt>外功构成</dt><dd>${round(preset.externalRatio)}%</dd></div><div><dt>内功构成</dt><dd>${round(preset.internalRatio)}%</dd></div>
-          <div><dt>攻击范围</dt><dd>${escapeHtml(areaLabel)}</dd></div><div><dt>最多目标</dt><dd>${preset.targetCount}</dd></div>
-          <div><dt>次目标倍率</dt><dd>${percent(preset.secondaryMultiplier)}</dd></div><div><dt>会心 / 招架</dt><dd>${preset.canCrit ? '可会心' : '不可会心'} / ${preset.canParry ? '可招架' : '不可招架'}</dd></div>
-        </dl>
-      </section>
-      <section class="weapon-library-comparison"><h5>当前武器 → 选择武器</h5>${comparisons}</section>
-      <p class="weapon-library-formula-note">排序口径：标准同级单位、标准防御目标、距离合法、单体主目标、零护盾、零阵线保护；计算命中、招架期望与平均浮动，明确不计算会心。范围总伤害不参与排名。</p>
-    </article>`;
-  }
-
-  function renderWeaponLibraryDialog() {
-    const dialog = root.querySelector('.combat-weapon-library-dialog');
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!dialog || !unit) return;
-    const items = weaponLibraryItems();
-    if (!items.some(item => item.preset.id === state.weaponLibrarySelectedId)) {
-      state.weaponLibrarySelectedId = items[0]?.preset.id || '';
-    }
-    const selected = items.find(item => item.preset.id === state.weaponLibrarySelectedId) || null;
-    dialog.querySelector('[data-role="weapon-library-hand"]').textContent = state.weaponLibraryHand === 'offHand' ? '正在选择：副攻手' : '正在选择：主攻手';
-    dialog.querySelector('[data-action="apply-weapon-preset"]').textContent = state.weaponLibraryHand === 'offHand' ? '应用到副攻手' : '应用到主攻手';
-    dialog.querySelector('[data-action="apply-weapon-preset"]').disabled = !selected;
-    dialog.querySelector('.combat-weapon-library-content').innerHTML = `<div class="weapon-library-layout">
-      <div class="weapon-library-browser">
-        <div class="weapon-library-controls">
-          <label><span>兵器类型</span><select data-control="weapon-library-type">${optionList(['all', ...Object.keys(WEAPON_PRESETS)], state.weaponLibraryType, {all: '全部', ...WEAPON_TYPE_LABELS})}</select></label>
-          <fieldset><legend>分类方式</legend><button type="button" data-weapon-library-mode="distance" class="${state.weaponLibraryMode === 'distance' ? 'active' : ''}" aria-pressed="${state.weaponLibraryMode === 'distance'}">按距离</button><button type="button" data-weapon-library-mode="dps" class="${state.weaponLibraryMode === 'dps' ? 'active' : ''}" aria-pressed="${state.weaponLibraryMode === 'dps'}">按秒伤</button></fieldset>
-          <fieldset class="weapon-library-direction-buttons"><legend>排列</legend><button type="button" data-weapon-library-direction="asc" class="${state.weaponLibraryDirection === 'asc' ? 'active' : ''}" aria-label="升序" title="升序" aria-pressed="${state.weaponLibraryDirection === 'asc'}">▲</button><button type="button" data-weapon-library-direction="desc" class="${state.weaponLibraryDirection === 'desc' ? 'active' : ''}" aria-label="降序" title="降序" aria-pressed="${state.weaponLibraryDirection === 'desc'}">▼</button></fieldset>
-        </div>
-        <div class="weapon-library-list">${weaponLibraryList(items)}</div>
-      </div>
-      <div class="weapon-library-detail-pane">${weaponLibraryDetails(selected)}</div>
-    </div>`;
-  }
-
-  function openWeaponLibrary(handName) {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit) return;
-    state.weaponLibraryHand = handName === 'offHand' ? 'offHand' : 'mainHand';
-    const currentPreset = weaponPresetById(unit.config[state.weaponLibraryHand].presetId);
-    state.weaponLibrarySelectedId = currentPreset?.id
-      || WEAPON_LIBRARY.find(item => item.weaponType === unit.config[state.weaponLibraryHand].weaponType)?.id
-      || WEAPON_LIBRARY[0]?.id || '';
-    renderWeaponLibraryDialog();
-    root.querySelector('.combat-weapon-library-dialog').showModal();
-  }
-
-  function applyWeaponPreset() {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    const preset = weaponPresetById(state.weaponLibrarySelectedId);
-    if (!unit || !preset) return;
-    const current = unit.config[state.weaponLibraryHand];
-    try {
-      state.engine.updateUnit(unit.config.id, {[state.weaponLibraryHand]: weaponPayload(preset, current.enabled)});
-      updateScenarioFromEngine();
-      root.querySelector('.combat-weapon-library-dialog').close();
-      render();
-      toast(`${preset.name}已应用到${state.weaponLibraryHand === 'offHand' ? '副攻手' : '主攻手'}`);
-    } catch (error) {
-      toast(error.message, true);
-    }
   }
 
   function martialPresetById(id) {
@@ -2531,14 +3507,14 @@
   function previewClientBasicAttack() {
     const actor = clientActionActor();
     if (!actor) return;
-    const action = state.engine.basicAction(actor, 'main');
+    const action = state.engine.basicAction(actor);
     const target = clientPreviewTarget(actor, action);
     if (!target) return toast('当前没有可攻击的目标', true);
-    const hand = actor.config.mainHand;
+    const {hand, slot} = state.engine.primaryBasicHand(actor);
     state.effectRuntime?.dispatch({
       id: `client-basic|${actor.config.id}|${target.config.id}|${performance.now()}`,
       preview: true,
-      kind: 'attack', type: 'damage', hand: 'main',
+      kind: 'attack', type: 'damage', hand: slot,
       actorId: actor.config.id, targetId: target.config.id,
       actorName: actor.config.name, targetName: target.config.name,
       weaponType: hand.weaponType || 'fist', weaponName: hand.name || '', range: hand.range || 0,
@@ -2596,31 +3572,69 @@
     render();
   }
 
-  function handEditor(unit, handName) {
-    const hand = unit.config[handName];
-    const prefix = handName === 'mainHand' ? '主攻手' : '副攻手';
-    const preset = weaponPresetById(hand.presetId);
-    const presetState = preset ? (weaponPresetMatchesHand(preset, hand) ? '武器库预设' : '武器库预设 · 已调整') : '自定义武器';
-    const dps = estimateWeaponDps(hand, state.engine.formula, {attackerConfig: unit.config, hand: handName === 'offHand' ? 'off' : 'main'}).dps;
-    return `<details data-editor-section="${handName === 'mainHand' ? 'main-hand' : 'off-hand'}">
-      <summary class="combat-hand-summary"><span>${prefix} · ${escapeHtml(hand.name)}</span>${handName === 'offHand' ? `<span class="combat-summary-switch"><span>启用</span><input type="checkbox" data-hand-${handName}-field="enabled" aria-label="启用副攻手" title="启用副攻手"${hand.enabled ? ' checked' : ''}></span>` : ''}</summary>
-      <div class="combat-field-grid">
-        <div class="combat-field wide"><span>武器</span><button type="button" class="combat-weapon-picker" data-action="open-weapon-library" data-hand="${handName}"><strong>${escapeHtml(hand.name)}</strong><small>${escapeHtml(WEAPON_TYPE_LABELS[hand.weaponType])} · 距离${hand.range} · ${round(dps, 1)}非会心DPS · ${presetState}</small></button></div>
-        ${field('显示名称', 'name', hand.name, {scope: `hand-${handName}`, type: 'text'})}
-        ${field('基础间隔（秒）', 'interval', hand.interval, {scope: `hand-${handName}`, min: 0.05, step: 0.05})}
-        ${field('攻击距离', 'range', hand.range, {scope: `hand-${handName}`, min: 1, max: 5, step: 1})}
-        ${field('破阵层数', 'breakLayers', hand.breakLayers, {scope: `hand-${handName}`, min: 0, max: 2, step: 1})}
-        ${field('伤害系数', 'power', hand.power, {scope: `hand-${handName}`, min: 0, step: 0.05})}
-        ${field('外功构成 %', 'externalRatio', hand.externalRatio, {scope: `hand-${handName}`, min: 0, step: 1})}
-        ${field('内功构成 %', 'internalRatio', hand.internalRatio, {scope: `hand-${handName}`, min: 0, step: 1})}
-        ${field('额外外攻', 'externalPower', hand.externalPower, {scope: `hand-${handName}`, step: 1})}
-        ${field('额外内攻', 'internalPower', hand.internalPower, {scope: `hand-${handName}`, step: 1})}
-        ${field('范围', 'area', hand.area, {scope: `hand-${handName}`, values: Object.keys(AREA_LABELS), labels: AREA_LABELS})}
-        ${field('最多目标', 'targetCount', hand.targetCount, {scope: `hand-${handName}`, min: 1, max: 9, step: 1})}
-        ${field('次目标倍率', 'secondaryMultiplier', hand.secondaryMultiplier, {scope: `hand-${handName}`, min: 0, step: 0.05})}
-        ${checkField('可以会心', 'canCrit', hand.canCrit, `hand-${handName}`)}
-        ${checkField('可以招架', 'canParry', hand.canParry, `hand-${handName}`)}
-        <p class="combat-field-note">武器距离/破阵取自战斗文档首轮建议；间隔目前是模拟预设，可直接校准。</p>
+  function basicAttackSummaryEditor(unit) {
+    const Equipment = window.MudCombatEquipment;
+    const primary = state.engine.primaryBasicHand(unit);
+    const hand = primary.hand;
+    const sourceBadge = primary.slot === 'main'
+      ? '主武器生效'
+      : primary.slot === 'off'
+        ? '副武器接替'
+        : '裸手拳脚';
+    const expectedSeg = hand.attackSegments && Equipment?.expectedAttackSegments
+      ? Equipment.expectedAttackSegments(hand.attackSegments)
+      : 1;
+    const segLabel = hand.attackSegments && Equipment?.formatAttackSegmentsSummary
+      ? Equipment.formatAttackSegmentsSummary(hand.attackSegments)
+      : '1段';
+    const rawDps = estimateWeaponDps(hand, state.engine.formula, {
+      attackerConfig: {...unit.config, ...(unit.effective || {})},
+      hand: primary.slot === 'off' ? 'off' : 'main'
+    }).dps * expectedSeg;
+    const hasOverride = Boolean(unit.config.basicAttackOverride && Object.keys(unit.config.basicAttackOverride).length);
+    const weaponCatLabel = hand.weaponCategory || WEAPON_TYPE_LABELS[hand.weaponType] || '拳脚';
+    const areaLabel = AREA_LABELS[hand.area] || hand.area;
+    return `<details data-editor-section="basic-attack">
+      <summary class="combat-hand-summary">
+        <span>当前普攻 · ${escapeHtml(hand.name)}</span>
+        <span class="combat-basic-badges">
+          <em class="combat-basic-source">${sourceBadge}</em>
+          ${hasOverride ? '<em class="combat-basic-override-tag">已临时覆盖</em>' : ''}
+        </span>
+      </summary>
+      <div class="combat-basic-summary-body">
+        <div class="combat-basic-spec-grid">
+          <div><small>兵器类别</small><b>${escapeHtml(weaponCatLabel)}</b></div>
+          <div><small>攻速间隔</small><b>${round(hand.interval, 2)}s</b></div>
+          <div><small>攻击距离</small><b>${hand.range} 格</b></div>
+          <div><small>攻击段数</small><b>${escapeHtml(segLabel)}</b></div>
+          <div><small>破阵 / 形态</small><b>破${hand.breakLayers} · ${escapeHtml(areaLabel)}</b></div>
+          <div><small>预估非会心DPS</small><b>${round(rawDps, 1)}/s</b></div>
+        </div>
+        <div class="combat-basic-summary-actions">
+          <button type="button" data-action="open-equip-picker" data-equip-slot="mainWeapon">${primary.slot === 'main' ? '更换主武器' : '去穿戴主武器'}</button>
+          ${hand.sourceItemId ? `<button type="button" data-action="edit-equipped-item" data-item-id="${escapeHtml(hand.sourceItemId)}">✎ 在物品模拟中编辑</button>` : ''}
+        </div>
+        <details class="combat-basic-override-drawer" data-editor-section="basic-override"${hasOverride ? ' open' : ''}>
+          <summary>高级：临时覆盖普攻参数${hasOverride ? '（已生效 · 换武器自动清空）' : '（不改物品库）'}</summary>
+          <div class="combat-field-grid">
+            ${field('基础间隔（秒）', 'interval', hand.interval, {scope: 'basic-override', min: 0.05, step: 0.05})}
+            ${field('攻击距离', 'range', hand.range, {scope: 'basic-override', min: 1, max: 5, step: 1})}
+            ${field('破阵层数', 'breakLayers', hand.breakLayers, {scope: 'basic-override', min: 0, max: 2, step: 1})}
+            ${field('伤害系数', 'power', hand.power, {scope: 'basic-override', min: 0, step: 0.05})}
+            ${field('外功构成 %', 'externalRatio', hand.externalRatio, {scope: 'basic-override', min: 0, step: 1})}
+            ${field('内功构成 %', 'internalRatio', hand.internalRatio, {scope: 'basic-override', min: 0, step: 1})}
+            ${field('额外外攻', 'externalPower', hand.externalPower, {scope: 'basic-override', step: 1})}
+            ${field('额外内攻', 'internalPower', hand.internalPower, {scope: 'basic-override', step: 1})}
+            ${field('范围', 'area', hand.area, {scope: 'basic-override', values: Object.keys(AREA_LABELS), labels: AREA_LABELS})}
+            ${field('最多目标', 'targetCount', hand.targetCount, {scope: 'basic-override', min: 1, max: 9, step: 1})}
+            ${field('次目标倍率', 'secondaryMultiplier', hand.secondaryMultiplier, {scope: 'basic-override', min: 0, step: 0.05})}
+            ${checkField('可以会心', 'canCrit', hand.canCrit, 'basic-override')}
+            ${checkField('可以招架', 'canParry', hand.canParry, 'basic-override')}
+            <div class="combat-field wide"><button type="button" data-action="clear-basic-override"${hasOverride ? '' : ' disabled'}>↺ 恢复装备原参数</button></div>
+            <p class="combat-field-note">此处的修改仅作用于当前战斗模拟的临时实验，不会修改「物品与装备」数据；更换或卸下武器时自动恢复为新武器参数。</p>
+          </div>
+        </details>
       </div>
     </details>`;
   }
@@ -2667,6 +3681,552 @@
     </details>`;
   }
 
+  const PAPERDOLL_BINDING_FIELDS = Object.freeze([
+    {key: 'stance', label: '持续姿态', category: 'stance'},
+    {key: 'attack', label: '攻击动作（单段完整）', category: 'active', activeRoles: ['full']},
+    {key: 'hitHead', label: '头部受击动作', category: 'hit', region: 'head', group: 'hit'},
+    {key: 'hitTorso', label: '躯干受击动作', category: 'hit', region: 'torso', group: 'hit'},
+    {key: 'hitLower', label: '下盘受击动作', category: 'hit', region: 'lower', group: 'hit'},
+    {key: 'dodgeHead', label: '头部闪避动作', category: 'dodge', region: 'head', group: 'dodge'},
+    {key: 'dodgeTorso', label: '躯干闪避动作', category: 'dodge', region: 'torso', group: 'dodge'},
+    {key: 'dodgeLower', label: '下盘闪避动作', category: 'dodge', region: 'lower', group: 'dodge'},
+    {key: 'parryHead', label: '头部招架动作', category: 'parry', region: 'head', group: 'parry'},
+    {key: 'parryTorso', label: '躯干招架动作', category: 'parry', region: 'torso', group: 'parry'},
+    {key: 'parryLower', label: '下盘招架动作', category: 'parry', region: 'lower', group: 'parry'},
+    {key: 'downed', label: '被击倒动作', category: 'downed', group: 'status'},
+    {key: 'dead', label: '已死亡动作', category: 'dead', group: 'status'},
+    {key: 'controlled', label: '被控制动作', category: 'controlled', group: 'status'}
+  ]);
+  const PAPERDOLL_REACTION_GROUPS = Object.freeze([
+    {id: 'hit', title: '受击反应', hint: '按攻击点部位', cls: 'is-hit'},
+    {id: 'dodge', title: '闪避反应', hint: '按部位 · 远程默认躯干', cls: 'is-dodge'},
+    {id: 'parry', title: '招架反应', hint: '按部位 · 远程默认躯干', cls: 'is-parry'},
+    {id: 'status', title: '状态动作', hint: '倒地 / 死亡 / 受控', cls: 'is-status'}
+  ]);
+  const PAPERDOLL_ALLOWED_KEYS = new Set([
+    ...PAPERDOLL_BINDING_FIELDS.map(item => item.key),
+    'attackMode', 'attackStartup', 'attackRecovery'
+  ]);
+
+  function matchesReactionRegion(item, category, region, defaultRegion = 'torso') {
+    if (!region) return true;
+    if (category === 'hit') return (item?.reactionRegion || defaultRegion) === region;
+    if (category === 'dodge' || category === 'parry') return !item?.reactionRegion || item.reactionRegion === region;
+    return true;
+  }
+
+  function paperdollActionOptions(category, selected, region = null, activeRoles = null, emptyLabel = '未分配（使用默认或旧效果）') {
+    const matches = state.paperdollActions.filter(item => item.category === category
+      && matchesReactionRegion(item, category, region)
+      && (category !== 'active' || !Array.isArray(activeRoles) || activeRoles.includes(item.activeRole || 'full')));
+    const option = (id, label) => `<option value="${escapeHtml(id)}"${id === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    const choices = [option('', emptyLabel)];
+    if (selected && !matches.some(item => item.id === selected)) {
+      const previous = state.paperdollActions.find(item => item.id === selected);
+      const legacy = ['hit', 'dodge', 'parry'].includes(category) && previous?.category === 'reaction';
+      const roleMismatch = category === 'active' && previous?.category === 'active' && Array.isArray(activeRoles);
+      const reason = !state.paperdollLibraryReady ? '正在读取动作库'
+        : legacy ? '旧受动动作，待分类'
+          : roleMismatch ? '主动类型不同'
+            : previous ? '类别不匹配，当前不会播放' : '动作已删除，当前不会播放';
+      choices.push(option(selected, `${reason}：${previous?.name || selected}`));
+    }
+    choices.push(...matches.map(item => option(item.id, `${item.name || item.id}${item.durationMs ? ` (${item.durationMs}ms)` : ''}`)));
+    return choices.join('');
+  }
+
+  function paperdollMarkerOptions(markers, selected, autoLabel = '按顺序自动匹配') {
+    const option = (id, label) => `<option value="${escapeHtml(id)}"${id === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    const choices = [option('', autoLabel)];
+    if (selected && !markers.some(item => item.id === selected)) choices.push(option(selected, `已失效：${selected}`));
+    choices.push(...markers.map((item, index) => {
+      const type = item.attackType === 'ranged' ? '远程' : item.attackType === 'melee'
+        ? `近战·${({head:'头部',torso:'躯干',lower:'下盘'})[item.hitRegion || 'torso']}` : '';
+      const percent = Number.isFinite(Number(item.u)) ? ` · ${Math.round(Number(item.u) / 100)}%` : '';
+      return option(item.id, `${item.name || `攻击点 ${index + 1}`}${type ? ` · ${type}` : ''}${percent}`);
+    }));
+    return choices.join('');
+  }
+
+  function paperdollActionPickerField({
+    label,
+    selectAttrs,
+    category,
+    selected,
+    region = null,
+    activeRoles = null,
+    emptyLabel = '未分配（使用默认或旧效果）',
+    title = '',
+    splitStrikeAndFull = false
+  }) {
+    const picker = state.paperdollPlayer?.pickerData?.();
+    const lib = picker?.library;
+    const groupNames = new Map((lib?.timelineGroups || []).map(group => [group.id, group.name]));
+    const libActions = Array.isArray(lib?.timelineActions) ? lib.timelineActions : [];
+    const matches = state.paperdollActions.filter(item => item.category === category
+      && matchesReactionRegion(item, category, region)
+      && (category !== 'active' || !Array.isArray(activeRoles) || activeRoles.includes(item.activeRole || 'full')));
+    const matched = selected ? matches.find(item => item.id === selected) : null;
+    let triggerInner = '';
+    let tooltip = `点击按武器分组选择${label}`;
+    if (!selected) {
+      triggerInner = `<span class="pd-ap-trigger-text"><span class="pd-ap-trigger-name" style="color:#8fa4ad">${escapeHtml(emptyLabel)}</span></span><span class="pd-ap-trigger-arrow" aria-hidden="true">▾</span>`;
+    } else if (matched) {
+      const fullAction = libActions.find(item => item.id === matched.id);
+      const grpName = fullAction?.parentId ? (groupNames.get(fullAction.parentId) || '') : '';
+      const dur = matched.durationMs ? `${matched.durationMs}ms` : '';
+      tooltip = `${grpName ? `${grpName} / ` : ''}${matched.name || matched.id}${dur ? ` (${dur})` : ''} · 点击更换`;
+      triggerInner = `<span class="pd-ap-trigger-text">${grpName ? `<span class="pd-ap-trigger-grp">${escapeHtml(grpName)}</span>` : ''}<span class="pd-ap-trigger-name">${escapeHtml(matched.name || matched.id)}</span>${dur ? `<span class="pd-ap-trigger-dur">${escapeHtml(dur)}</span>` : ''}</span><span class="pd-ap-trigger-arrow" aria-hidden="true">▾</span>`;
+    } else {
+      const previous = state.paperdollActions.find(item => item.id === selected);
+      const legacy = ['hit', 'dodge', 'parry'].includes(category) && previous?.category === 'reaction';
+      const roleMismatch = category === 'active' && previous?.category === 'active' && Array.isArray(activeRoles);
+      const reason = !state.paperdollLibraryReady ? '正在读取动作库'
+        : legacy ? '旧受动动作，待分类'
+          : roleMismatch ? '主动类型不同'
+            : previous ? '类别不匹配' : '动作已删除';
+      const text = `${reason}：${previous?.name || selected}`;
+      tooltip = text;
+      triggerInner = `<span class="pd-ap-trigger-text"><span class="pd-ap-trigger-name" style="color:#f0b866">${escapeHtml(text)}</span></span><span class="pd-ap-trigger-arrow" aria-hidden="true">▾</span>`;
+    }
+    return `<div class="combat-field wide"><span>${escapeHtml(label)}</span><select class="pd-ap-native-hidden" ${selectAttrs}>${paperdollActionOptions(category, selected, region, activeRoles, emptyLabel)}</select><button type="button" class="pd-ap-trigger" data-action="pick-paperdoll-action" data-pick-category="${escapeHtml(category)}" data-pick-roles="${escapeHtml(Array.isArray(activeRoles) ? activeRoles.join(',') : '')}" data-pick-region="${escapeHtml(region || '')}" data-pick-empty="${escapeHtml(emptyLabel)}" data-pick-title="${escapeHtml(title || `选择${label}`)}" data-pick-split="${splitStrikeAndFull ? '1' : ''}" title="${escapeHtml(tooltip)}" aria-label="${escapeHtml(`选择${label}`)}">${triggerInner}</button></div>`;
+  }
+
+  function inferPreferredWeaponGroupId(config, library) {
+    const groups = Array.isArray(library?.timelineGroups) ? library.timelineGroups : [];
+    if (!groups.length) return '';
+    const groupIds = new Set(groups.map(group => group.id));
+    const actions = Array.isArray(library?.timelineActions) ? library.timelineActions : [];
+    const actionMap = new Map(actions.map(action => [action.id, action]));
+    const binding = config?.paperdoll || {};
+    const segmentIds = Array.isArray(config?.basicSegments) ? config.basicSegments.map(seg => seg.clipId) : [];
+    for (const id of [binding.stance, binding.attackStartup, binding.attack, ...segmentIds, binding.attackRecovery]) {
+      const parentId = id ? actionMap.get(id)?.parentId : '';
+      if (parentId && groupIds.has(parentId)) return parentId;
+    }
+    const weaponType = config?.mainHand?.weaponType || '';
+    const labelMap = {sword: '剑', spear: '枪', staff: '棍', fist: '空手', dart: '暗器', blade: '刀', whip: '鞭'};
+    const hint = labelMap[weaponType];
+    if (hint) {
+      const exact = groups.find(group => group.name === hint) || groups.find(group => String(group.name || '').includes(hint));
+      if (exact) return exact.id;
+    }
+    return '';
+  }
+
+  function openPaperdollActionPicker(button) {
+    const Battle = window.Paperdoll2Battle;
+    const Core = window.Paperdoll2Core;
+    const data = state.paperdollPlayer?.pickerData?.();
+    if (!Battle?.openActionPicker || !Core || !data?.library) {
+      toast('正在读取 PRO 动作库，请稍候', true);
+      return;
+    }
+    const fieldWrap = button.closest('.combat-field');
+    const select = fieldWrap?.querySelector('select');
+    if (!select) return;
+    const category = button.dataset.pickCategory || 'active';
+    const roles = (button.dataset.pickRoles || '').split(',').map(s => s.trim()).filter(Boolean);
+    const region = button.dataset.pickRegion || null;
+    const emptyLabel = button.dataset.pickEmpty || '未分配（使用默认或旧效果）';
+    const modalEmptyLabel = emptyLabel === '选择攻击片段' ? '清空此段' : emptyLabel;
+    const title = button.dataset.pickTitle || '选择动作';
+    const splitStrikeAndFull = button.dataset.pickSplit === '1';
+    const actions = (data.library.timelineActions || []).filter(item => {
+      if (item.category !== category) return false;
+      if (!matchesReactionRegion(item, category, region, Core.DEFAULT_HIT_REGION || 'torso')) return false;
+      if (category === 'active' && roles.length) {
+        const role = Core.normalizeActiveRole ? Core.normalizeActiveRole(item.activeRole) : (item.activeRole || 'full');
+        if (!roles.includes(role)) return false;
+      }
+      return true;
+    });
+    if ((category === 'dodge' || category === 'parry') && region) {
+      actions.sort((a, b) => Number(b.reactionRegion === region) - Number(a.reactionRegion === region));
+    }
+    const unit = state.engine?.getUnit(state.selectedUnitId);
+    const preferGroupId = inferPreferredWeaponGroupId(unit?.config, data.library);
+    Battle.openActionPicker({
+      core: Core,
+      library: data.library,
+      assets: data.assets,
+      actions,
+      selectedId: select.value || '',
+      title,
+      emptyLabel: modalEmptyLabel,
+      allowEmpty: true,
+      preferGroupId,
+      splitStrikeAndFull,
+      onSelect: id => {
+        if (id && ![...select.options].some(opt => opt.value === id)) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = id;
+          select.append(opt);
+        }
+        select.value = id;
+        select.dispatchEvent(new Event('change', {bubbles: true}));
+      }
+    });
+  }
+
+  function renderPaperdollEditor(config) {
+    const binding = config.paperdoll || {};
+    const segments = Array.isArray(config.basicSegments) && config.basicSegments.length
+      ? config.basicSegments : [{power: 1, markerId: ''}];
+    const composed = binding.attackMode === 'composed'
+      || (binding.attackMode !== 'full' && Boolean(binding.attackStartup || binding.attackRecovery || segments.some(seg => seg.clipId)));
+    const attack = state.paperdollActions.find(item => item.id === binding.attack && item.category === 'active');
+    const fullMarkers = attack?.markers || [];
+    const renderReactionGroup = group => {
+      const fields = PAPERDOLL_BINDING_FIELDS.filter(item => item.group === group.id);
+      return `<div class="combat-paperdoll-group ${group.cls}" data-paperdoll-group="${group.id}">
+        <div class="combat-paperdoll-group-head">
+          <strong>${escapeHtml(group.title)}</strong>
+          <span>${escapeHtml(group.hint)}</span>
+        </div>
+        <div class="combat-paperdoll-group-body">
+          ${fields.map(item => paperdollActionPickerField({label: item.label, selectAttrs: `data-paperdoll-field="${item.key}"`, category: item.category, region: item.region || null, selected: binding[item.key] || '', title: `选择${item.label}`})).join('')}
+        </div>
+      </div>`;
+    };
+    return `<details data-editor-section="paperdoll"><summary>纸娃娃 PRO · 独立动作分配</summary>
+      <div class="combat-action-head combat-paperdoll-head"><span>绑定当前角色 ID；换阵位保留，复制角色后可分别修改。</span><span class="combat-action-buttons"><button type="button" data-action="paperdoll-autofill-weapon" title="按当前主武器类别从已打标动作中随机填充一套动作">按武器随机配动作</button><button type="button" data-action="open-paperdoll-pro">打开 PRO 动作编辑器</button></span></div>
+      <div class="combat-field-grid">
+        ${paperdollActionPickerField({label: '持续姿态', selectAttrs: 'data-paperdoll-field="stance"', category: 'stance', selected: binding.stance || '', title: '选择持续姿态动作'})}
+        <label class="combat-field wide"><span>普攻演出模式</span><select data-paperdoll-field="attackMode">
+          <option value="full"${!composed ? ' selected' : ''}>单段完整动作（整条时间轴）</option>
+          <option value="composed"${composed ? ' selected' : ''}>三段组合（起手 → 攻击×N → 收招）</option>
+        </select></label>
+        ${composed ? `
+          ${paperdollActionPickerField({label: '起手（前摇 · 可复用）', selectAttrs: 'data-paperdoll-field="attackStartup"', category: 'active', activeRoles: ['startup'], selected: binding.attackStartup || '', emptyLabel: '跳过起手（直接出招）', title: '选择起手（前摇）动作'})}
+          ${paperdollActionPickerField({label: '收招（后摇 · 可复用）', selectAttrs: 'data-paperdoll-field="attackRecovery"', category: 'active', activeRoles: ['recovery'], selected: binding.attackRecovery || '', emptyLabel: '跳过收招（平滑回站姿）', title: '选择收招（后摇）动作'})}
+        ` : `
+          ${paperdollActionPickerField({label: '攻击动作（单段完整）', selectAttrs: 'data-paperdoll-field="attack"', category: 'active', activeRoles: ['full'], selected: binding.attack || '', title: '选择单段完整攻击动作'})}
+        `}
+        <div class="combat-paperdoll-group is-attack-segments" data-paperdoll-group="attack-segments">
+          <div class="combat-paperdoll-group-head">
+            <strong>普攻段数与出招</strong>
+            <span>每段独立结算命中与伤害</span>
+          </div>
+          <div class="combat-paperdoll-group-body">
+            <label class="combat-field wide"><span>普攻伤害段数</span><select data-basic-segment-count>${optionList([1, 2, 3, 4, 5, 6, 7, 8], segments.length)}</select></label>
+            ${segments.map((segment, index) => {
+              const segClip = composed
+                ? state.paperdollActions.find(item => item.id === (segment.clipId || binding.attack) && item.category === 'active')
+                : attack;
+              const segMarkers = composed ? (segClip?.markers || []) : fullMarkers;
+              const autoLabel = composed && segMarkers.length === 1 ? `自动匹配（${segMarkers[0].name || '攻击点'}）` : '按顺序自动匹配';
+              return `<div class="combat-paperdoll-segment">
+                <div class="combat-paperdoll-segment-head">
+                  <strong>第 ${index + 1} 段</strong>
+                  <label class="combat-paperdoll-power"><span>伤害倍率</span><input type="number" min="0" max="20" step="0.1" value="${escapeHtml(segment.power)}" data-basic-segment-index="${index}" data-basic-segment-field="power"></label>
+                </div>
+                ${composed ? paperdollActionPickerField({label: '攻击片段', selectAttrs: `data-basic-segment-index="${index}" data-basic-segment-field="clipId"`, category: 'active', activeRoles: ['strike', 'full'], selected: segment.clipId || '', emptyLabel: '选择攻击片段', title: `选择第 ${index + 1} 段攻击片段`, splitStrikeAndFull: true}) : ''}
+                <label class="combat-field wide"><span>播放攻击点</span><select data-basic-segment-index="${index}" data-basic-segment-field="markerId">${paperdollMarkerOptions(segMarkers, segment.markerId || '', autoLabel)}</select></label>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+        ${PAPERDOLL_REACTION_GROUPS.map(renderReactionGroup).join('')}
+        <p class="combat-field-note">三段组合模式按「站立 → 起手 → 攻击(×N) → 收招 → 站立」平滑衔接，未来接入武学系统后将直接由当前激发的套路决定。受击、闪避与招架均按攻击点部位（头/躯干/下盘）自动匹配；未配该部位或远程攻击时默认回退到躯干，再兜底至已分配部位。${state.paperdollLibraryReady ? `动作库已读取 ${state.paperdollActions.length} 条动作。` : '正在读取 PRO 动作库。'}</p>
+      </div>
+    </details>`;
+  }
+
+  function pickRandom(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function buildPaperdollBindingForWeaponCategory(weaponType, actionsList = state.paperdollActions, desiredSegCount = 1) {
+    const requested = String(weaponType || 'fist');
+    const allActions = Array.isArray(actionsList) ? actionsList : [];
+    const matchByWeapon = cat => allActions.filter(item =>
+      Array.isArray(item.weaponCategories) && item.weaponCategories.includes(cat));
+    let pool = matchByWeapon(requested);
+    const fistPool = matchByWeapon('fist');
+    let fallbackUsed = false;
+    let resolvedCategory = requested;
+    if (!pool.length && requested !== 'fist') {
+      pool = fistPool;
+      fallbackUsed = true;
+      resolvedCategory = 'fist';
+    }
+    if (!pool.length) return {paperdoll: null, basicSegments: null, fallbackUsed, resolvedCategory, empty: true};
+
+    const byCat = (list, cat) => list.filter(a => a.category === cat);
+    const pickFromPools = cat =>
+      pickRandom(byCat(pool, cat))?.id
+      || pickRandom(byCat(fistPool, cat))?.id
+      || pickRandom(byCat(allActions, cat))?.id
+      || '';
+    const pickRegionalFrom = (list, cat, region) => {
+      const items = byCat(list, cat);
+      if (!items.length) return '';
+      if (cat === 'hit') {
+        const exact = items.filter(a => (a.reactionRegion || 'torso') === region);
+        if (exact.length) return pickRandom(exact)?.id || '';
+        const torso = items.filter(a => (a.reactionRegion || 'torso') === 'torso');
+        if (torso.length) return pickRandom(torso)?.id || '';
+        return pickRandom(items)?.id || '';
+      }
+      const exact = items.filter(a => a.reactionRegion === region);
+      if (exact.length) return pickRandom(exact)?.id || '';
+      const universal = items.filter(a => !a.reactionRegion);
+      if (universal.length) return pickRandom(universal)?.id || '';
+      const torso = items.filter(a => a.reactionRegion === 'torso');
+      if (torso.length) return pickRandom(torso)?.id || '';
+      return pickRandom(items)?.id || '';
+    };
+    const pickRegional = (cat, region) =>
+      pickRegionalFrom(pool, cat, region)
+      || pickRegionalFrom(fistPool, cat, region)
+      || pickRegionalFrom(allActions, cat, region)
+      || '';
+
+    const actives = byCat(pool, 'active');
+    const startups = actives.filter(a => a.activeRole === 'startup');
+    const recoveries = actives.filter(a => a.activeRole === 'recovery');
+    const strikes = actives.filter(a => a.activeRole === 'strike');
+    const fulls = actives.filter(a => !a.activeRole || a.activeRole === 'full');
+    const useComposed = Boolean(startups.length || recoveries.length || strikes.length);
+
+    const segCount = clamp(Math.round(number(desiredSegCount, 1)), 1, 8);
+    const strikePool = strikes.length ? [...strikes] : [...fulls];
+    for (let i = strikePool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [strikePool[i], strikePool[j]] = [strikePool[j], strikePool[i]];
+    }
+    const basicSegments = Array.from({length: segCount}, (_, idx) => {
+      const chosen = strikePool.length ? strikePool[idx % strikePool.length] : null;
+      return {
+        power: 1,
+        markerId: '',
+        ...(useComposed && chosen ? {clipId: chosen.id} : {})
+      };
+    });
+
+    const paperdoll = {
+      stance: pickRandom(byCat(pool, 'stance'))?.id || pickFromPools('stance'),
+      attackMode: useComposed ? 'composed' : 'full',
+      attack: pickRandom(fulls)?.id || '',
+      attackStartup: useComposed ? (pickRandom(startups)?.id || '') : '',
+      attackRecovery: useComposed ? (pickRandom(recoveries)?.id || '') : '',
+      hit: '',
+      hitHead: pickRegional('hit', 'head'),
+      hitTorso: pickRegional('hit', 'torso'),
+      hitLower: pickRegional('hit', 'lower'),
+      dodge: '',
+      dodgeHead: pickRegional('dodge', 'head'),
+      dodgeTorso: pickRegional('dodge', 'torso'),
+      dodgeLower: pickRegional('dodge', 'lower'),
+      parry: '',
+      parryHead: pickRegional('parry', 'head'),
+      parryTorso: pickRegional('parry', 'torso'),
+      parryLower: pickRegional('parry', 'lower'),
+      downed: pickFromPools('downed'),
+      dead: pickFromPools('dead'),
+      controlled: pickFromPools('controlled')
+    };
+    return {paperdoll, basicSegments, fallbackUsed, resolvedCategory, empty: false};
+  }
+
+  function resolveEffectiveCombatHand(mainHand, offHand) {
+    const hasMain = Boolean(mainHand?.enabled && (mainHand.sourceItemId || (mainHand.weaponType && mainHand.weaponType !== 'fist')));
+    if (hasMain) return {hand: mainHand, slot: 'main', weaponType: mainHand.weaponType || 'fist'};
+    const hasOff = Boolean(offHand?.enabled && (offHand.sourceItemId || (offHand.weaponType && offHand.weaponType !== 'fist')));
+    if (hasOff) return {hand: offHand, slot: 'off', weaponType: offHand.weaponType || 'fist'};
+    return {hand: mainHand || window.MudCombatEquipment?.bareFistHand?.() || {weaponType: 'fist'}, slot: 'fist', weaponType: 'fist'};
+  }
+
+  function computeTargetSegmentCountForHand(hand) {
+    const segCfg = hand?.attackSegments;
+    if (segCfg?.mode === 'weighted' && Array.isArray(segCfg.weights) && segCfg.weights.length) {
+      return clamp(Math.max(...segCfg.weights.map(w => number(w.count, 1)), 1), 1, 8);
+    }
+    return clamp(Math.round(number(segCfg?.fixedCount, 1)), 1, 8);
+  }
+
+  function doesPaperdollMatchWeaponCategory(paperdoll, basicSegments, weaponType, actionsList = state.paperdollActions) {
+    const allActions = Array.isArray(actionsList) ? actionsList : [];
+    if (!allActions.length || !paperdoll) return false;
+    const requested = String(weaponType || 'fist');
+    const hasRequested = allActions.some(a => Array.isArray(a.weaponCategories) && a.weaponCategories.includes(requested));
+    const targetCat = hasRequested ? requested : 'fist';
+    const byId = new Map(allActions.map(a => [a.id, a]));
+    const matchesCat = id => {
+      const action = id ? byId.get(id) : null;
+      return Boolean(action && Array.isArray(action.weaponCategories) && action.weaponCategories.includes(targetCat));
+    };
+    if (!matchesCat(paperdoll.stance)) return false;
+    const composed = paperdoll.attackMode === 'composed'
+      || (paperdoll.attackMode !== 'full' && Boolean(paperdoll.attackStartup || paperdoll.attackRecovery || (basicSegments || []).some(s => s.clipId)));
+    if (composed) {
+      const segs = Array.isArray(basicSegments) ? basicSegments : [];
+      if (!segs.length || !segs.every(s => matchesCat(s.clipId))) return false;
+      if (paperdoll.attackStartup && !matchesCat(paperdoll.attackStartup)) return false;
+      if (paperdoll.attackRecovery && !matchesCat(paperdoll.attackRecovery)) return false;
+      return true;
+    }
+    return matchesCat(paperdoll.attack);
+  }
+
+  function syncPaperdollPatchForWeaponChange(unit, nextMainHand, nextOffHand, {forceReassign = false} = {}) {
+    const Equipment = window.MudCombatEquipment;
+    const prevActive = resolveEffectiveCombatHand(unit.config.mainHand, unit.config.offHand);
+    const nextActive = resolveEffectiveCombatHand(nextMainHand, nextOffHand);
+    const targetSegs = computeTargetSegmentCountForHand(nextActive.hand);
+    const actionsList = state.paperdollActions || [];
+    if (!actionsList.length) {
+      if (!state.pendingWeaponPaperdollSyncIds) state.pendingWeaponPaperdollSyncIds = new Set();
+      state.pendingWeaponPaperdollSyncIds.add(unit.config.id);
+      return {paperdoll: null, basicSegments: null, note: '', changed: false};
+    }
+    const categoryChanged = nextActive.weaponType !== prevActive.weaponType;
+    const currentlyMatches = doesPaperdollMatchWeaponCategory(unit.config.paperdoll, unit.config.basicSegments, nextActive.weaponType, actionsList);
+    if (forceReassign || categoryChanged || !currentlyMatches) {
+      const auto = buildPaperdollBindingForWeaponCategory(nextActive.weaponType, actionsList, targetSegs);
+      if (!auto.paperdoll) return {paperdoll: null, basicSegments: null, note: '', changed: false};
+      const zhName = Equipment?.ENGINE_TO_WEAPON_CATEGORY?.[nextActive.weaponType] || nextActive.weaponType;
+      const slotHint = nextActive.slot === 'off' ? '（副武器）' : '';
+      const note = nextActive.slot === 'fist'
+        ? '，已回退拳脚并自动切换空手 PRO 动作'
+        : (auto.fallbackUsed
+          ? `，动作库暂无「${zhName}」标签动作，已回退空手动作`
+          : `，已自动切换「${zhName}」${slotHint}配套 PRO 动作`);
+      return {paperdoll: auto.paperdoll, basicSegments: auto.basicSegments, note, changed: true};
+    }
+    const curSegs = Array.isArray(unit.config.basicSegments) ? unit.config.basicSegments : [];
+    if (curSegs.length !== targetSegs) {
+      const auto = buildPaperdollBindingForWeaponCategory(nextActive.weaponType, actionsList, targetSegs);
+      if (auto.basicSegments) {
+        const nextSegs = Array.from({length: targetSegs}, (_, idx) => {
+          if (curSegs[idx]) return clone(curSegs[idx]);
+          return auto.basicSegments[idx % auto.basicSegments.length];
+        });
+        return {paperdoll: null, basicSegments: nextSegs, note: `，普攻段数已同步为 ${targetSegs} 段`, changed: true};
+      }
+    }
+    return {paperdoll: null, basicSegments: null, note: '', changed: false};
+  }
+
+  const EQUIP_QUALITY_COLORS = {白: '#d7d7d7', 绿: '#42d66b', 蓝: '#4aa3ff', 紫: '#c05cff', 金: '#ffc928'};
+
+  function summarizeEquippedItem(item) {
+    if (!item) return '';
+    const parts = [];
+    for (const [, zh] of (window.MudCombatEquipment?.NATIVE_ATTR_DEFS || [])) {
+      const f = Number(item.nativeStats?.[zh]) || 0;
+      const p = Number(item.nativePercents?.[zh]) || 0;
+      if (f) parts.push(`${zh}${f > 0 ? '+' : ''}${round(f, 1)}`);
+      if (p) parts.push(`${zh}${p > 0 ? '+' : ''}${round(p, 1)}%`);
+    }
+    for (const [, zh] of (window.MudCombatEquipment?.DERIVED_ATTR_DEFS || [])) {
+      const f = Number(item.stats?.[zh]) || 0;
+      const p = Number(item.statPercents?.[zh]) || 0;
+      if (f) parts.push(`${zh}${f > 0 ? '+' : ''}${round(f, 1)}`);
+      if (p) parts.push(`${zh}${p > 0 ? '+' : ''}${round(p, 1)}%`);
+    }
+    for (const [, zh, shortLabel] of (window.MudCombatEquipment?.COMBAT_MOD_DEFS || [])) {
+      const v = Number(item.combatStats?.[zh]) || 0;
+      if (v) parts.push(`${shortLabel}${v > 0 ? '+' : ''}${round(v, 1)}%`);
+    }
+    if (item.combatProfile?.attackSegments && window.MudCombatEquipment?.formatAttackSegmentsSummary) {
+      parts.unshift(window.MudCombatEquipment.formatAttackSegmentsSummary(item.combatProfile.attackSegments));
+    }
+    return parts.slice(0, 5).join(' · ') || '无数值加成';
+  }
+
+  function renderEquipmentEditor(unit) {
+    const Equipment = window.MudCombatEquipment;
+    if (!Equipment) return '';
+    const itemStore = currentItemStoreData();
+    const items = Array.isArray(itemStore.items) ? itemStore.items : [];
+    const iconMap = new Map((itemStore.icons || []).map(ic => [String(ic.id), ic.dataUrl || '']));
+    const summary = unit.equipmentSummary || Equipment.computeUnitEffectiveStats(unit.config, itemStore);
+    const equipped = unit.config.equipped || {};
+    const mainItem = summary.equippedBySlot?.mainWeapon;
+    const offBlockedByTwoHand = Equipment.isTwoHandedWeapon(mainItem);
+
+    const slotRows = Equipment.ROLE_SLOT_DEFS.map(([slotKey, slotLabel]) => {
+      const selectedId = equipped[slotKey] || '';
+      const resolved = summary.equippedBySlot?.[slotKey] || null;
+      const disabledOff = slotKey === 'offWeapon' && offBlockedByTwoHand;
+      const qColor = resolved ? (EQUIP_QUALITY_COLORS[resolved.quality] || '#d7d7d7') : '';
+      const levelWarn = resolved && Number(resolved.levelReq || 0) > unit.config.level;
+      const isRandom = resolved && resolved.equipmentMode === 'random';
+      const iconUrl = resolved?.iconId ? (iconMap.get(String(resolved.iconId)) || '') : '';
+      const segTag = (slotKey === 'mainWeapon' || slotKey === 'offWeapon') && resolved?.combatProfile?.attackSegments
+        ? ` · ${Equipment.formatAttackSegmentsSummary(resolved.combatProfile.attackSegments)}` : '';
+      const catTag = resolved?.weaponCategory ? `${resolved.weaponCategory}${resolved.handType ? `·${resolved.handType}` : ''}` : '';
+      const metaText = resolved
+        ? [catTag, resolved.levelReq ? `LV${resolved.levelReq}` : '', summarizeEquippedItem(resolved)].filter(Boolean).join(' · ')
+        : (disabledOff ? '双手武器占用副手' : '点击从物品库挑选');
+
+      return `<div class="combat-equip-slot${resolved ? ' is-equipped' : ''}${disabledOff ? ' is-locked' : ''}"${qColor ? ` style="--slot-q:${qColor}"` : ''}>
+        <button type="button" class="combat-equip-slot-btn" data-action="open-equip-picker" data-equip-slot="${slotKey}"${disabledOff ? ' disabled' : ''} title="${resolved ? `点击更换${slotLabel}（当前：${escapeHtml(resolved.name)}）` : `点击选择${slotLabel}`}">
+          <span class="combat-equip-slot-icon${iconUrl ? ' has-img' : ''}"${iconUrl ? ` style="background-image:url('${escapeHtml(iconUrl)}')"` : ''}>${iconUrl ? '' : escapeHtml(slotLabel.slice(0, 1))}</span>
+          <span class="combat-equip-slot-body">
+            <span class="combat-equip-slot-top">
+              <span class="combat-equip-slot-label">${escapeHtml(slotLabel)}</span>
+              ${levelWarn ? `<em class="combat-equip-level-warn" title="当前角色 LV${unit.config.level}，允许跨级试穿">需LV${resolved.levelReq}</em>` : ''}
+            </span>
+            <strong class="combat-equip-slot-title"${qColor ? ` style="color:${qColor}"` : ''}>${resolved ? escapeHtml(resolved.name + segTag) : (disabledOff ? '双手占用' : (selectedId ? '已删除装备' : '未穿戴'))}</strong>
+            <span class="combat-equip-slot-meta">${escapeHtml(metaText)}</span>
+          </span>
+        </button>
+        ${(isRandom || selectedId) ? `<div class="combat-equip-slot-actions">
+          ${isRandom ? `<button type="button" class="combat-equip-mini-btn" data-action="equip-reroll" data-equip-reroll-slot="${slotKey}" title="重新随机该装备词条">🎲</button>` : ''}
+          ${selectedId ? `<button type="button" class="combat-equip-mini-btn is-remove" data-action="equip-unequip-slot" data-equip-unequip-slot="${slotKey}" title="卸下${escapeHtml(slotLabel)}">×</button>` : ''}
+        </div>` : ''}
+      </div>`;
+    }).join('');
+
+    const setsMarkup = summary.activeSets?.length
+      ? `<div class="combat-equip-sets"><strong>已激活套装</strong>${summary.activeSets.map(set =>
+        `<div class="combat-equip-set-item"><b>${escapeHtml(set.name)}</b>（${set.count} 件）：${set.unlockedTiers.map(t => `(${t.count}) ${escapeHtml(t.text || '数值奖励')}`).join('；')}</div>`).join('')}</div>`
+      : '';
+
+    return `<details data-editor-section="equipment"><summary>穿戴装备（${summary.equippedCount}/13 · 唯一物品源）</summary>
+      <div class="combat-equip-toolbar">
+        <span>点击任意槽位打开筛选选择器；主武器自动同步攻速/段数与 PRO 动作。</span>
+        <div class="combat-equip-toolbar-btns">
+          <button type="button" data-action="equip-random-weapon" title="按角色等级从物品库随机穿戴一把主武器"${items.length ? '' : ' disabled'}>🎲 随机武器</button>
+          <button type="button" data-action="equip-random-all" title="按角色等级从物品库随机填满可用装备槽"${items.length ? '' : ' disabled'}>🎲 随机配装</button>
+          <button type="button" data-action="equip-import-item-sim" title="导入「物品与装备」页当前模拟角色的穿搭">导入物品页穿搭</button>
+          <button type="button" data-action="equip-clear-all"${summary.equippedCount ? '' : ' disabled'}>一键全卸</button>
+        </div>
+      </div>
+      <div class="combat-equip-grid">${slotRows}</div>
+      ${setsMarkup}
+      ${items.length ? '' : '<p class="combat-field-note" style="padding:0 9px 9px">物品库暂无装备，请先在顶栏「物品与装备」中创建或导入装备。</p>'}
+    </details>`;
+  }
+
+  function statFieldWithBonus(label, key, bareValue, summary, options = {}) {
+    const bonus = Number(summary?.bonus?.[key] || 0);
+    const finalVal = summary?.final?.[key] ?? bareValue;
+    const badge = Math.abs(bonus) >= 0.01
+      ? `<em class="combat-stat-bonus ${bonus > 0 ? 'up' : 'down'}" title="裸装 ${round(bareValue, 1)} + 四维/装备 ${bonus > 0 ? '+' : ''}${round(bonus, 1)} = 最终 ${round(finalVal, 1)}">${bonus > 0 ? '+' : ''}${round(bonus, 1)} → ${round(finalVal, 1)}</em>`
+      : '';
+    const html = field(label, key, bareValue, options);
+    return badge ? html.replace(`<span>${escapeHtml(label)}</span>`, `<span class="combat-field-label-row"><span>${escapeHtml(label)}</span>${badge}</span>`) : html;
+  }
+
+  function modFieldWithBonus(label, key, bareValue, summary, options = {}) {
+    const bonus = Number(summary?.bonus?.[key] || 0);
+    const finalVal = summary?.final?.[key] ?? bareValue;
+    const lowerIsBetter = key === 'incomingDamageMultiplier';
+    const isGood = lowerIsBetter ? bonus < 0 : bonus > 0;
+    const capNote = key === 'incomingDamageMultiplier' && summary?.damageReductionCapped ? '（减伤上限75%）' : '';
+    const badge = Math.abs(bonus) >= 0.0005
+      ? `<em class="combat-stat-bonus ${isGood ? 'up' : 'down'}" title="裸装 ${round(bareValue, 2)}，装备/套装修正后最终 ${round(finalVal, 2)}${capNote}">${bonus > 0 ? '+' : ''}${round(bonus, 2)} → ${round(finalVal, 2)}${capNote ? '·上限' : ''}</em>`
+      : '';
+    const html = field(label, key, bareValue, options);
+    return badge ? html.replace(`<span>${escapeHtml(label)}</span>`, `<span class="combat-field-label-row"><span>${escapeHtml(label)}</span>${badge}</span>`) : html;
+  }
+
   function renderEditor() {
     const container = root.querySelector('.combat-editor');
     const unit = state.engine.getUnit(state.selectedUnitId);
@@ -2676,6 +4236,19 @@
       return;
     }
     const {config, runtime} = unit;
+    const summary = unit.equipmentSummary || window.MudCombatEquipment?.computeUnitEffectiveStats?.(config, currentItemStoreData()) || null;
+    const maxHp = unitMaxHp(unit);
+    const maxMp = unitMaxMp(unit);
+    const nativeBase = config.nativeStats || {force: 20, qi: 20, bone: 20, dex: 20};
+    const nativeCard = `<div class="combat-native-stats-card">
+      <div class="combat-native-stats-head"><strong>基础四维</strong><span>默认 20 可手动调整，叠加装备四维自动折算衍生增量</span></div>
+      <div class="combat-native-stats-grid">${(window.MudCombatEquipment?.NATIVE_ATTR_DEFS || [['force','力道'],['qi','气劲'],['bone','根骨'],['dex','身法']]).map(([key, label]) => {
+        const b = Number(summary?.nativeBonus?.[key] || 0);
+        const f = summary?.nativeFinal?.[key] ?? nativeBase[key];
+        const hint = Math.abs(b) >= 0.01 ? `<small class="combat-stat-bonus ${b > 0 ? 'up' : 'down'}">${b > 0 ? '+' : ''}${round(b, 1)}→${round(f, 1)}</small>` : '';
+        return `<label class="combat-field"><span class="combat-field-label-row"><span>${label}</span>${hint}</span><input type="number" min="0" step="1" value="${escapeHtml(nativeBase[key] ?? 20)}" data-native-field="${key}"></label>`;
+      }).join('')}</div>
+    </div>`;
     const enemyIds = state.engine.activeUnits(config.team === 'ally' ? 'enemy' : 'ally').map(item => item.config.id);
     const targetLabels = Object.fromEntries(enemyIds.map(id => [id, state.engine.getUnit(id)?.config.name || id]));
     container.innerHTML = `<div class="combat-editor-summary"><i class="combat-team-dot${config.team === 'enemy' ? ' enemy' : config.isSelf ? ' self' : ''}"></i><span class="combat-editor-name">${escapeHtml(config.name)}</span><span class="combat-editor-position">${POSITION_LABELS[config.position]} · ${STATUS_LABELS[runtime.state]}</span></div>
@@ -2689,47 +4262,48 @@
         ${field('目标策略', 'targetPolicy', config.targetPolicy, {values: Object.keys(TARGET_LABELS), labels: TARGET_LABELS})}
         ${field('锁定目标', 'lockedTargetId', config.lockedTargetId, {values: ['', ...enemyIds], labels: {'': '未锁定', ...targetLabels}})}
       </div></details>
+      ${renderEquipmentEditor(unit)}
       <details data-editor-section="resources"><summary>气血、内力与护盾</summary><div class="combat-field-grid">
-        ${field('气血上限', 'maxHp', config.maxHp, {min: 1, step: 100})}
-        ${field('本场当前气血', 'hp', runtime.hp, {scope: 'runtime', min: 1, max: config.maxHp, step: 100})}
+        ${statFieldWithBonus('气血上限', 'maxHp', config.maxHp, summary, {min: 1, step: 100})}
+        ${field('本场当前气血', 'hp', runtime.hp, {scope: 'runtime', min: 1, max: maxHp, step: 100})}
         ${field('本场生命状态', 'state', runtime.state, {scope: 'runtime', values: ['standing', 'downed', 'dead', 'escaped'], labels: STATUS_LABELS})}
-        ${field('内力上限', 'maxMp', config.maxMp, {min: 0, step: 100})}
-        ${field('本场当前内力', 'mp', runtime.mp, {scope: 'runtime', min: 0, max: config.maxMp, step: 100})}
+        ${statFieldWithBonus('内力上限', 'maxMp', config.maxMp, summary, {min: 0, step: 100})}
+        ${field('本场当前内力', 'mp', runtime.mp, {scope: 'runtime', min: 0, max: maxMp, step: 100})}
         ${field('本场当前护盾', 'shield', runtime.shield, {scope: 'runtime', min: 0, step: 100})}
         ${field('濒死打击', 'dyingHits', runtime.dyingHits, {scope: 'runtime', min: 0, max: 3, step: 1})}
-        <p class="combat-field-note">气血降到1后倒地；倒地仍占位但不保护阵线，单体有效濒死打击累计3次死亡，全队倒地立即判负。</p>
+        <p class="combat-field-note">气血降到1后倒地；倒地仍占位但不保护阵线。每次普攻最多累计1次濒死打击，累计3次死亡；全队倒地时直接进入死亡与胜负结算。</p>
       </div></details>
       <details data-editor-section="derived-stats"><summary>11项战斗衍生数值</summary><div class="combat-field-grid">
-        ${field('外攻', 'externalAttack', config.externalAttack, {min: 0, step: 1})}
-        ${field('内攻', 'internalAttack', config.internalAttack, {min: 0, step: 1})}
-        ${field('外防', 'externalDefense', config.externalDefense, {min: 0, step: 1})}
-        ${field('内防', 'internalDefense', config.internalDefense, {min: 0, step: 1})}
-        ${field('命中', 'hit', config.hit, {min: 0, step: 1})}
-        ${field('闪避', 'dodge', config.dodge, {min: 0, step: 1})}
-        ${field('会心', 'crit', config.crit, {min: 0, step: 1})}
-        ${field('御心', 'antiCrit', config.antiCrit, {min: 0, step: 1})}
-        ${field('招架', 'parry', config.parry, {min: 0, step: 1})}
-        <p class="combat-field-note">气血/内力上限加上以上九项，共对应文档的11项衍生属性；这里允许直接覆写，仅作为策划校准。</p>
+        ${nativeCard}
+        ${statFieldWithBonus('外攻', 'externalAttack', config.externalAttack, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('内攻', 'internalAttack', config.internalAttack, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('外防', 'externalDefense', config.externalDefense, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('内防', 'internalDefense', config.internalDefense, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('命中', 'hit', config.hit, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('闪避', 'dodge', config.dodge, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('会心', 'crit', config.crit, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('御心', 'antiCrit', config.antiCrit, summary, {min: 0, step: 1})}
+        ${statFieldWithBonus('招架', 'parry', config.parry, summary, {min: 0, step: 1})}
+        <p class="combat-field-note">输入框为裸装基础值；绿色标签为「四维/装备加成 → 最终生效值」，战斗判定与公式页对比实时采用最终值。</p>
       </div></details>
       <details data-editor-section="modifiers"><summary>战斗修正与控制状态</summary><div class="combat-field-grid">
-        ${field('最终攻速加成', 'attackSpeedBonus', config.attackSpeedBonus, {min: -0.9, step: 0.01})}
-        ${field('副攻手伤害倍率', 'offhandDamageMultiplier', config.offhandDamageMultiplier, {min: 0, step: 0.01})}
-        ${field('造成伤害倍率', 'outgoingDamageMultiplier', config.outgoingDamageMultiplier, {min: 0, step: 0.01})}
-        ${field('受到伤害倍率', 'incomingDamageMultiplier', config.incomingDamageMultiplier, {min: 0, step: 0.01})}
-        ${field('造成治疗倍率', 'outgoingHealingMultiplier', config.outgoingHealingMultiplier, {min: 0, step: 0.01})}
-        ${field('受到治疗倍率', 'incomingHealingMultiplier', config.incomingHealingMultiplier, {min: 0, step: 0.01})}
-        ${field('额外回内概率', 'energyReturnChanceBonus', config.energyReturnChanceBonus, {step: 0.01})}
-        ${field('额外回内比例', 'energyReturnRatioBonus', config.energyReturnRatioBonus, {step: 0.01})}
+        ${modFieldWithBonus('最终攻速加成', 'attackSpeedBonus', config.attackSpeedBonus, summary, {min: -0.9, step: 0.01})}
+        ${modFieldWithBonus('造成伤害倍率', 'outgoingDamageMultiplier', config.outgoingDamageMultiplier, summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('受到伤害倍率', 'incomingDamageMultiplier', config.incomingDamageMultiplier, summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('造成治疗倍率', 'outgoingHealingMultiplier', config.outgoingHealingMultiplier, summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('受到治疗倍率', 'incomingHealingMultiplier', config.incomingHealingMultiplier, summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('额外回内概率', 'energyReturnChanceBonus', config.energyReturnChanceBonus, summary, {step: 0.01})}
+        ${modFieldWithBonus('额外回内比例', 'energyReturnRatioBonus', config.energyReturnRatioBonus, summary, {step: 0.01})}
         ${checkField('眩晕（禁普攻与主动）', 'stunned', config.stunned)}
         ${checkField('沉默（禁主动）', 'silenced', config.silenced)}
         ${checkField('滞攻/禁普攻', 'basicBlocked', config.basicBlocked)}
-        <p class="combat-field-note">攻速变化保留原普攻条的已完成比例。眩晕与滞攻会把普攻进度清零；沉默不影响普攻。</p>
+        <p class="combat-field-note">攻速变化保留行动条的已完成比例。眩晕与滞攻会把普攻进度清零；沉默不影响普攻。</p>
       </div></details>
-      ${handEditor(unit, 'mainHand')}
-      ${handEditor(unit, 'offHand')}
+      ${basicAttackSummaryEditor(unit)}
+      ${renderPaperdollEditor(config)}
       <details data-editor-section="actions"><summary>自动主动招式（${config.actions.length}）</summary>
         <div class="combat-action-head"><span>按优先级、内力、GCD和独立冷却自动选择。</span><span class="combat-action-buttons"><button type="button" data-action="add-action">打开招式库</button><button type="button" data-action="add-custom-action">新建自定义</button></span></div>
-        ${config.actions.map(actionEditor).join('') || '<p class="combat-field-note" style="padding:0 9px 9px">当前仅使用主、副攻手普通攻击。</p>'}
+        ${config.actions.map(actionEditor).join('') || '<p class="combat-field-note" style="padding:0 9px 9px">当前没有主动招式，行动条满后进行一次普攻。</p>'}
       </details>`;
     container.querySelectorAll('details[data-editor-section]').forEach(details => {
       details.open = state.editorOpenSections.has(details.dataset.editorSection);
@@ -2750,7 +4324,7 @@
       `距离 ${event.distance}；保护 ${event.protection?.rawLayers || 0}层 - 破阵${event.protection?.breakLayers || 0}层 = ${event.protection?.finalLayers || 0}层（×${round(d.formationMultiplier, 3)}）`,
       `等级基础 ${round(d.levelBase, 3)}；外功项 ${round(d.externalTerm, 4)}×${percent(d.externalRatio)}；内功项 ${round(d.internalTerm, 4)}×${percent(d.internalRatio)}`,
       `攻防模块 ${round(d.moduleValue, 4)}；等级倍率 ${round(d.levelFactorRaw, 4)} → ${round(d.levelFactorApplied, 4)}`,
-      `固定×${round(d.fixedMultiplier, 3)} · 行动×${round(d.actionMultiplier, 3)} · 主副手×${round(d.handMultiplier, 3)} · 会心×${round(d.critMultiplier, 3)} · 招架×${round(d.parryMultiplier, 3)} · 浮动×${round(d.varianceMultiplier, 4)}`,
+      `固定×${round(d.fixedMultiplier, 3)} · 行动×${round(d.actionMultiplier, 3)} · 会心×${round(d.critMultiplier, 3)} · 招架×${round(d.parryMultiplier, 3)} · 浮动×${round(d.varianceMultiplier, 4)}`,
       `盾前 ${round(d.beforeShield, 1)}；护盾吸收 ${round(d.shieldAbsorbed, 1)}；气血伤害 ${round(d.hpDamage, 1)}`,
       ...(event.warnings || [])
     ].join('\n');
@@ -2858,8 +4432,16 @@
 
   function renderInspector() {
     root.querySelectorAll('.combat-inspector-tabs [data-tab]').forEach(button => button.classList.toggle('active', button.dataset.tab === state.inspectorTab));
+    const scenePane = root.querySelector('.combat-inspector-scene-pane');
     const body = root.querySelector('.combat-inspector-body');
-    body.innerHTML = state.inspectorTab === 'stats' ? renderStats() : state.inspectorTab === 'batch' ? renderBatch() : renderLog();
+    const showScene = state.inspectorTab === 'scene';
+    if (scenePane) scenePane.hidden = !showScene;
+    if (body) {
+      body.hidden = showScene;
+      if (!showScene) {
+        body.innerHTML = state.inspectorTab === 'stats' ? renderStats() : state.inspectorTab === 'batch' ? renderBatch() : renderLog();
+      }
+    }
   }
 
   function formulaValue(value, digits = 4) {
@@ -2875,7 +4457,7 @@
     hit: {label: '命中与闪避', short: '命中', parameters: ['hitLevelRate', 'hitOffset', 'hitMin', 'hitMax']},
     crit: {label: '会心与御心', short: '会心', parameters: ['critLevelRate', 'critOffset', 'critMin', 'critMax', 'critMultiplier']},
     parry: {label: '招架减伤', short: '招架', parameters: ['parryLevelRate', 'parryScale', 'parryMin', 'parryMax', 'parryDamageMultiplier']},
-    base: {label: '攻防与等级基础', short: '基础伤害', parameters: ['baseDamage', 'baseDamagePerLevel', 'externalDefenseConstant', 'internalDefenseConstant', 'fixedDamageMultiplier', 'levelPositiveDivisor', 'levelNegativeDivisor', 'levelFactorMin', 'levelFactorMax', 'offhandMultiplierMax']},
+    base: {label: '攻防与等级基础', short: '基础伤害', parameters: ['baseDamage', 'baseDamagePerLevel', 'externalDefenseConstant', 'internalDefenseConstant', 'fixedDamageMultiplier', 'levelPositiveDivisor', 'levelNegativeDivisor', 'levelFactorMin', 'levelFactorMax']},
     variance: {label: '随机浮动', short: '随机', parameters: ['varianceMin', 'varianceMax', 'varianceSteps']},
     formation: {label: '破阵与阵线保护', short: '阵线', parameters: ['protection0', 'protection1', 'protection2']},
     shield: {label: '护盾吸收', short: '护盾', parameters: ['shieldMaxHpMultiplier']},
@@ -2906,7 +4488,6 @@
     levelNegativeDivisor: {label: '负等级差除数', step: 1, min: 0.000001, hint: value => `越小则越级惩罚越明显`},
     levelFactorMin: {label: '等级倍率下限', step: 0.1, hint: value => `最低保留 ${formulaPercent(value)}`},
     levelFactorMax: {label: '等级倍率上限', step: 0.1, hint: value => `最高放大到 ${formulaPercent(value)}`},
-    offhandMultiplierMax: {label: '副手倍率上限', step: 0.05, min: 0, hint: value => `副手最多 ${formulaPercent(value)}`},
     varianceMin: {label: '随机浮动下限', step: 0.01, min: 0, hint: value => `最低浮动 ${formulaPercent(value)}`},
     varianceMax: {label: '随机浮动上限', step: 0.01, min: 0, hint: value => `最高浮动 ${formulaPercent(value)}`},
     varianceSteps: {label: '老案离散步数', step: 1, min: 2, hint: value => `老案分成 ${formulaValue(value, 0)} 档`},
@@ -2924,8 +4505,8 @@
 
   function formulaActionOptions(attacker) {
     if (!attacker) return [];
-    const options = [{key: 'main', label: `主攻手 · ${attacker.config.mainHand.name}普攻`}];
-    if (attacker.config.offHand.enabled) options.push({key: 'off', label: `副攻手 · ${attacker.config.offHand.name}普攻`});
+    const weapon = state.engine.primaryBasicHand(attacker).hand;
+    const options = [{key: 'main', label: `当前普攻武器 · ${weapon?.name || '拳脚'}`}];
     attacker.config.actions.filter(action => action.kind === 'damage').forEach(action => {
       options.push({key: `action:${action.id}`, label: `主动招式 · ${action.name}`});
     });
@@ -2966,18 +4547,14 @@
     const target = engine.getUnit(state.formulaTargetId);
     if (!attacker || !target) return null;
     let action;
-    let hand = 'main';
+    let hand = engine.primaryBasicHand(attacker).slot;
     let source = 'basic_main';
-    if (state.formulaActionKey === 'off') {
-      hand = 'off';
-      source = 'basic_off';
-      action = engine.basicAction(attacker, 'off');
-    } else if (state.formulaActionKey.startsWith('action:')) {
+    if (state.formulaActionKey.startsWith('action:')) {
       hand = '';
       source = 'skill';
       action = attacker.config.actions.find(item => item.id === state.formulaActionKey.slice(7));
     } else {
-      action = engine.basicAction(attacker, 'main');
+      action = engine.basicAction(attacker);
     }
     if (!action) return null;
     const descriptor = {actor: attacker, action, targetId: target.config.id, source, hand};
@@ -2990,7 +4567,7 @@
     const expectedParryMultiplier = 1 + parryChance * (formula.parryDamageMultiplier - 1);
     const meanVariance = (formula.varianceMin + formula.varianceMax) / 2;
     const baseChain = damage.levelBase * damage.moduleValue * damage.levelFactorApplied
-      * damage.fixedMultiplier * damage.actionMultiplier * damage.handMultiplier * damage.targetMultiplier;
+      * damage.fixedMultiplier * damage.actionMultiplier * damage.targetMultiplier;
     const conditionalRaw = baseChain * expectedCritMultiplier * expectedParryMultiplier * meanVariance
       * damage.formationMultiplier * damage.outgoingMultiplier * damage.incomingMultiplier;
     const conditionalDamage = formula.profile === 'legacy_exact'
@@ -3004,7 +4581,7 @@
       meanVariance, baseChain, conditionalDamage,
       expectedDamage: legal ? hitChance * conditionalDamage : 0,
       expectedHpDamage: legal ? hitChance * Math.max(0, conditionalDamage - target.runtime.shield) : 0,
-      interval: hand ? engine.intervalFor(attacker, hand) : action.cooldown,
+      interval: hand ? engine.intervalFor(attacker) : action.cooldown,
       rangeText: action.ignoreDistance ? '忽略距离' : `${action.minRange}～${action.maxRange}`
     };
   }
@@ -3065,7 +4642,7 @@
       hit: [`命中原值 = ${formulaPercent(p.hit.raw)}`, `最终命中 = ${formulaPercent(p.hit.applied)}；闪避 = ${formulaPercent(1 - clamp(p.hit.applied, 0, 1))}`, `攻击者命中 ${formulaValue(preview.attacker.config.hit)}；目标闪避 ${formulaValue(preview.target.config.dodge)}；等级差 ${p.levelDiff}`],
       crit: [`会心原值 = ${formulaPercent(p.crit.raw)}`, `最终会心 = ${formulaPercent(p.crit.applied)}；成功后伤害 × ${formulaValue(formula.critMultiplier)}`, `攻击者会心 ${formulaValue(preview.attacker.config.crit)}；目标御心 ${formulaValue(preview.target.config.antiCrit)}`],
       parry: [`招架原值 = ${formulaPercent(p.parry.raw)}`, `最终招架 = ${formulaPercent(p.parry.applied)}；招架后保留 ${formulaPercent(formula.parryDamageMultiplier)} 伤害`, `目标招架 ${formulaValue(preview.target.config.parry)}；攻击者命中 ${formulaValue(preview.attacker.config.hit)}`],
-      base: [`等级基础 B = ${formulaValue(formula.baseDamage)} + ${preview.attacker.config.level} × ${formulaValue(formula.baseDamagePerLevel)} = ${formulaValue(d.levelBase, 3)}`, `外功项 ${formulaValue(d.externalTerm, 4)} × ${formulaPercent(d.externalRatio)}；内功项 ${formulaValue(d.internalTerm, 4)} × ${formulaPercent(d.internalRatio)}`, `攻防模块 ${formulaValue(d.moduleValue, 4)} × 等级倍率 ${formulaValue(d.levelFactorApplied, 4)} × 固定倍率 ${formulaValue(d.fixedMultiplier)} × 行动 ${formulaValue(d.actionMultiplier)} × 攻手 ${formulaValue(d.handMultiplier)} = ${formulaValue(preview.baseChain, 2)}`],
+      base: [`等级基础 B = ${formulaValue(formula.baseDamage)} + ${preview.attacker.config.level} × ${formulaValue(formula.baseDamagePerLevel)} = ${formulaValue(d.levelBase, 3)}`, `外功项 ${formulaValue(d.externalTerm, 4)} × ${formulaPercent(d.externalRatio)}；内功项 ${formulaValue(d.internalTerm, 4)} × ${formulaPercent(d.internalRatio)}`, `攻防模块 ${formulaValue(d.moduleValue, 4)} × 等级倍率 ${formulaValue(d.levelFactorApplied, 4)} × 固定倍率 ${formulaValue(d.fixedMultiplier)} × 行动 ${formulaValue(d.actionMultiplier)} = ${formulaValue(preview.baseChain, 2)}`],
       variance: [`随机范围 = ${formulaPercent(formula.varianceMin)} ～ ${formulaPercent(formula.varianceMax)}`, `本页期望预览取平均倍率 ${formulaPercent(preview.meanVariance)}`, formula.profile === 'legacy_exact' ? `老案把区间分为 ${formulaValue(formula.varianceSteps, 0)} 个离散点` : '新版安全公式使用连续随机值'],
       formation: [`目标前方 ${preview.result.protection.rawLayers} 层 − 破阵 ${preview.result.protection.breakLayers} 层 = 最终 ${preview.result.protection.finalLayers} 层`, `本次阵线倍率 = ${formulaValue(d.formationMultiplier)}（保留 ${formulaPercent(d.formationMultiplier)}）`, '倒地、死亡和离场单位不再提供保护层。'],
       shield: [`目标当前护盾 = ${formulaValue(preview.target.runtime.shield, 1)}`, `护盾吸收 = min(目标当前护盾, 护盾前最终伤害)`, '护盾先吸收伤害，剩余部分才扣气血；护盾只影响结果，不反向影响命中、会心或招架。'],
@@ -3208,10 +4785,9 @@
           <ul><li>攻击距离需求大于武器或招式距离时，目标不合法，不进入命中判定。</li><li>倒地、死亡、离场单位不提供保护层。</li></ul>
         </article>
         <article class="formula-card">
-          <h4>9. 普攻间隔与双持</h4>
-          <code>实际间隔 = clamp(武器基础间隔 ÷ max(0.1, 1 + 最终攻速加成), ${formulaValue(f.attackIntervalMin)}, ${formulaValue(f.attackIntervalMax)})</code>
-          <code>副攻手倍率 = min(单位副手伤害倍率, ${formulaValue(f.offhandMultiplierMax)})</code>
-          <ul><li>主、副攻手分别推进自己的计时；热改攻速保留已经完成的进度比例。</li><li>主动招式公共冷却当前为 ${formulaValue(f.gcd)} 秒。</li></ul>
+          <h4>9. 行动间隔与双持</h4>
+          <code>行动间隔 = clamp(当前普攻武器基础间隔 ÷ max(0.1, 1 + 最终攻速加成), ${formulaValue(f.attackIntervalMin)}, ${formulaValue(f.attackIntervalMax)})</code>
+          <ul><li>每人只推进一条行动计时。主手持有武器时使用主武器；主手空置或只用拳脚且副手持有武器时使用副武器；两手都没有武器时使用拳脚。</li><li>主手持有武器时，副武器不单独攻击，也不改变行动间隔。热改攻速保留已完成的进度比例。</li><li>主动招式公共冷却当前为 ${formulaValue(f.gcd)} 秒。</li></ul>
         </article>
         <article class="formula-card">
           <h4>10. 治疗、护盾与主手回内</h4>
@@ -3271,7 +4847,6 @@
         ${formField('2层保护倍率', 'protection2', f.protectionMultipliers[2], {min: 0, step: 0.05})}
         ${formField('最快普攻间隔', 'attackIntervalMin', f.attackIntervalMin, {min: 0.05, step: 0.05})}
         ${formField('最慢普攻间隔', 'attackIntervalMax', f.attackIntervalMax, {min: 0.05, step: 0.1})}
-        ${formField('副手倍率上限', 'offhandMultiplierMax', f.offhandMultiplierMax, {min: 0, step: 0.05})}
         ${formField('护盾/气血上限', 'shieldMaxHpMultiplier', f.shieldMaxHpMultiplier, {min: 0, step: 0.1})}
         ${formField('主手回内概率', 'energyReturnChance', f.energyReturnChance, {step: 0.01})}
         ${formField('主手回内比例', 'energyReturnRatio', f.energyReturnRatio, {step: 0.01})}
@@ -3319,6 +4894,7 @@
   function render(options = {}) {
     renderToolbar();
     renderScoreboard();
+    renderClientCombatLog();
     if (options.liveOnly) paintBattlefieldLive(performance.now());
     else renderBattlefield();
     if (!options.liveOnly) renderClientActionDock();
@@ -3404,24 +4980,305 @@
     }
   }
 
-  function applyHandInput(input, liveOnly = false) {
+  function applyNativeStatInput(input, liveOnly = false) {
     const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit) return;
-    const handName = input.hasAttribute('data-hand-mainhand-field') ? 'mainHand' : 'offHand';
-    const key = input.getAttribute(`data-hand-${handName.toLowerCase()}-field`);
-    if (!key) return;
-    let next = {...unit.config[handName], [key]: coerceInput(input)};
-    if (key === 'weaponType' && WEAPON_PRESETS[next.weaponType]) {
-      const preset = WEAPON_PRESETS[next.weaponType];
-      next = {...next, name: preset.name, interval: preset.interval, range: preset.range, breakLayers: preset.breakLayers};
-    }
+    const key = input.dataset.nativeField;
+    if (!unit || !['force', 'qi', 'bone', 'dex'].includes(key)) return;
     try {
-      state.engine.updateUnit(unit.config.id, {[handName]: next});
+      state.engine.updateUnit(unit.config.id, {nativeStats: {[key]: Math.max(0, number(input.value, 20))}});
       updateScenarioFromEngine();
       markFieldCommitted(input);
       finishFieldRender(liveOnly);
     } catch (error) {
       toast(error.message, true);
+    }
+  }
+
+  function applyEquipSlotChange(slot, itemId) {
+    const Equipment = window.MudCombatEquipment;
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit || !Equipment || !Equipment.ROLE_SLOT_KEYS.includes(slot)) return;
+    const itemStore = currentItemStoreData();
+    const item = itemId ? (itemStore.items || []).find(candidate => candidate.id === itemId) : null;
+    const equipped = {...(unit.config.equipped || {})};
+    const equippedInstances = {...(unit.config.equippedInstances || {})};
+    const patch = {};
+    let extraNote = '';
+
+    if (item) {
+      equipped[slot] = item.id;
+      if (item.equipmentMode === 'random') {
+        const inst = Equipment.generateRandomItemInstance(item, Date.now());
+        if (inst) equippedInstances[slot] = inst;
+      } else {
+        delete equippedInstances[slot];
+      }
+    } else {
+      delete equipped[slot];
+      delete equippedInstances[slot];
+    }
+
+    let nextMainHand = unit.config.mainHand;
+    let nextOffHand = unit.config.offHand;
+
+    if (slot === 'mainWeapon') {
+      if (!item) {
+        nextMainHand = Equipment.bareFistHand();
+        patch.mainHand = nextMainHand;
+      } else {
+        nextMainHand = Equipment.handPatchFromEquippedWeapon(item);
+        patch.mainHand = nextMainHand;
+        if (Equipment.isTwoHandedWeapon(item)) {
+          delete equipped.offWeapon;
+          delete equippedInstances.offWeapon;
+          nextOffHand = {...unit.config.offHand, enabled: false, sourceItemId: ''};
+          patch.offHand = nextOffHand;
+        }
+      }
+    } else if (slot === 'offWeapon') {
+      if (item) {
+        nextOffHand = Equipment.handPatchFromEquippedWeapon(item);
+        patch.offHand = nextOffHand;
+      } else {
+        nextOffHand = {...unit.config.offHand, enabled: false, sourceItemId: ''};
+        patch.offHand = nextOffHand;
+      }
+    }
+
+    if (slot === 'mainWeapon' || slot === 'offWeapon') {
+      patch.basicAttackOverride = null;
+      const synced = syncPaperdollPatchForWeaponChange(unit, nextMainHand, nextOffHand);
+      if (synced.paperdoll) patch.paperdoll = synced.paperdoll;
+      if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
+      if (synced.note) extraNote = synced.note;
+    }
+
+    patch.equipped = equipped;
+    patch.equippedInstances = equippedInstances;
+    try {
+      state.engine.updateUnit(unit.config.id, patch);
+      if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
+      updateScenarioFromEngine(false);
+      savePlanningNow(false);
+      render();
+      toast(`${item ? `已穿戴「${item.name}」` : `已卸下${Equipment.ROLE_SLOT_LABELS[slot]}`}${extraNote}`);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  function rerollEquipSlot(slot) {
+    const Equipment = window.MudCombatEquipment;
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit || !Equipment) return;
+    const itemId = unit.config.equipped?.[slot];
+    if (!itemId) return;
+    const item = (currentItemStoreData().items || []).find(candidate => candidate.id === itemId);
+    if (!item || item.equipmentMode !== 'random') return;
+    const inst = Equipment.generateRandomItemInstance(item, Date.now() + Math.floor(Math.random() * 100000));
+    if (!inst) return;
+    const equippedInstances = {...(unit.config.equippedInstances || {}), [slot]: inst};
+    state.engine.updateUnit(unit.config.id, {equippedInstances});
+    updateScenarioFromEngine();
+    render();
+    toast(`已重随「${item.name}」词条（${inst.quality}）`);
+  }
+
+  function importItemSimulatorEquipment() {
+    const Equipment = window.MudCombatEquipment;
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit || !Equipment) return;
+    const itemStore = currentItemStoreData();
+    const srcEquipped = itemStore.equipped && typeof itemStore.equipped === 'object' ? itemStore.equipped : {};
+    const srcInstances = itemStore.equippedInstances && typeof itemStore.equippedInstances === 'object' ? itemStore.equippedInstances : {};
+    const equipped = {};
+    const equippedInstances = {};
+    for (const slot of Equipment.ROLE_SLOT_KEYS) {
+      if (srcEquipped[slot]) {
+        equipped[slot] = srcEquipped[slot];
+        if (srcInstances[slot]) equippedInstances[slot] = clone(srcInstances[slot]);
+      }
+    }
+    const patch = {equipped, equippedInstances, basicAttackOverride: null};
+    const mainItem = equipped.mainWeapon
+      ? (equippedInstances.mainWeapon || (itemStore.items || []).find(i => i.id === equipped.mainWeapon))
+      : null;
+    if (mainItem) {
+      patch.mainHand = Equipment.handPatchFromEquippedWeapon(mainItem);
+      if (Equipment.isTwoHandedWeapon(mainItem)) {
+        delete equipped.offWeapon;
+        delete equippedInstances.offWeapon;
+        patch.offHand = {...unit.config.offHand, enabled: false, sourceItemId: ''};
+      }
+    } else {
+      patch.mainHand = Equipment.bareFistHand();
+    }
+    const offItem = equipped.offWeapon
+      ? (equippedInstances.offWeapon || (itemStore.items || []).find(i => i.id === equipped.offWeapon))
+      : null;
+    patch.offHand = offItem ? Equipment.handPatchFromEquippedWeapon(offItem) : {...unit.config.offHand, enabled: false, sourceItemId: ''};
+    const synced = syncPaperdollPatchForWeaponChange(unit, patch.mainHand, patch.offHand);
+    if (synced.paperdoll) patch.paperdoll = synced.paperdoll;
+    if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
+    state.engine.updateUnit(unit.config.id, patch);
+    if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
+    updateScenarioFromEngine();
+    render();
+    toast(`已导入物品页当前穿搭（${Object.keys(equipped).length} 件装备）${synced.note || ''}`);
+  }
+
+  function clearAllEquipment() {
+    const Equipment = window.MudCombatEquipment;
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit || !Equipment) return;
+    const patch = {
+      equipped: {},
+      equippedInstances: {},
+      mainHand: Equipment.bareFistHand(),
+      offHand: {...unit.config.offHand, enabled: false, sourceItemId: ''},
+      basicAttackOverride: null
+    };
+    const synced = syncPaperdollPatchForWeaponChange(unit, patch.mainHand, patch.offHand);
+    if (synced.paperdoll) patch.paperdoll = synced.paperdoll;
+    if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
+    state.engine.updateUnit(unit.config.id, patch);
+    if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
+    updateScenarioFromEngine();
+    render();
+    toast(`已卸下全部装备${synced.note || '并回退拳脚'}`);
+  }
+
+  function autofillPaperdollForCurrentWeapon() {
+    const Equipment = window.MudCombatEquipment;
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit) return;
+    const active = resolveEffectiveCombatHand(unit.config.mainHand, unit.config.offHand);
+    const weaponType = active.weaponType || 'fist';
+    const targetSegs = Math.max(computeTargetSegmentCountForHand(active.hand), unit.config.basicSegments?.length || 1);
+    const auto = buildPaperdollBindingForWeaponCategory(weaponType, state.paperdollActions, targetSegs);
+    if (!auto.paperdoll) {
+      toast('动作库中暂无带武器标签的动作，请先在 PRO 编辑器为动作勾选适用武器', true);
+      return;
+    }
+    state.engine.updateUnit(unit.config.id, {paperdoll: auto.paperdoll, basicSegments: auto.basicSegments});
+    state.paperdollPlayer?.setBindings(unit.config.id, auto.paperdoll);
+    updateScenarioFromEngine();
+    render();
+    const zhName = Equipment?.ENGINE_TO_WEAPON_CATEGORY?.[weaponType] || weaponType;
+    toast(auto.fallbackUsed ? `动作库暂无「${zhName}」动作，已按空手动作随机填充` : `已按「${zhName}」标签随机重新分配 PRO 动作`);
+  }
+
+  function applyRandomEquipment(mode = 'weapon') {
+    const Equipment = window.MudCombatEquipment;
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit || !Equipment?.pickRandomEquipmentForUnit) return;
+    const itemStore = currentItemStoreData();
+    const {equipped, equippedInstances} = Equipment.pickRandomEquipmentForUnit(unit.config, itemStore, mode);
+    const mainItem = equipped.mainWeapon
+      ? (equippedInstances.mainWeapon || (itemStore.items || []).find(i => i.id === equipped.mainWeapon))
+      : null;
+    const offItem = equipped.offWeapon
+      ? (equippedInstances.offWeapon || (itemStore.items || []).find(i => i.id === equipped.offWeapon))
+      : null;
+    const nextMainHand = mainItem ? Equipment.handPatchFromEquippedWeapon(mainItem) : Equipment.bareFistHand();
+    const nextOffHand = offItem
+      ? Equipment.handPatchFromEquippedWeapon(offItem)
+      : {...unit.config.offHand, enabled: false, sourceItemId: ''};
+    const patch = {
+      equipped,
+      equippedInstances,
+      mainHand: nextMainHand,
+      offHand: nextOffHand,
+      basicAttackOverride: null
+    };
+    const synced = syncPaperdollPatchForWeaponChange(unit, nextMainHand, nextOffHand, {forceReassign: true});
+    if (synced.paperdoll) patch.paperdoll = synced.paperdoll;
+    if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
+    state.engine.updateUnit(unit.config.id, patch);
+    if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
+    updateScenarioFromEngine(false);
+    savePlanningNow(false);
+    render();
+    toast(mode === 'weapon'
+      ? (mainItem ? `已随机穿戴主武器「${mainItem.name}」${synced.note || ''}` : '物品库暂无可穿戴武器')
+      : `已随机配装（${Object.keys(equipped).length}/13 件）${synced.note || ''}`);
+  }
+
+  function applyBasicOverrideInput(input, liveOnly = false) {
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit) return;
+    const key = input.getAttribute('data-basic-override-field');
+    if (!key) return;
+    const nextOverride = {...(unit.config.basicAttackOverride || {}), [key]: coerceInput(input)};
+    try {
+      state.engine.updateUnit(unit.config.id, {basicAttackOverride: nextOverride});
+      updateScenarioFromEngine();
+      markFieldCommitted(input);
+      finishFieldRender(liveOnly);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  function clearBasicOverride() {
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit) return;
+    state.engine.updateUnit(unit.config.id, {basicAttackOverride: null});
+    updateScenarioFromEngine();
+    render();
+    toast('已恢复装备原普攻参数');
+  }
+
+  function applyPaperdollInput(input, liveOnly = false) {
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    const key = input.dataset.paperdollField;
+    if (!unit || !PAPERDOLL_ALLOWED_KEYS.has(key)) return;
+    const paperdoll = {...unit.config.paperdoll, [key]: input.value};
+    const patch = {paperdoll};
+    if (key === 'attack') {
+      patch.basicSegments = unit.config.basicSegments.map(item => ({...item, markerId: ''}));
+    }
+    try {
+      state.engine.updateUnit(unit.config.id, patch);
+      state.paperdollPlayer?.setBindings(unit.config.id, paperdoll);
+      updateScenarioFromEngine();
+      markFieldCommitted(input);
+      finishFieldRender(liveOnly);
+    } catch (error) {
+      toast(error.message, true);
+      renderEditor();
+    }
+  }
+
+  function applyBasicSegmentInput(input, liveOnly = false) {
+    const unit = state.engine.getUnit(state.selectedUnitId);
+    if (!unit) return;
+    const segments = clone(unit.config.basicSegments?.length ? unit.config.basicSegments : [{power: 1, markerId: ''}]);
+    if (input.hasAttribute('data-basic-segment-count')) {
+      const count = clamp(number(input.value, 1), 1, 8);
+      const lastClipId = segments.at(-1)?.clipId || '';
+      while (segments.length < count) segments.push({power: 1, markerId: '', ...(lastClipId ? {clipId: lastClipId} : {})});
+      segments.length = count;
+    } else {
+      const index = number(input.dataset.basicSegmentIndex, -1);
+      const key = input.dataset.basicSegmentField;
+      if (!segments[index] || !['power', 'markerId', 'clipId'].includes(key)) return;
+      if (key === 'power') segments[index].power = clamp(number(input.value, 1), 0, 20);
+      else if (key === 'clipId') {
+        segments[index].clipId = input.value;
+        segments[index].markerId = '';
+      } else {
+        segments[index].markerId = input.value;
+      }
+    }
+    try {
+      state.engine.updateUnit(unit.config.id, {basicSegments: segments});
+      updateScenarioFromEngine();
+      markFieldCommitted(input);
+      finishFieldRender(liveOnly);
+    } catch (error) {
+      toast(error.message, true);
+      renderEditor();
     }
   }
 
@@ -3499,38 +5356,29 @@
     });
   }
 
-  // 新增单位时按所在阵列选择合适的攻击距离，并在同一距离池内轮换具体武器。
-  // 前阵偏近战，中阵使用三格距离，后阵优先使用远程暗器；手动编辑后不再自动覆盖。
-  const ADD_UNIT_WEAPON_RANGES = Object.freeze({
-    front: Object.freeze({min: 1, max: 2}),
-    middle: Object.freeze({min: 3, max: 3}),
-    back: Object.freeze({min: 4, max: 5})
-  });
-
-  function addUnitWeaponPreset(position, index = 0) {
-    const row = String(position || '').split('_')[0];
-    const profile = ADD_UNIT_WEAPON_RANGES[row] || ADD_UNIT_WEAPON_RANGES.front;
-    const candidates = WEAPON_LIBRARY.filter(preset => (
-      preset.range >= profile.min && preset.range <= profile.max
-    ));
-    if (!candidates.length) return null;
-    const offset = Math.max(0, Math.floor(Number(index) || 0)) % candidates.length;
-    return candidates[offset];
-  }
-
+  // 新建单位默认裸手拳脚无武器，并自动绑定拳脚 PRO 动作组；后续穿戴物品库武器时再自动切换。
   function addUnit(team, position) {
     try {
+      const Equipment = window.MudCombatEquipment;
       const usedNames = state.engine.teamUnits(team).map(item => item.config.name);
       const isSelf = team === 'ally' && !state.engine.teamUnits('ally').some(item => item.config.isSelf);
-      const weaponPreset = addUnitWeaponPreset(position, state.engine.teamUnits(team).length);
       const unit = defaultUnit(team, position, state.engine.units.length, {
         usedNames,
         isSelf,
-        weaponType: weaponPreset?.weaponType
+        weaponType: 'fist'
       });
-      if (weaponPreset) unit.mainHand = weaponPayload(weaponPreset, true);
+      unit.equipped = {};
+      unit.equippedInstances = {};
+      unit.mainHand = Equipment?.bareFistHand ? Equipment.bareFistHand() : {enabled: true, weaponType: 'fist', name: '拳脚', interval: 2.0, range: 1};
+      unit.offHand = {enabled: false, weaponType: 'fist', name: '拳脚'};
+      const autoFist = buildPaperdollBindingForWeaponCategory('fist', state.paperdollActions, 1);
+      if (autoFist.paperdoll) {
+        unit.paperdoll = autoFist.paperdoll;
+        unit.basicSegments = autoFist.basicSegments;
+      }
       unit.id = makeId(team);
       const added = state.engine.addUnit(unit);
+      if (autoFist.paperdoll) state.paperdollPlayer?.setBindings(added.id, autoFist.paperdoll);
       state.selectedUnitId = added.id;
       updateScenarioFromEngine();
       render();
@@ -3551,7 +5399,7 @@
       copy.name = pickUniqueUnitNamePreset(
         source.config.team,
         state.engine.teamUnits(source.config.team).map(item => item.config.name),
-        {weaponType: source.config.mainHand.weaponType}
+        {weaponType: state.engine.primaryBasicHand(source).hand.weaponType}
       ).name;
       copy.position = open;
       const added = state.engine.addUnit(copy);
@@ -3584,8 +5432,8 @@
   function restoreUnitHp(unitId) {
     const unit = state.engine.getUnit(unitId);
     if (!unit) return;
-    const restored = Math.max(0, unit.config.maxHp - unit.runtime.hp);
-    state.engine.setRuntime(unitId, {state: 'standing', hp: unit.config.maxHp, dyingHits: 0});
+    const restored = Math.max(0, unitMaxHp(unit) - unit.runtime.hp);
+    state.engine.setRuntime(unitId, {state: 'standing', hp: unitMaxHp(unit), dyingHits: 0});
     state.lastEventMessage = `${unit.config.name}已恢复全部气血。`;
     render({liveOnly: true});
     renderEditor();
@@ -3788,8 +5636,11 @@
 
   function editorFieldKind(input) {
     if (input.matches?.('[data-unit-field]')) return 'unit';
+    if (input.matches?.('[data-native-field]')) return 'native';
     if (input.matches?.('[data-runtime-field]')) return 'runtime';
-    if ([...(input.attributes || [])].some(item => /^data-hand-(mainhand|offhand)-field$/.test(item.name))) return 'hand';
+    if (input.matches?.('[data-paperdoll-field]')) return 'paperdoll';
+    if (input.matches?.('[data-basic-segment-field], [data-basic-segment-count]')) return 'basicSegment';
+    if (input.matches?.('[data-basic-override-field]')) return 'basicOverride';
     if ([...(input.attributes || [])].some(item => /^data-action-\d+-field$/.test(item.name))) return 'action';
     return '';
   }
@@ -3803,8 +5654,11 @@
     }
     if (input.type === 'number' && (input.value === '' || !input.checkValidity())) return true;
     if (kind === 'unit') applyUnitInput(input, liveOnly);
+    else if (kind === 'native') applyNativeStatInput(input, liveOnly);
     else if (kind === 'runtime') applyRuntimeInput(input, liveOnly);
-    else if (kind === 'hand') applyHandInput(input, liveOnly);
+    else if (kind === 'basicOverride') applyBasicOverrideInput(input, liveOnly);
+    else if (kind === 'paperdoll') applyPaperdollInput(input, liveOnly);
+    else if (kind === 'basicSegment') applyBasicSegmentInput(input, liveOnly);
     else applyActionInput(input, liveOnly);
     return true;
   }
@@ -3853,13 +5707,6 @@
 
     root.addEventListener('toggle', event => {
       const details = event.target;
-      if (details.matches?.('[data-weapon-library-group]')) {
-        const groupKey = details.dataset.weaponLibraryGroup;
-        if (!groupKey) return;
-        if (details.open) state.weaponLibraryCollapsedGroups.delete(groupKey);
-        else state.weaponLibraryCollapsedGroups.add(groupKey);
-        return;
-      }
       if (details.matches?.('[data-martial-library-group]')) {
         const groupKey = details.dataset.martialLibraryGroup;
         if (!groupKey) return;
@@ -3876,13 +5723,6 @@
 
     root.addEventListener('input', event => {
       const input = event.target;
-      if (input.matches?.('[data-client-perspective]')) {
-        if (input.value === '' || input.value === '-') return;
-        const team = input.dataset.clientPerspective;
-        if (!['enemy', 'ally'].includes(team)) return;
-        setClientPerspective({[team]: input.value}, {preserveActiveNumber: input.type === 'number'});
-        return;
-      }
       if (input.matches?.('[data-formula-shortcut]')) {
         const dialog = input.closest('.combat-formula-dialog');
         syncFormulaShortcut(input, dialog, false);
@@ -3904,7 +5744,7 @@
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && state.clientPreview) {
         event.preventDefault();
-        setClientPreview({enabled: false});
+        exitClientPreview();
         return;
       }
       if (event.key === 'Escape' && root.querySelector('.combat-slot-menu')) {
@@ -3913,8 +5753,8 @@
         return;
       }
       const input = event.target;
-      const scopedField = input.matches?.('input[data-unit-field], input[data-runtime-field]')
-        || [...(input.attributes || [])].some(item => /^data-(hand-(mainhand|offhand)|action-\d+)-field$/.test(item.name));
+      const scopedField = input.matches?.('input[data-unit-field], input[data-runtime-field], input[data-basic-segment-field], input[data-basic-override-field]')
+        || [...(input.attributes || [])].some(item => /^data-action-\d+-field$/.test(item.name));
       if (event.key !== 'Enter' || !scopedField) return;
       event.preventDefault();
       input.blur();
@@ -3922,11 +5762,6 @@
 
     root.addEventListener('change', event => {
       const input = event.target;
-      if (input.matches?.('[data-control="weapon-library-type"]')) {
-        state.weaponLibraryType = input.value;
-        renderWeaponLibraryDialog();
-        return;
-      }
       if (input.matches?.('[data-control="martial-library-kind"]')) {
         state.martialLibraryKind = ['damage', 'heal', 'shield'].includes(input.value) ? input.value : 'all';
         renderMartialLibraryDialog();
@@ -3955,10 +5790,14 @@
         return;
       }
       window.clearTimeout(state.fieldCommitTimer);
+      if (input.matches?.('[data-equip-slot]')) {
+        applyEquipSlotChange(input.dataset.equipSlot, input.value);
+        return;
+      }
       if (commitEditorField(input, false)) return;
       if (input.matches('[data-control="scenario"]')) switchScenario(input.value);
       else if (input.matches('[data-control="effect-mode"]')) changeEffectMode(input.value);
-      else if (input.matches('[data-control="speed"]')) state.speed = number(input.value, 1);
+      else if (input.matches('[data-control="speed"], [data-control="client-speed"]')) setPlaybackSpeed(input.value);
       else if (input.matches('[data-control="seed"]')) {
         state.engine.seed = input.value || 'jiuzhou-2026';
         state.engine.scenario.seed = state.engine.seed;
@@ -3991,6 +5830,13 @@
 
     root.addEventListener('click', event => {
       closeClientStatsForExternalButton(event);
+      const actionRailDot = event.target.closest('.combat-client-action-dot[data-rail-unit-id]');
+      if (actionRailDot && state.clientPreview) {
+        state.clientActionRailSelectedId = actionRailDot.dataset.railUnitId === state.clientActionRailSelectedId
+          ? '' : actionRailDot.dataset.railUnitId;
+        paintClientActionRail();
+        return;
+      }
       const clientStatsMetric = event.target.closest('[data-client-stats-metric]');
       if (clientStatsMetric) {
         state.clientStatsMetric = ['damageDealt', 'damageTaken', 'dps'].includes(clientStatsMetric.dataset.clientStatsMetric)
@@ -4017,25 +5863,6 @@
         state.martialLibrarySelectedId = martialPreset.dataset.martialPresetId;
         renderMartialLibraryDialog();
         root.querySelector(`[data-martial-preset-id="${CSS.escape(state.martialLibrarySelectedId)}"]`)?.focus();
-        return;
-      }
-      const weaponMode = event.target.closest('[data-weapon-library-mode]');
-      if (weaponMode) {
-        state.weaponLibraryMode = weaponMode.dataset.weaponLibraryMode === 'dps' ? 'dps' : 'distance';
-        renderWeaponLibraryDialog();
-        return;
-      }
-      const weaponDirection = event.target.closest('[data-weapon-library-direction]');
-      if (weaponDirection) {
-        state.weaponLibraryDirection = weaponDirection.dataset.weaponLibraryDirection === 'desc' ? 'desc' : 'asc';
-        renderWeaponLibraryDialog();
-        return;
-      }
-      const weaponPreset = event.target.closest('[data-weapon-preset-id]');
-      if (weaponPreset) {
-        state.weaponLibrarySelectedId = weaponPreset.dataset.weaponPresetId;
-        renderWeaponLibraryDialog();
-        root.querySelector(`[data-weapon-preset-id="${CSS.escape(state.weaponLibrarySelectedId)}"]`)?.focus();
         return;
       }
       const formulaTab = event.target.closest('[data-formula-tab]');
@@ -4105,12 +5932,11 @@
       }
       const actions = {
         'toggle-client-preview': toggleClientPreview,
-        'exit-client-preview': () => setClientPreview({enabled: false}),
+        'toggle-preview-pin': togglePreviewWindowPin,
+        'exit-client-preview': exitClientPreview,
         'client-preview-basic': previewClientBasicAttack,
         'client-preview-action': () => previewClientAction(button.dataset.clientActionId),
         'toggle-client-martial-auto': toggleClientMartialAuto,
-        'toggle-client-perspective': toggleClientPerspectiveTools,
-        'reset-client-perspective': () => setClientPerspective(CLIENT_PERSPECTIVE_DEFAULTS),
         'toggle-client-stats': () => {
           state.clientStatsOpen = !state.clientStatsOpen;
           state.lastClientStatsPaintAt = 0;
@@ -4129,10 +5955,24 @@
         step: stepBattle,
         reset: resetBattle,
         'run-to-end': runToEnd,
-        'open-weapon-library': () => openWeaponLibrary(button.dataset.hand),
-        'cancel-weapon-library': () => root.querySelector('.combat-weapon-library-dialog').close(),
-        'apply-weapon-preset': applyWeaponPreset,
+        'open-equip-picker': () => openEquipmentSlotPicker(button.dataset.equipSlot),
+        'equip-unequip-slot': () => applyEquipSlotChange(button.dataset.equipUnequipSlot, ''),
+        'equip-random-weapon': () => applyRandomEquipment('weapon'),
+        'equip-random-all': () => applyRandomEquipment('all'),
+        'edit-equipped-item': () => {
+          const itemId = button.dataset.itemId;
+          if (!itemId) return;
+          switchPage('items');
+          window.requestAnimationFrame(() => window.__mudOpenItemInEditor?.(itemId));
+        },
+        'clear-basic-override': () => clearBasicOverride(),
         'open-martial-library': () => openMartialLibrary(Number(button.dataset.index)),
+        'open-paperdoll-pro': () => switchPage('paperdoll2'),
+        'paperdoll-autofill-weapon': () => autofillPaperdollForCurrentWeapon(),
+        'equip-import-item-sim': () => importItemSimulatorEquipment(),
+        'equip-clear-all': () => clearAllEquipment(),
+        'equip-reroll': () => rerollEquipSlot(button.dataset.equipRerollSlot),
+        'pick-paperdoll-action': () => openPaperdollActionPicker(button),
         'cancel-martial-library': () => root.querySelector('.combat-martial-library-dialog').close(),
         'apply-martial-preset': applyMartialPreset,
         'preview-martial-preset': previewMartialPreset,
@@ -4196,10 +6036,6 @@
       applyFormula(event.currentTarget);
       root.querySelector('.combat-formula-dialog').close();
     });
-    root.querySelector('.combat-weapon-library-dialog form').addEventListener('submit', event => {
-      event.preventDefault();
-      applyWeaponPreset();
-    });
     root.querySelector('.combat-martial-library-dialog form').addEventListener('submit', event => {
       event.preventDefault();
       applyMartialPreset();
@@ -4252,7 +6088,7 @@
   }
 
   function switchPage(page) {
-    const next = page === 'combat' ? 'combat' : 'map';
+    const next = page === 'combat' ? 'combat' : (page === 'items' ? 'items' : (page === 'formulas' ? 'formulas' : (page === 'paperdoll2' ? 'paperdoll2' : 'map')));
     document.querySelectorAll('[data-app-page]').forEach(button => {
       const active = button.dataset.appPage === next;
       button.classList.toggle('active', active);
@@ -4260,6 +6096,9 @@
     });
     document.getElementById('map-planning-page')?.classList.toggle('active', next === 'map');
     document.getElementById('combat-simulation-page')?.classList.toggle('active', next === 'combat');
+    document.getElementById('item-simulation-page')?.classList.toggle('active', next === 'items');
+    document.getElementById('formula-simulation-page')?.classList.toggle('active', next === 'formulas');
+    document.getElementById('paperdoll2-simulation-page')?.classList.toggle('active', next === 'paperdoll2');
     getStore()?.setPage?.(next);
     if (next === 'combat') {
       state.effectRuntime?.resume();
@@ -4277,6 +6116,7 @@
     state.lastFrameAt = timestamp;
     if (state.engine?.status === 'running' && delta > 0) {
       state.engine.advance(delta * state.speed, {snapshot: false});
+      renderClientCombatLog();
       paintBattlefieldLive(timestamp);
       const finished = state.engine.status === 'finished';
       if (timestamp - state.lastPaintAt >= 120 || finished) {
@@ -4298,12 +6138,28 @@
       speed: state.speed,
       status: state.engine?.status || 'setup'
     });
+    if (state.paperdollPlayer && state.engine) {
+      const geometry = readBattlefieldGeometry();
+      if (geometry) state.paperdollPlayer.syncUnits(state.engine.units, geometry);
+      state.paperdollPlayer.frame(timestamp, isStaticPlannerMode() ? {
+        speed: 1,
+        status: 'running',
+        presentation: null
+      } : {
+        speed: state.speed,
+        status: state.engine.status,
+        presentation: state.engine.getPresentation() || state.paperdollCompletedPresentation
+      });
+      paintPaperdollHudPositions();
+      state.paperdollCompletedPresentation = null;
+    }
     paintClientTestStatuses(timestamp);
+    syncCombatAnimationSpeed();
     state.frameId = window.requestAnimationFrame(animationFrame);
   }
 
   function refreshFromStore() {
-    if (!state.initialized) return;
+    if (!state.initialized || isStandalonePreview) return;
     const incoming = readPlanningContainer();
     const currentSerialized = JSON.stringify(state.planning);
     if (JSON.stringify(incoming) === currentSerialized) return;
@@ -4311,29 +6167,177 @@
     const scenario = incoming.scenarios.find(item => item.id === incoming.activeScenarioId) || incoming.scenarios[0];
     attachEngine(scenario);
     render();
+    state.sceneLayerController?.refresh();
+    pushCombatPreviewSnapshot();
   }
 
   function init() {
     initializeData();
     renderShell();
+    state.sceneLayerController = window.MudCombatSceneLayers?.create({
+      root,
+      native: window.jiuzhouNative,
+      panelContainer: isStandalonePreview ? null : root.querySelector('.combat-inspector-scene-pane'),
+      hidePanel: isStandalonePreview,
+      remoteCanvas: () => !isStandalonePreview && state.standaloneBridgeActive,
+      getScene: () => state.planning.scene,
+      saveScene: (scene, persist = true) => {
+        state.planning.scene = scene;
+        if (isStandalonePreview) {
+          if (persist) window.jiuzhouNative?.pushCombatPreviewScene?.(clone(scene));
+          return;
+        }
+        if (persist) savePlanningNow(false);
+        else pushCombatPreviewSnapshot();
+      },
+      onUiStateChange: (uiState, options = {}) => {
+        if (isStandalonePreview) {
+          window.jiuzhouNative?.syncCombatPreviewSceneUi?.(uiState)?.catch?.(() => {});
+          return;
+        }
+        if (!state.standaloneBridgeActive) return;
+        window.jiuzhouNative?.syncCombatPreviewSceneUi?.(uiState)?.catch?.(() => {});
+        if (options.ensurePreviewOpen && !state.standaloneWindowOpen) {
+          window.jiuzhouNative?.openCombatPreviewWindow?.(clone(state.planning))?.catch?.(() => {});
+        }
+      },
+      onUiCommand: payload => {
+        if (!state.standaloneBridgeActive) return;
+        window.jiuzhouNative?.syncCombatPreviewSceneUi?.(payload)?.catch?.(() => {});
+      },
+      onPositionEditStart: () => {
+        if (state.engine?.status !== 'running') return;
+        state.engine.pause();
+        renderToolbar();
+      },
+      onPositionsChange: () => {
+        invalidateBattlefieldGeometry();
+        syncPaperdollScene();
+        syncEffectSurfaceGeometry();
+        const geometry = readBattlefieldGeometry();
+        state.effectRuntime?.resize(geometry);
+        state.martialRuntime?.resize(geometry);
+        if (state.clientFormationCue?.kind === 'break') paintClientFormationBreak(state.clientFormationCue);
+      },
+      toast
+    }) || null;
+    initializePaperdollPlayer();
     initializeEffectRuntime();
     initializeMartialRuntime();
     bindEvents();
     render();
-    window.__mudCombatPreview = Object.freeze({get: clientPreviewState, set: setClientPreview, setPerspective: setClientPerspective});
+    state.sceneLayerController?.refresh();
+    window.__mudCombatPreview = Object.freeze({get: clientPreviewState, set: setClientPreview, setSpeed: setClientPlaybackSpeed});
     state.initialized = true;
-    state.resizeObserver = new ResizeObserver(() => sizeBattlefieldStage(true));
+    if (isStandalonePreview) {
+      if (typeof window.jiuzhouNative?.onCombatPreviewSync === 'function') {
+        state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewSync(snapshot => applyIncomingPreviewSnapshot(snapshot)));
+      }
+      if (typeof window.jiuzhouNative?.onCombatPreviewVisibility === 'function') {
+        state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewVisibility(visible => {
+          if (!visible) {
+            if (state.engine?.status === 'running') {
+              state.engine.pause();
+              renderToolbar();
+            }
+            return;
+          }
+          invalidateBattlefieldGeometry();
+          sizeBattlefieldStage(true);
+          syncPaperdollScene();
+        }));
+      }
+      if (typeof window.jiuzhouNative?.onCombatPreviewWindowState === 'function') {
+        state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewWindowState(info => {
+          if (!info) return;
+          state.standaloneWindowOpen = Boolean(info.open);
+          state.standaloneWindowPinned = Boolean(info.pinned);
+          syncStandaloneWindowButtons();
+        }));
+      }
+      if (typeof window.jiuzhouNative?.onCombatPreviewSceneUi === 'function') {
+        state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewSceneUi(payload => {
+          state.sceneLayerController?.applyUiState?.(payload);
+        }));
+      }
+      window.jiuzhouNative?.getCombatPreviewState?.().then(info => {
+        if (!info) return;
+        state.standaloneWindowOpen = Boolean(info.open);
+        state.standaloneWindowPinned = Boolean(info.pinned);
+        syncStandaloneWindowButtons();
+        if (info.snapshot) applyIncomingPreviewSnapshot(info.snapshot);
+        if (info.sceneUi) state.sceneLayerController?.applyUiState?.(info.sceneUi);
+      }).catch(() => {});
+    } else if (hasStandaloneWindowBridge) {
+      window.jiuzhouNative?.getCombatPreviewState?.().then(info => {
+        if (!info) return;
+        state.standaloneBridgeActive = true;
+        state.standaloneWindowOpen = Boolean(info.open);
+        state.standaloneWindowPinned = Boolean(info.pinned);
+        if (typeof window.jiuzhouNative?.onCombatPreviewWindowState === 'function') {
+          state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewWindowState(next => {
+            if (!next) return;
+            state.standaloneWindowOpen = Boolean(next.open);
+            state.standaloneWindowPinned = Boolean(next.pinned);
+            syncStandaloneWindowButtons();
+          }));
+        }
+        if (typeof window.jiuzhouNative?.onCombatPreviewSceneFromPreview === 'function') {
+          state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewSceneFromPreview(scene => {
+            if (!scene || typeof scene !== 'object') return;
+            state.planning.scene = normalizeCombatScene(scene);
+            state.lastPreviewSyncSignature = JSON.stringify(state.planning);
+            state.sceneLayerController?.refresh();
+            savePlanningNow(false);
+          }));
+        }
+        if (typeof window.jiuzhouNative?.onCombatPreviewSceneUi === 'function') {
+          state.previewBridgeUnsubscribes.push(window.jiuzhouNative.onCombatPreviewSceneUi(payload => {
+            state.sceneLayerController?.applyUiState?.(payload);
+          }));
+        }
+        applyClientPreview(false);
+        state.sceneLayerController?.refresh();
+        pushCombatPreviewSnapshot(true);
+      }).catch(() => {
+        state.standaloneBridgeActive = false;
+      });
+    }
+    state.resizeObserver = new ResizeObserver(() => {
+      sizeBattlefieldStage(true);
+      invalidateBattlefieldGeometry();
+      window.requestAnimationFrame(() => {
+        syncEffectSurfaceGeometry();
+        const geometry = readBattlefieldGeometry();
+        state.effectRuntime?.resize(geometry);
+        state.martialRuntime?.resize(geometry);
+        state.paperdollPlayer?.syncUnits(state.engine?.units || [], geometry);
+        if (state.clientFormationCue?.kind === 'break') paintClientFormationBreak(state.clientFormationCue);
+      });
+    });
     const battlefield = root.querySelector('.combat-battlefield');
     if (battlefield) state.resizeObserver.observe(battlefield);
     state.frameId = window.requestAnimationFrame(animationFrame);
     window.addEventListener('mud:planning-loaded', refreshFromStore);
     window.addEventListener('mud-planning-loaded', refreshFromStore);
+    window.addEventListener('mud-item-store-changed', () => {
+      state.engine.refreshAllUnitEquipment();
+      render();
+    });
+    window.__mudCombatFlushPending = () => {
+      if (state.saveTimer) savePlanningNow(false);
+    };
     window.addEventListener('beforeunload', () => {
       if (state.saveTimer) savePlanningNow(false);
       state.resizeObserver?.disconnect();
       window.cancelAnimationFrame(state.frameId);
       state.effectRuntime?.destroy();
       state.martialRuntime?.destroy();
+      state.paperdollChangeUnsubscribe?.();
+      state.previewBridgeUnsubscribes.forEach(unsubscribe => unsubscribe?.());
+      state.previewBridgeUnsubscribes.length = 0;
+      state.paperdollPlayer?.dispose();
+      state.sceneLayerController?.dispose();
     });
   }
 

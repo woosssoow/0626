@@ -35,6 +35,34 @@ function browserContext() {
   return {context, storage};
 }
 
+function clockedBrowserContext() {
+  const {context} = browserContext();
+  const timers = new Map();
+  let now = 0;
+  let nextId = 1;
+  context.performance.now = () => now;
+  context.setTimeout = (callback, delay = 0) => {
+    const id = nextId++;
+    timers.set(id, {at: now + Math.max(0, Number(delay) || 0), callback});
+    return id;
+  };
+  context.clearTimeout = id => timers.delete(id);
+  function advance(milliseconds) {
+    const end = now + milliseconds;
+    let guard = 0;
+    while (true) {
+      const next = [...timers].sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+      if (!next || next[1].at > end) break;
+      assert.ok(guard++ < 1000, 'timer loop must settle');
+      now = next[1].at;
+      timers.delete(next[0]);
+      next[1].callback();
+    }
+    now = end;
+  }
+  return {context, advance, now: () => now};
+}
+
 test('两个预设模块通过公开接口提供十个稳定排序方案', () => {
   const {context} = browserContext();
   vm.runInContext(presetSource, context, {filename: 'combat-effect-presets.js'});
@@ -202,5 +230,92 @@ test('暂停阻止新事件与逐帧更新，恢复后继续工作', () => {
   runtime.frame({realNow: 2});
   assert.equal(handled, 1);
   assert.equal(framed, 1);
+  runtime.destroy();
+});
+
+test('普通攻击动效中途变速与暂停同步逐帧时钟、延迟任务和动画', () => {
+  const {context, advance, now} = clockedBrowserContext();
+  const painted = [];
+  const fired = [];
+  const animation = {playbackRate: 1, pauses: 0, plays: 0, pause() { this.pauses++; },
+    play() { this.plays++; }, cancel() {}};
+  const target = {animate: () => animation};
+  context.MudCombatEffects.registerCombatEffect({
+    id: 'speed-test', label: '变速测试', apiVersion: '1.0',
+    create(effect) {
+      effect.motion.onFrame(frame => painted.push(frame.realNow));
+      return {handle() {
+        effect.motion.timeout(() => fired.push('impact'), 100);
+        effect.motion.animate(target, [{opacity: 0}, {opacity: 1}], {duration: 100});
+      }};
+    }
+  });
+  const runtime = context.MudCombatEffects.createRuntime({presentResult() {}});
+  runtime.activate('speed-test');
+  runtime.dispatch({id: 'one'});
+  advance(30);
+  runtime.frame({realNow: now()});
+  assert.equal(painted.at(-1), 30);
+  runtime.setSpeed(2);
+  assert.equal(animation.playbackRate, 2);
+  advance(20);
+  runtime.frame({realNow: now()});
+  assert.equal(painted.at(-1), 70);
+  runtime.pause();
+  runtime.setSpeed(4);
+  advance(100);
+  runtime.frame({realNow: now()});
+  assert.deepEqual(fired, []);
+  assert.equal(painted.at(-1), 70);
+  assert.equal(animation.playbackRate, 4);
+  assert.equal(animation.pauses, 1);
+  runtime.resume();
+  advance(7);
+  assert.deepEqual(fired, []);
+  advance(1);
+  runtime.frame({realNow: now()});
+  assert.deepEqual(fired, ['impact']);
+  assert.equal(painted.at(-1), 102);
+  assert.equal(animation.plays, 1);
+  runtime.destroy();
+});
+
+test('武学演出中途变速与暂停保持结算回调恰好一次', () => {
+  const {context, advance} = clockedBrowserContext();
+  vm.runInContext(martialSource, context, {filename: 'combat-martial-effects.js'});
+  const animation = {playbackRate: 1, pauses: 0, plays: 0, pause() { this.pauses++; },
+    play() { this.plays++; }, cancel() {}};
+  const target = {animate: () => animation};
+  context.MudCombatMartialEffects.registerPerformance({
+    id: 'speed-martial', label: '武学变速', motif: 'speed-martial', duration: 800,
+    apiVersion: '1.0',
+    play(performance, execution) {
+      performance.motion.animate(target, [{opacity: 0}, {opacity: 1}], {duration: 100});
+      performance.result.present(execution.outcomes[0], 100);
+    }
+  });
+  const presented = [];
+  const runtime = context.MudCombatMartialEffects.createRuntime({
+    presentResult: outcome => presented.push(outcome.id)
+  });
+  runtime.dispatch({executionId: 'one', presentationId: 'speed-martial', phase: 'resolve',
+    outcomes: [{id: 'one-result', requiresResult: true}]});
+  advance(30);
+  runtime.setSpeed(2);
+  assert.equal(animation.playbackRate, 2);
+  runtime.pause();
+  advance(200);
+  assert.deepEqual(presented, []);
+  assert.equal(animation.pauses, 1);
+  runtime.setSpeed(4);
+  runtime.resume();
+  advance(17);
+  assert.deepEqual(presented, []);
+  advance(1);
+  assert.deepEqual(presented, ['one-result']);
+  assert.equal(animation.playbackRate, 4);
+  assert.equal(animation.plays, 1);
+  advance(400);
+  assert.deepEqual(presented, ['one-result']);
   runtime.destroy();
 });

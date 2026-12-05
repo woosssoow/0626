@@ -1,7 +1,0 @@
-__pycache__/
-.DS_Store
-source/manifest.txt
-source/tables.jsonl
-source/rejected.txt
-tests/artifacts/
-.history/

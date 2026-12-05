@@ -1,1 +1,0 @@
-{"source":"src/app/story/branchTrigger/gs.lua","key":"b54b5d0da3744181","raw":{"1":{"cond":{"conds":{"1":{"person":10011,"type":5},"2":{"map":"gs","npc":34016,"type":46,"x":22,"y":11}},"type":20},"id":"gs_enyuan"},"2":{"cond":{"level":15,"person":101,"type":4},"id":"gs_ghost"}},"sections":[]}

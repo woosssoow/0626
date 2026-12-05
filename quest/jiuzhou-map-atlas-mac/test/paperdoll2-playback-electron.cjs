@@ -1,0 +1,87 @@
+// Run with Electron. Checks the timeline's play button and Space shortcut in the real renderer.
+const {app,BrowserWindow,ipcMain}=require('electron');
+const fs=require('fs/promises'),path=require('path'),os=require('os'),assert=require('assert/strict');
+const {Paperdoll2Storage}=require('../paperdoll2-storage');
+const Core=require('../assets/paperdoll2/paperdoll2-core');
+
+app.setPath('userData',path.join(os.tmpdir(),'mud-paperdoll2-playback-electron-profile'));
+app.whenReady().then(async()=>{
+  let win,directory;
+  try{
+    directory=await fs.mkdtemp(path.join(os.tmpdir(),'mud-paperdoll2-playback-ui-'));
+    const storage=new Paperdoll2Storage(directory),library=Core.defaultLibrary();
+    const timeline=Core.defaultTimeline();timeline.name='播放测试';timeline.duration=2200;
+    timeline.frames=[{u:0,...Core.snapshot(),poseId:null,position:{progress:0,lateral:0,vertical:0},transition:Core.normalizeTransition({type:'linear'})},{u:10000,...Core.snapshot(),poseId:null,position:{progress:1,lateral:0,vertical:0},transition:Core.normalizeTransition({type:'linear'})}];
+    library.timeline=timeline;library.timelineActions=[{id:'test_playback',name:timeline.name,timeline:Core.copy(timeline)}];library.activeTimelineId='test_playback';
+    await storage.execute({requestId:'seed-playback-test',expectedRevision:0,operations:[{type:'library.replace',library}]});
+    ipcMain.handle('paperdoll2:load',()=>storage.load());
+    ipcMain.handle('paperdoll2:execute',(_,body)=>storage.execute(body));
+    ipcMain.handle('paperdoll2:assets:list',async()=>({assets:await storage.listAssets()}));
+    ipcMain.handle('paperdoll2:assets:load',(_,id)=>storage.loadAsset(id));
+    ipcMain.handle('paperdoll2:assets:save',(_,payload)=>storage.saveAsset(payload));
+    ipcMain.handle('paperdoll2:assets:delete',(_,id)=>storage.deleteAsset(id));
+    for(const name of ['planning:load','planning:save','ai:status','icons:save'])
+      ipcMain.handle(name,()=>name==='planning:load'?{data:''}:{ok:true});
+    win=new BrowserWindow({width:1440,height:1050,show:false,webPreferences:{preload:path.join(__dirname,'../preload.js'),contextIsolation:true,nodeIntegration:false}});
+    const errors=[];win.webContents.on('console-message',details=>{if(details.level==='error')errors.push(details.message);});
+    await win.loadFile(path.join(__dirname,'../assets/jiuzhou-map-atlas.html'));
+    const result=await win.webContents.executeJavaScript(`(async()=>{
+      const $=id=>document.getElementById(id),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),check=(value,message)=>{if(!value)throw new Error(message)};
+      const press=(target=document.body,options={})=>{const event=new KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true,cancelable:true,...options});target.dispatchEvent(event);target.dispatchEvent(new KeyboardEvent('keyup',{key:' ',code:'Space',bubbles:true}));return event;};
+      const time=()=>Number($('sf-time').value),label=()=>$('sf-play').getAttribute('aria-label');
+      document.querySelector('[data-app-page="paperdoll2"]').click();await wait(500);
+      const skeletonSpace=press();check(!skeletonSpace.defaultPrevented&&label()==='播放','Space is untouched in skeleton mode');
+      $('sf-view-timeline').click();await wait(100);
+      check(label()==='播放','timeline initially offers play');
+      $('sf-play').click();await wait(150);
+      const buttonPlaying=time();check(label()==='暂停'&&buttonPlaying>20,'play button advances timeline and becomes pause');
+      $('sf-play').click();const buttonPaused=time();await wait(160);
+      check(label()==='播放'&&Math.abs(time()-buttonPaused)<1,'pause button freezes the current playhead');
+      const firstSpace=press();check(firstSpace.defaultPrevented,'Space is handled in timeline mode');await wait(150);
+      const spacePlaying=time();check(label()==='暂停'&&spacePlaying>buttonPaused+20,'Space starts playback at the paused playhead');
+      const repeat=new KeyboardEvent('keydown',{key:' ',code:'Space',repeat:true,bubbles:true,cancelable:true});document.body.dispatchEvent(repeat);
+      check(repeat.defaultPrevented&&label()==='暂停','holding Space does not toggle playback repeatedly');
+      const secondSpace=press();check(secondSpace.defaultPrevented,'second Space is handled');const spacePaused=time();await wait(160);
+      check(label()==='播放'&&Math.abs(time()-spacePaused)<1,'second Space pauses without resetting playhead');
+      const duration=$('sf-duration');duration.focus();const editingSpace=press(duration);
+      check(!editingSpace.defaultPrevented&&label()==='播放'&&Math.abs(time()-spacePaused)<1,'Space in a text field remains available for editing');
+      duration.blur();const thirdSpace=press();check(thirdSpace.defaultPrevented,'Space resumes playback');await wait(140);
+      check(label()==='暂停'&&time()>spacePaused+20,'resumed playback advances from paused time');
+      press();check(label()==='播放','Space can pause resumed playback');
+      const resumed=time();press();await wait(100);const beforeViewSwitch=time();
+      check(label()==='暂停'&&beforeViewSwitch>resumed+20,'playback runs before changing editor');
+      $('sf-view-skeleton').click();const switchedAt=time();await wait(150);
+      check(label()==='播放'&&Math.abs(time()-switchedAt)<1,'switching to skeleton pauses the timeline');
+      $('sf-view-timeline').click();await wait(60);
+      check(label()==='播放'&&Math.abs(time()-switchedAt)<1,'returning to timeline keeps the paused playhead');
+      const saveStateBeforeSpeed=$('sf-save-state').textContent;
+      document.querySelector('[data-playback-speed="0.25"]').click();await wait(60);
+      check(document.querySelector('[data-playback-speed="0.25"]').getAttribute('aria-pressed')==='true','0.25x preview speed button activates');
+      check($('sf-save-state').textContent===saveStateBeforeSpeed,'changing preview speed does not mark the action dirty');
+      const slowStart=time();$('sf-play').click();await wait(240);$('sf-play').click();
+      const slowAdvance=time()-slowStart;
+      check(slowAdvance>15&&slowAdvance<130,'0.25x preview speed slows editor demo playback');
+      document.querySelector('[data-playback-speed="1"]').click();await wait(40);
+      return {buttonPlaying,buttonPaused,spacePlaying,spacePaused,resumed,beforeViewSwitch,switchedAt,slowAdvance};
+    })()`);
+    const persistedAfterSpeed=await storage.load();
+    assert.equal(persistedAfterSpeed.library.timeline.playback.speed,1,'editor preview speed does not persist into timeline.playback.speed');
+    assert.equal(persistedAfterSpeed.library.timelineActions[0].timeline.playback.speed,1,'editor preview speed does not mutate saved action speed');
+    await win.webContents.executeJavaScript(`document.getElementById('sf-play').focus()`);
+    win.webContents.focus();
+    win.webContents.sendInputEvent({type:'keyDown',keyCode:'Space'});
+    win.webContents.sendInputEvent({type:'keyUp',keyCode:'Space'});
+    const focused=await win.webContents.executeJavaScript(`(async()=>{await new Promise(resolve=>setTimeout(resolve,140));return {label:document.getElementById('sf-play').getAttribute('aria-label'),time:Number(document.getElementById('sf-time').value),focused:document.activeElement?.id};})()`);
+    assert.equal(focused.focused,'sf-play','play button is focused for native Space input');
+    assert.equal(focused.label,'暂停','focused play button receives one Space toggle');
+    assert.ok(focused.time>result.switchedAt+20,'focused button Space advances playhead');
+    win.webContents.sendInputEvent({type:'keyDown',keyCode:'Space'});
+    win.webContents.sendInputEvent({type:'keyUp',keyCode:'Space'});
+    const focusedPause=await win.webContents.executeJavaScript(`(async()=>{const time=Number(document.getElementById('sf-time').value);await new Promise(resolve=>setTimeout(resolve,140));return {label:document.getElementById('sf-play').getAttribute('aria-label'),time,after:Number(document.getElementById('sf-time').value)};})()`);
+    assert.equal(focusedPause.label,'播放','second focused button Space pauses');
+    assert.ok(Math.abs(focusedPause.after-focusedPause.time)<1,'focused button pause keeps playhead still');
+    assert.deepEqual(errors,[]);
+    console.log(JSON.stringify({passed:true,result,focused,focusedPause}));
+    await fs.rm(directory,{recursive:true,force:true});win.destroy();app.exit(0);
+  }catch(error){console.error(error);if(win)await fs.writeFile('/tmp/mud-paperdoll2-playback-failure.png',(await win.webContents.capturePage()).toPNG()).catch(()=>{});if(directory)await fs.rm(directory,{recursive:true,force:true}).catch(()=>{});app.exit(1);}
+});

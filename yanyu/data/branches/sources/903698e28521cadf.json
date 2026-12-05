@@ -1,1 +1,0 @@
-{"source":"src/app/story/branchTrigger/qc.lua","key":"903698e28521cadf","raw":{"1":{"cond":{"conds":{"1":{"json":"GetBranchStep('hz_FuYicang')==-1 and GetP(2211)>=1","type":47},"2":{"level":65,"person":101,"type":4}},"type":20},"id":"qc_hzstone"}},"sections":[]}

@@ -1,0 +1,265 @@
+#jiuzhou-map-atlas .archive-manager-button {
+  min-width: 76px;
+  padding: 5px 10px;
+  color: var(--viz-series-1);
+  border-color: color-mix(in srgb, var(--viz-series-1) 70%, var(--border));
+  background: color-mix(in srgb, var(--viz-series-1) 12%, var(--background));
+}
+
+#jiuzhou-map-atlas .archive-manager-button:hover {
+  background: color-mix(in srgb, var(--viz-series-1) 22%, var(--background));
+}
+
+#jiuzhou-map-atlas #archive-manager-dialog {
+  width: min(820px, calc(100vw - 40px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border-radius: 8px;
+}
+
+#jiuzhou-map-atlas .archive-manager-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  max-height: calc(100vh - 88px);
+}
+
+#jiuzhou-map-atlas .archive-manager-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#jiuzhou-map-atlas .archive-manager-head h3 {
+  margin: 0;
+}
+
+#jiuzhou-map-atlas .archive-manager-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+#jiuzhou-map-atlas .archive-manager-tab {
+  padding: 5px 12px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+#jiuzhou-map-atlas .archive-manager-tab.active {
+  border-color: var(--viz-series-1);
+  background: color-mix(in srgb, var(--viz-series-1) 18%, var(--background));
+  color: var(--viz-series-1);
+  font-weight: 600;
+}
+
+#jiuzhou-map-atlas .archive-manager-rules {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--viz-series-1);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--background) 75%, var(--card));
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+#jiuzhou-map-atlas .archive-manager-rules strong {
+  color: var(--foreground);
+}
+
+#jiuzhou-map-atlas .archive-manager-rules ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+#jiuzhou-map-atlas .archive-manager-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 12px;
+}
+
+#jiuzhou-map-atlas .archive-manager-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--muted-foreground);
+}
+
+#jiuzhou-map-atlas .archive-manager-summary-meta strong {
+  color: var(--foreground);
+}
+
+#jiuzhou-map-atlas .archive-manager-status {
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--viz-series-2);
+}
+
+#jiuzhou-map-atlas .archive-manager-status.error {
+  color: var(--destructive);
+}
+
+#jiuzhou-map-atlas .archive-manager-table-wrap {
+  flex: 1;
+  min-height: 180px;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--background) 85%, var(--card));
+}
+
+#jiuzhou-map-atlas .archive-manager-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#jiuzhou-map-atlas .archive-manager-table th,
+#jiuzhou-map-atlas .archive-manager-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+#jiuzhou-map-atlas .archive-manager-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .archive-manager-table tbody tr:hover {
+  background: color-mix(in srgb, var(--viz-series-1) 7%, transparent);
+}
+
+#jiuzhou-map-atlas .archive-file-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  word-break: break-all;
+}
+
+#jiuzhou-map-atlas .archive-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .archive-badge.today {
+  border-color: color-mix(in srgb, var(--viz-series-1) 60%, var(--border));
+  color: var(--viz-series-1);
+}
+
+#jiuzhou-map-atlas .archive-badge.migration {
+  border-color: color-mix(in srgb, var(--viz-series-2) 60%, var(--border));
+  color: var(--viz-series-2);
+}
+
+#jiuzhou-map-atlas .archive-size {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+#jiuzhou-map-atlas .archive-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+#jiuzhou-map-atlas .archive-row-delete {
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--destructive);
+  border-color: color-mix(in srgb, var(--destructive) 55%, var(--border));
+}
+
+#jiuzhou-map-atlas .archive-row-delete:hover {
+  background: color-mix(in srgb, var(--destructive) 14%, var(--background));
+}
+
+#jiuzhou-map-atlas .archive-manager-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+#jiuzhou-map-atlas .archive-manager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#jiuzhou-map-atlas .archive-manager-actions-left,
+#jiuzhou-map-atlas .archive-manager-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#jiuzhou-map-atlas .archive-manager-actions button.danger,
+#jiuzhou-map-atlas #archive-delete-confirm-dialog button.danger {
+  color: #fff;
+  background: var(--destructive);
+  border-color: var(--destructive);
+}
+
+#jiuzhou-map-atlas .archive-manager-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#jiuzhou-map-atlas #archive-delete-confirm-dialog {
+  width: min(460px, calc(100vw - 40px));
+  padding: 0;
+  border-radius: 8px;
+}
+
+#jiuzhou-map-atlas .archive-confirm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+#jiuzhou-map-atlas .archive-confirm-form h4 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--destructive);
+}
+
+#jiuzhou-map-atlas .archive-confirm-list {
+  margin: 0;
+  padding: 8px 12px 8px 24px;
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+#jiuzhou-map-atlas .archive-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

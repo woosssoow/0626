@@ -1,1 +1,0 @@
-window.YANYU_BRANCH_SOURCES["f86df70ac048cd9f"]={"source":"src/app/story/branchTrigger/home_indoor.lua","key":"f86df70ac048cd9f","raw":{"1":{"cond":{"level":40,"person":101,"type":4},"id":"home_window_js"}},"sections":[]};

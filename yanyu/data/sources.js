@@ -1,1 +1,0 @@
-window.YANYU_SOURCES={};

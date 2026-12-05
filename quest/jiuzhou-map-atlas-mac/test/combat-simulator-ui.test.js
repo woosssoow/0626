@@ -10,6 +10,10 @@ const effects = fs.readFileSync(path.join(assets, 'combat-effects.js'), 'utf8');
 const presets = fs.readFileSync(path.join(assets, 'combat-effect-presets.js'), 'utf8');
 const cinematics = fs.readFileSync(path.join(assets, 'combat-effect-cinematics.js'), 'utf8');
 const martialEffects = fs.readFileSync(path.join(assets, 'combat-martial-effects.js'), 'utf8');
+const formulaSimulator = fs.readFileSync(path.join(assets, 'formula-simulator.js'), 'utf8');
+const formulaStyles = fs.readFileSync(path.join(assets, 'formula-simulator.css'), 'utf8');
+const itemSimulator = fs.readFileSync(path.join(assets, 'item-simulator.js'), 'utf8');
+const itemStyles = fs.readFileSync(path.join(assets, 'item-simulator.css'), 'utf8');
 const html = fs.readFileSync(path.join(assets, 'jiuzhou-map-atlas.html'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
 
@@ -50,9 +54,8 @@ function martialFunctionSource(name) {
 }
 
 test('单位编辑子项初次全部收起，并在本次会话中跨单位保持手动展开状态', () => {
-  ['identity', 'resources', 'derived-stats', 'modifiers', 'actions']
+  ['identity', 'resources', 'equipment', 'basic-attack', 'derived-stats', 'modifiers', 'actions']
     .forEach(section => assert.match(simulator, new RegExp(`data-editor-section="${section}"`)));
-  assert.match(simulator, /data-editor-section="\$\{handName === 'mainHand' \? 'main-hand' : 'off-hand'\}"/);
   assert.match(simulator, /data-editor-section="action-slot:\$\{index\}"/);
 
   assert.match(simulator, /editorOpenSections:\s*new Set\(\)/);
@@ -66,11 +69,84 @@ test('单位编辑子项初次全部收起，并在本次会话中跨单位保�
   assert.doesNotMatch(simulator, /state\.editorOpenSections\s*=|state\.editorOpenSections\.clear\s*\(/);
 });
 
+test('公式与参数页面按计算链展示公式并随安装包携带资源', () => {
+  assert.match(html, /data-app-page="formulas"/);
+  assert.match(html, /id="formula-simulation-page"/);
+  assert.match(html, /formula-simulator\.js/);
+  assert.match(formulaSimulator, /id:'hit',label:'命中'/);
+  assert.doesNotMatch(formulaSimulator, /id:'hit',name:'命中 \/ 闪避'/);
+  assert.match(formulaSimulator, /我方命中/);
+  assert.match(formulaSimulator, /敌方闪避/);
+  assert.match(formulaSimulator, /formula-term/);
+  assert.match(formulaSimulator, /PIPELINE_STEPS/);
+  assert.match(formulaSimulator, /data-formula-pipeline-step/);
+  assert.match(formulaSimulator, /完整流程自动演示，每秒推进一步/);
+  assert.match(formulaSimulator, /data-formula-action="toggle-pipeline"/);
+  assert.match(formulaSimulator, /formula-pipeline-connector/);
+  assert.match(formulaSimulator, /--pipeline-delay:\$\{index\}s/);
+  assert.match(formulaStyles, /formula-pipeline-connector::after/);
+  assert.match(formulaStyles, /formula-pipeline-border-sweep/);
+  assert.match(formulaSimulator, /formula-pipeline-step-glint/);
+  assert.match(formulaStyles, /formula-pipeline-vertical-sweep/);
+  assert.match(formulaStyles, /animation-delay:var\(--pipeline-delay\)/);
+  assert.doesNotMatch(formulaStyles, /animation-delay:calc\(var\(--pipeline-index\) \* -1s\)/);
+  assert.doesNotMatch(formulaSimulator, /id:'checks',name:'命中与防御判定'/);
+  assert.match(formulaSimulator, /id:'crit',label:'会心',status:'suggested',formula:/);
+  assert.match(formulaSimulator, /id:'parry',label:'招架',status:'suggested',formula:/);
+  assert.match(formulaSimulator, /ATTRIBUTE_SECTIONS/);
+  assert.match(formulaSimulator, /一、原生输入/);
+  assert.match(formulaSimulator, /formula-attribute-section-link/);
+  assert.match(formulaSimulator, /formula-attribute-lane-\$\{section\.id\}/);
+  assert.match(formulaSimulator, /formula-compact-overview/);
+  assert.match(formulaSimulator, /nodeButton\(item,'formula-index-node'\)/);
+  assert.doesNotMatch(formulaSimulator, /formula-arrow/);
+  assert.doesNotMatch(formulaSimulator, /formula-attribute-lane-head"><strong/);
+  assert.match(formulaSimulator, /当前套路/);
+  assert.match(formulaSimulator, /外功攻击/);
+  assert.match(formulaSimulator, /growthChartMarkup/);
+  assert.match(formulaSimulator, /LEVEL_EXPERIENCE/);
+  assert.match(formulaSimulator, /\[40,206020,18480\]/);
+  assert.match(formulaSimulator, /\[100,15172170,null\]/);
+  assert.match(formulaSimulator, /EXPERIENCE_ANCHORS/);
+  assert.match(formulaSimulator, /levelExperienceRows/);
+  assert.match(formulaSimulator, /升级经验公式与参数/);
+  assert.match(formulaSimulator, /experienceLevelFactor/);
+  assert.match(formulaSimulator, /experienceBase/);
+  assert.match(formulaSimulator, /formula-params-inline/);
+  assert.doesNotMatch(formulaSimulator, /<aside class="formula-params">/);
+  assert.match(formulaSimulator, /item\.status==='locked'\?'':/);
+  assert.match(formulaSimulator, /升到下一级经验/);
+  assert.match(formulaSimulator, /达到本级累计经验/);
+  assert.match(formulaSimulator, /data-growth-level/);
+  assert.match(formulaSimulator, /1–100 级成长曲线/);
+  assert.match(formulaSimulator, /升级经验曲线/);
+  assert.match(formulaSimulator, /formula-growth-xp-svg/);
+  assert.match(formulaSimulator, /label:'会心'/);
+  assert.match(formulaSimulator, /敌方御心/);
+  assert.match(formulaSimulator, /伤害结算顺序/);
+  assert.match(formulaSimulator, /保存后会同步到战斗模拟方案/);
+  assert.match(formulaStyles, /formula-flow-wrap/);
+  assert.match(formulaStyles, /formula-attribute-overview/);
+  assert.match(formulaStyles, /formula-growth-chart/);
+  assert.match(formulaStyles, /formula-growth-xp-svg/);
+  assert.match(formulaStyles, /formula-growth-experience-params/);
+  assert.match(formulaStyles, /grid-template-columns:repeat\(5,minmax\(140px,1fr\)\)/);
+  assert.match(formulaStyles, /formula-groups[^\{]*\{[^}]*overflow-x:auto/);
+  assert.match(formulaStyles, /formula-groups > \.formula-group\s*\{[^}]*margin:0/);
+  assert.match(formulaStyles, /formula-attribute-section-link/);
+  assert.match(formulaStyles, /grid-template-columns:145px minmax\(0,1fr\)/);
+  assert.match(formulaStyles, /formula-compact-cards/);
+  assert.match(formulaStyles, /formula-index-node/);
+  const resources = packageJson.build.extraResources.map(item => item.from);
+  assert.ok(resources.includes('assets/formula-simulator.js'));
+  assert.ok(resources.includes('assets/formula-simulator.css'));
+});
+
 test('战斗动效使用独立版本化 SDK、注册表与受管生命周期', () => {
   assert.match(effects, /const API_VERSION = '1\.0'/);
   assert.match(effects, /function registerCombatEffect\(definition\)/);
   assert.match(effects, /function createRuntime\(adapter, options = \{\}\)/);
-  assert.match(effects, /function createScope\(adapter\)/);
+  assert.match(effects, /function createScope\(adapter, initialSpeed = 1, initiallyPaused = false\)/);
   assert.match(effects, /frameCallbacks = new Set\(\)/);
   assert.match(effects, /cleanups\.splice\(0\)\.reverse\(\)\.forEach/);
   assert.match(effects, /adapter\.clearEffectSurfaces\?\.\(\)/);
@@ -190,7 +266,7 @@ test('十种动效以独立插件注册并允许每种方案自行选择能力',
   assert.doesNotMatch(cinematics, /cinematic-cut|qi-field-resonance/);
 });
 
-test('主模拟器只发送语义事件，主副手同目标也保持两次独立动效', () => {
+test('主模拟器按每次伤害发送语义事件，由动效系统呈现结果', () => {
   const damage = functionSource('presentDamageEvent');
   assert.match(damage, /kind: 'attack'/);
   assert.match(damage, /hand,/);
@@ -204,7 +280,6 @@ test('主模拟器只发送语义事件，主副手同目标也保持两次独�
   assert.match(routing, /event\.type === 'damage'[\s\S]*event\.source === 'skill'[\s\S]*else presentDamageEvent\(event\)/);
   assert.match(routing, /\['heal', 'shield'\]\.includes\(event\.type\)[\s\S]*queueMartialOutcome\(event\)[\s\S]*presentCombatResult\(event\)/);
   assert.match(simulator, /previousLockedTargetId[\s\S]{0,2600}kind: 'lock'[\s\S]{0,180}requiresResult: false/);
-  assert.match(presets, /event\.hand === 'main'[\s\S]*event\.hand === 'off'/);
 });
 
 test('顶部方案切换器来自注册表并把全局偏好与战斗方案存档分离', () => {
@@ -245,8 +320,12 @@ test('十种方案都有清晰而互不相同的视觉语汇', () => {
   assert.match(styles, /\.skill-story-banner/);
   assert.doesNotMatch(cinematics, /curveGeometry|combat-effect-line|combat-effect-brush/);
   assert.doesNotMatch(styles, /cinematic-cut|qi-field-(?:ambient|source|target)/);
-  ['fist', 'blade', 'sword', 'staff', 'whip', 'dart']
+  ['fist', 'blade', 'sword', 'staff', 'spear', 'whip', 'dart']
     .forEach(weapon => assert.match(presets, new RegExp(weapon + ": 'M ")));
+  assert.match(functionSource('initializeEffectRuntime'), /spear:\s*'M -9 -1\.2/);
+  assert.match(cinematics, /spear:\s*'M -27 6/);
+  assert.match(itemSimulator, /spear:'枪'/);
+  assert.match(itemSimulator, /\['staff', 'spear'\]\.includes\(preset\.weaponType\)/);
 });
 
 test('伤害浮字逐条散开显示并由插件结果时机统一触发', () => {
@@ -288,7 +367,7 @@ test('气血条用白色承伤残影和绿色治疗预览分别延迟追赶红�
   assert.match(hpMeter, /setProperty\('--hp-current-ratio',\s*ratio\)/);
   assert.match(hpMeter, /setProperty\('--hp-trail-ratio',\s*ratio\)/);
   assert.doesNotMatch(hpMeter, /createElement|\.innerHTML\s*=|replaceChildren\s*\(/);
-  assert.match(functionSource('paintUnitCard'), /const visibleHp = presentedHp\(unit\)[\s\S]*setHpMeter\(card\.querySelector\('\[data-meter="hp"\]'\),\s*visibleHp,\s*unit\.config\.maxHp\)/);
+  assert.match(functionSource('paintUnitCard'), /const visibleHp = presentedHp\(unit\)[\s\S]*setHpMeter\(card\.querySelector\('\[data-meter="hp"\]'\),\s*visibleHp,\s*(?:unit\.config\.maxHp|maxHp)\)/);
   assert.match(functionSource('stageMartialHp'), /martialHpPresentation[\s\S]*pending:\s*new Map\(\)[\s\S]*entry\.pending\.set\(event\.id, delta\)/);
   assert.match(functionSource('commitMartialHp'), /entry\.pending\.delete\(event\.id\)[\s\S]*paintUnitCard\(target, card\)/);
   assert.match(functionSource('stageMartialHp'), /lifeState:[\s\S]*stateText:[\s\S]*pending:\s*new Map\(\)/);
@@ -309,12 +388,28 @@ test('气血条用白色承伤残影和绿色治疗预览分别延迟追赶红�
   assert.match(bindings, /addEventListener\('transitionend',[\s\S]*matches\('\.combat-hp-trail'\)[\s\S]*classList\.remove\('hp-trail-moving'\)[\s\S]*matches\('\.combat-hp-current'\)[\s\S]*classList\.remove\('hp-healing', 'hp-heal-moving'\)/);
 });
 
-test('主副手攻速条保留独立进度，但统一使用银色', () => {
+test('所有单位只显示一根银色行动条，副武器没有独立进度', () => {
   assert.match(styles, /--combat-silver:\s*#cbd5e1;/);
   assert.match(styles, /\.combat-meter\.attack > i\s*\{\s*background:\s*var\(--combat-silver\);\s*\}/);
   assert.doesNotMatch(styles, /\.combat-meter\.attack\.(?:main|off)\s*>\s*i\s*\{[^}]*background\s*:/s);
-  assert.match(simulator, /attackTimer\('main',\s*'主',\s*runtime\.mainProgress\)/);
-  assert.match(simulator, /attackTimer\('off',\s*'副',\s*runtime\.offProgress\)/);
+  const card = functionSource('unitCard');
+  assert.match(card, /actionTimer\(runtime\.mainProgress\)/);
+  assert.match(card, /data-action-progress="\$\{percent\}"/);
+  assert.doesNotMatch(card, /combat-attack-label|combat-attack-target/);
+  assert.doesNotMatch(card, /runtime\.offProgress|combat-attack-timer-placeholder/);
+  assert.match(functionSource('paintUnitCard'), /paintActionProgress\(unit, card\)/);
+  assert.match(functionSource('paintActionProgress'), /timer\.title = `行动进度 \$\{percent\}%`/);
+});
+
+test('副武器接替普攻时，手机预演和正式命中特效使用实际攻击武器', () => {
+  const preview = functionSource('previewClientBasicAttack');
+  assert.match(preview, /state\.engine\.primaryBasicHand\(actor\)/);
+  assert.match(preview, /kind: 'attack', type: 'damage', hand: slot/);
+  assert.doesNotMatch(preview, /actor\.config\.mainHand|hand: 'main'/);
+  const damage = functionSource('presentDamageEvent');
+  assert.match(damage, /const hand = event\.hand \|\| traceHand\(event\.source\)/);
+  assert.match(damage, /\.\.\.event,[\s\S]*\n\s*hand,/);
+  assert.match(simulator, /\['main', 'off', 'fist'\]\.includes\(event\.hand\)/);
 });
 
 test('实时统计按单项查看本局累计值，并让敌我两侧独立排序显示占比', () => {
@@ -362,14 +457,14 @@ test('公式参数弹窗以直观调试为默认并保留完整公式与全部�
   [
     '统一符号与基础比值', '命中与闪避', '会心与御心', '招架', '等级伤害倍率',
     '外功、内功与防御模块', '完整直接伤害流水线', '随机浮动', '距离、破阵与保护层',
-    '普攻间隔与双持', '治疗、护盾与主手回内', '模拟边界与档案差异'
+    '行动间隔与双持', '治疗、护盾与主手回内', '模拟边界与档案差异'
   ].forEach(title => assert.match(reference, new RegExp(title)));
   assert.match(reference, /H₀ = R\(攻击者命中, 目标闪避\)/);
   assert.match(reference, /C₀ = R\(攻击者会心, 目标御心\)/);
   assert.match(reference, /P₀ = R\(目标招架, 攻击者命中\)/);
   assert.match(reference, /护盾吸收 = min\(目标当前护盾/);
   assert.match(reference, /气血伤害 = max\(0, 护盾前最终伤害/);
-  assert.match(reference, /实际间隔 = clamp\(武器基础间隔/);
+  assert.match(reference, /行动间隔 = clamp\(当前普攻武器基础间隔/);
   assert.match(reference, /有效治疗 = 实际增加的气血/);
   assert.match(reference, /safe \? '安全钳制 \/ 连续随机' : '老案整数掷骰 \/ 不钳制'/);
 
@@ -396,7 +491,13 @@ test('公式参数弹窗以直观调试为默认并保留完整公式与全部�
   assert.match(debug, /formulaWaterfallHtml\(draft\)/);
   assert.match(debug, /formulaComparisonHtml\(current, draft\)/);
   const preview = functionSource('formulaPreview');
+  const options = functionSource('formulaActionOptions');
+  assert.match(options, /当前普攻武器/);
+  assert.doesNotMatch(options, /key: 'off'|副攻手/);
   assert.match(preview, /new BattleSimulation\(scenario/);
+  assert.match(preview, /engine\.basicAction\(attacker\)/);
+  assert.doesNotMatch(preview, /basicAction\(attacker, 'off'\)/);
+  assert.doesNotMatch(reference, /副攻手倍率|主、副攻手分别推进/);
   assert.match(preview, /engine\.calculateDamage\(/);
   assert.match(preview, /engine\.actionCanTarget\(/);
   assert.match(preview, /expectedDamage:/);
@@ -410,29 +511,24 @@ test('公式参数弹窗以直观调试为默认并保留完整公式与全部�
   assert.match(styles, /\.combat-formula-dialog\s*\{\s*width:\s*min\(1120px,\s*96vw\);/);
 });
 
-test('主副攻手无合法目标只让对应攻速条短暂抖动泛红', () => {
+test('普攻无合法目标时只让唯一行动条短暂抖动泛红', () => {
   assert.match(simulator, /event\.type === 'no_target' \|\| event\.type === 'action_failed'/);
-  assert.match(simulator, /event\.actorId && \['main', 'off'\]\.includes\(event\.hand\)/);
+  assert.match(simulator, /event\.actorId && \['main', 'off', 'fist'\]\.includes\(event\.hand\)/);
   const feedback = functionSource('presentNoTargetEvent');
-  assert.match(feedback, /data-attack-hand="\$\{event\.hand\}"/);
+  assert.match(feedback, /data-action-progress/);
   assert.match(feedback, /classList\.add\('no-target'\)/);
-  assert.match(feedback, /setTimeout\([\s\S]*classList\.remove\('no-target'\)[\s\S]*520/);
+  assert.match(feedback, /scheduleCombatPresentation\([\s\S]*classList\.remove\('no-target'\)[\s\S]*\}, 520\)/);
   assert.match(styles, /\.combat-meter\.attack\.no-target\s*\{\s*animation:\s*combat-no-target-shake\s+480ms/);
   assert.match(styles, /@keyframes combat-no-target-shake[\s\S]*translateX\(-2px\)[\s\S]*#ef4444/);
   assert.match(styles, /@keyframes combat-no-target-fill[\s\S]*background:\s*#ef4444;[\s\S]*var\(--combat-silver\)/);
 });
 
-test('副手启用开关位于标题右侧，当前资源按钮步长为100', () => {
-  const hand = functionSource('handEditor');
-  assert.match(hand, /summary class="combat-hand-summary"/);
-  assert.match(hand, /combat-summary-switch[\s\S]*data-hand-\$\{handName\}-field="enabled"[\s\S]*aria-label="启用副攻手"/);
-  assert.doesNotMatch(hand, /checkField\('启用副攻手'/);
-  assert.match(styles, /\.combat-hand-summary\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between;/s);
-
+test('当前资源按钮步长为100，旧独立武器库和主副武器重复编辑面板已移除', () => {
   const editor = functionSource('renderEditor');
   ['maxHp', 'hp', 'maxMp', 'mp', 'shield']
-    .forEach(key => assert.match(editor, new RegExp(`field\\('[^']+', '${key}',[\\s\\S]{0,130}step: 100`), `${key} 应以100为步长`));
+    .forEach(key => assert.match(editor, new RegExp(`(?:statFieldWithBonus|field)\\('[^']+', '${key}',[\\s\\S]{0,160}step: 100`), `${key} 应以100为步长`));
   assert.doesNotMatch(editor, /方案初始气血|方案初始内力|方案初始护盾|initialHp|initialMp|initialShield/);
+  assert.doesNotMatch(simulator, /combat-weapon-library-dialog|open-weapon-library|WEAPON_LIBRARY|function handEditor/);
 });
 
 test('单位数值使用左右排列的减号与加号，并按字段步长精确提交', () => {
@@ -450,54 +546,55 @@ test('单位数值使用左右排列的减号与加号，并按字段步长精�
   assert.match(functionSource('bindEvents'), /closest\('\[data-number-step\]'\)[\s\S]*stepEditorNumber\(stepButton\)/);
 });
 
-test('主副攻手通过武器库选择完整预设并显示只读非会心秒伤', () => {
-  const shell = functionSource('renderShell');
-  const hand = functionSource('handEditor');
-  assert.match(shell, /combat-weapon-library-dialog[\s\S]*秒伤由当前战斗公式实时计算，不能手工修改/);
-  assert.match(hand, /data-action="open-weapon-library" data-hand="\$\{handName\}"/);
-  assert.match(hand, /非会心DPS/);
-  assert.doesNotMatch(hand, /field\('武器', 'weaponType'/);
-  assert.match(functionSource('weaponPayload'), /presetId[\s\S]*WEAPON_HAND_FIELDS/);
-  assert.match(functionSource('applyWeaponPreset'), /updateUnit\([^;]+\[state\.weaponLibraryHand\]: weaponPayload\(preset, current\.enabled\)/);
-  assert.match(functionSource('weaponLibraryDetails'), /标准非会心秒伤[\s\S]*平均单次期望[\s\S]*每秒攻击次数[\s\S]*当前单位预估/);
-  assert.match(functionSource('weaponLibraryDetails'), /明确不计算会心[\s\S]*范围总伤害不参与排名/);
+test('当前普攻生效参数面板由13槽装备只读推导，并提供高级临时覆盖与跨页编辑入口', () => {
+  const summary = functionSource('basicAttackSummaryEditor');
+  assert.match(summary, /当前普攻\s*·/);
+  assert.match(summary, /非会心DPS/);
+  assert.match(summary, /data-action="open-equip-picker"/);
+  assert.match(summary, /data-action="edit-equipped-item"/);
+  assert.match(summary, /高级：临时覆盖普攻参数/);
+  assert.match(summary, /scope:\s*'basic-override'/);
+  assert.match(summary, /data-action="clear-basic-override"/);
+  assert.match(summary, /↺ 恢复装备原参数/);
   assert.doesNotMatch(simulator, /data-(?:weapon|library)-dps-field|name="dps"/);
-  assert.match(styles, /\.combat-weapon-picker\s*\{[^}]*display:\s*grid;/s);
-  assert.match(styles, /\.weapon-library-dps-summary\s*\{[^}]*grid-template-columns:\s*repeat\(4,/s);
 });
 
-test('新增单位按阵列位置智能匹配武器距离并轮换具体预设', () => {
-  const preset = functionSource('addUnitWeaponPreset');
+test('新增单位默认空手拳脚并自动绑定拳脚 PRO 动作，13槽支持随机武器与随机配装', () => {
   const add = functionSource('addUnit');
-  assert.match(simulator, /ADD_UNIT_WEAPON_RANGES[\s\S]*front:[\s\S]*min:\s*1,\s*max:\s*2[\s\S]*middle:[\s\S]*min:\s*3,\s*max:\s*3[\s\S]*back:[\s\S]*min:\s*4,\s*max:\s*5/);
-  assert.match(preset, /preset\.range >= profile\.min && preset\.range <= profile\.max/);
-  assert.match(preset, /Math\.floor\(Number\(index\) \|\| 0\).*candidates\.length/);
-  assert.match(add, /addUnitWeaponPreset\(position, state\.engine\.teamUnits\(team\)\.length\)/);
-  assert.match(add, /weaponType: weaponPreset\?\.weaponType/);
-  assert.match(add, /unit\.mainHand = weaponPayload\(weaponPreset, true\)/);
+  assert.match(add, /weaponType:\s*'fist'/);
+  assert.match(add, /unit\.equipped\s*=\s*\{\}/);
+  assert.match(add, /Equipment\?\.bareFistHand/);
+  assert.match(add, /buildPaperdollBindingForWeaponCategory\('fist', state\.paperdollActions, 1\)/);
+
+  const equipPanel = functionSource('renderEquipmentEditor');
+  assert.match(equipPanel, /data-action="equip-random-weapon"/);
+  assert.match(equipPanel, /data-action="equip-random-all"/);
+  assert.match(equipPanel, /data-action="open-equip-picker"/);
+  assert.match(functionSource('openEquipmentSlotPicker'), /window\.MudEquipmentPicker/);
+  assert.match(functionSource('openEquipmentSlotPicker'), /onEditInItemSim:/);
 });
 
-test('武器库分类控件位于列表上方，距离小类可折叠并用三角图标排序', () => {
-  const render = functionSource('renderWeaponLibraryDialog');
-  const items = functionSource('weaponLibraryItems');
-  assert.match(render, /data-weapon-library-mode="distance"[\s\S]*按距离/);
-  assert.match(render, /data-weapon-library-mode="dps"[\s\S]*按秒伤/);
-  assert.match(render, /weapon-library-browser[\s\S]*weapon-library-controls[\s\S]*weapon-library-list/);
-  assert.match(render, /data-weapon-library-direction="asc"[\s\S]*aria-label="升序"[\s\S]*▲/);
-  assert.match(render, /data-weapon-library-direction="desc"[\s\S]*aria-label="降序"[\s\S]*▼/);
-  assert.match(render, /data-control="weapon-library-type"/);
-  assert.doesNotMatch(render, /weapon-library-search|type="search"/);
-  assert.match(items, /weaponLibraryDirection === 'desc' \? -1 : 1/);
-  assert.match(items, /weaponLibraryMode === 'dps'[\s\S]*standard\.dps[\s\S]*preset\.range/);
-  assert.match(functionSource('weaponLibraryList'), /按标准单体非会心秒伤[\s\S]*<details class="weapon-distance-group"[\s\S]*data-weapon-library-group[\s\S]*<summary>/);
-  const bindings = functionSource('bindEvents');
-  assert.match(bindings, /weapon-library-type[\s\S]*weaponLibraryType[\s\S]*renderWeaponLibraryDialog/);
-  assert.match(bindings, /data-weapon-library-group[\s\S]*weaponLibraryCollapsedGroups/);
-  assert.match(bindings, /data-weapon-library-direction[\s\S]*weaponLibraryDirection[\s\S]*renderWeaponLibraryDialog/);
-  assert.match(bindings, /data-weapon-library-mode[\s\S]*weaponLibraryMode[\s\S]*renderWeaponLibraryDialog/);
-  assert.doesNotMatch(simulator, /weaponLibrarySearch|weapon-library-search/);
-  assert.match(styles, /\.weapon-distance-group\s*>\s*summary[\s\S]*cursor:\s*pointer/);
-  assert.match(styles, /\.weapon-distance-group:not\(\[open\]\)\s*>\s*summary::before[\s\S]*rotate\(-90deg\)/);
+test('共享双栏装备选择器随安装包打包，物品模拟提供排序、快捷兵器与槽位换装', () => {
+  const projectRoot = path.join(__dirname, '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+  const extraFiles = (pkg.build?.extraResources || []).map(item => typeof item === 'string' ? item : item.from);
+  assert.ok(extraFiles.includes('assets/equipment-picker.js'), 'package.json 必须打包 equipment-picker.js');
+  assert.ok(extraFiles.includes('assets/equipment-picker.css'), 'package.json 必须打包 equipment-picker.css');
+  assert.match(html, /equipment-picker\.css/);
+  assert.match(html, /equipment-picker\.js/);
+
+  const pickerJs = fs.readFileSync(path.join(projectRoot, 'assets/equipment-picker.js'), 'utf8');
+  assert.match(pickerJs, /window\.MudEquipmentPicker\s*=/);
+  assert.match(pickerJs, /PAGE_SIZE\s*=\s*72/);
+  assert.match(pickerJs, /换装对比/);
+  assert.match(pickerJs, /去物品模拟编辑/);
+
+  const itemSimJs = fs.readFileSync(path.join(projectRoot, 'assets/item-simulator.js'), 'utf8');
+  assert.match(itemSimJs, /item-quick-weapon-bar/);
+  assert.match(itemSimJs, /item-sort-by/);
+  assert.match(itemSimJs, /LIBRARY_PAGE_SIZE\s*=\s*80/);
+  assert.match(itemSimJs, /character-slot-swap/);
+  assert.match(itemSimJs, /window\.__mudOpenItemInEditor\s*=/);
 });
 
 test('重置本场使用固定资源基线并移除旧初始值入口', () => {
@@ -540,21 +637,29 @@ test('三栏之间提供可拖动分隔线并保持战场尺寸同步', () => {
   assert.match(styles, /content:\s*'↔ 拖动'/);
 });
 
-test('单位卡片把气血数值放入血条并只显示特殊生命状态', () => {
+test('PRO 单位头顶只显示姓名、气血、内力和行动条', () => {
   const card = functionSource('unitCard');
   assert.match(card, /class="combat-meter hp"[\s\S]*class="combat-hp-value" data-card-hp/);
-  assert.match(card, /combat-card-name" data-card-name>[\s\S]*combat-card-state" data-card-state[\s\S]*combat-card-level" data-card-level/);
-  assert.doesNotMatch(card, /combat-card-values|<span>气血<\/span>/);
-  const stateText = functionSource('unitStateText');
-  assert.match(stateText, /runtime\.state === 'standing'\) return ''/);
-  assert.match(stateText, /runtime\.state === 'downed'/);
-  assert.doesNotMatch(stateText, /shield|castTarget|lockTarget|可战斗/);
+  assert.match(card, /combat-card-name" data-card-name>[\s\S]*combat-meter hp[\s\S]*combat-meter mp/);
+  assert.match(card, /\$\{actionTimer\(runtime\.mainProgress\)\}/);
+  assert.doesNotMatch(card, /combat-card-state|combat-card-level|combat-client-statuses|combat-card-values|<span>气血<\/span>/);
   assert.match(styles, /\.combat-meter\.hp\s*\{\s*height:\s*13px;/);
   assert.match(styles, /\.combat-hp-value\s*\{[^}]*position:\s*absolute;[^}]*place-items:\s*center;[^}]*color:\s*#fff;/s);
-  assert.match(styles, /\.combat-card-state\s*\{[^}]*font-size:\s*8px;/s);
-  assert.match(styles, /\.combat-unit-card\.downed\s*\{[^}]*filter:\s*brightness\(\.55\)\s+saturate\(\.46\);/s);
-  assert.match(styles, /\.combat-unit-card\.dead\s*\{[^}]*filter:\s*brightness\(\.38\)\s+grayscale\(1\);/s);
+  assert.match(styles, /\.combat-paperdoll-ready \.combat-hp-value\s*\{\s*display:\s*none;/);
+  assert.match(card, /const defeated = runtime\.state === 'downed' \|\| runtime\.state === 'dead'/);
+  assert.match(card, /defeated \? ' combat-defeated' : ''/);
+  assert.match(functionSource('paintUnitCard'), /card\.classList\.toggle\('combat-defeated', unit\.runtime\.state === 'downed' \|\| unit\.runtime\.state === 'dead'\)/);
+  assert.match(styles, /\.combat-unit-card\.combat-defeated \.combat-card-hud > \*\s*\{[^}]*filter:\s*grayscale\(1\);[^}]*opacity:\s*\.14;/s);
   assert.match(styles, /\.combat-unit-card\.escaped\s*\{[^}]*filter:\s*brightness\(\.52\)\s+saturate\(\.25\);/s);
+});
+
+test('倒地目标新增濒死打击时才触发纸娃娃全身红闪', () => {
+  const events = functionSource('attachEngine');
+  const flash = functionSource('flashPaperdollDyingHit');
+  assert.match(events, /event\.type === 'damage' && event\.dyingHit\)\s*\{\s*flashPaperdollDyingHit\(event\.targetId\)/);
+  assert.match(flash, /\.paperdoll-battle-actor\[data-paperdoll-unit\]/);
+  assert.match(flash, /classList\.add\('dying-hit-flash'\)/);
+  assert.match(flash, /animationName === 'paperdoll-dying-hit-flash'[\s\S]*classList\.remove\('dying-hit-flash'\)/);
 });
 
 test('九宫格空位默认弱化，仅在悬停、键盘聚焦或拖入时增强', () => {
@@ -574,7 +679,7 @@ test('九宫格右键菜单按空位和单位状态显示对应操作', () => {
   assert.match(openMenu, /window\.innerHeight - bounds\.height - 8/);
 
   const restore = functionSource('restoreUnitHp');
-  assert.match(restore, /setRuntime\(unitId,\s*\{state:\s*'standing',\s*hp:\s*unit\.config\.maxHp,\s*dyingHits:\s*0\}\)/);
+  assert.match(restore, /setRuntime\(unitId,\s*\{state:\s*'standing',\s*hp:\s*(?:unit\.config\.maxHp|unitMaxHp\(unit\)),\s*dyingHits:\s*0\}\)/);
   assert.match(restore, /render\(\{liveOnly:\s*true\}\)/);
   assert.match(restore, /spawnCombatFloat\(unitId, 'heal', restored/);
   assert.match(functionSource('bindEvents'), /addEventListener\('contextmenu',\s*openGridContextMenu\)/);
@@ -611,9 +716,11 @@ test('单步到伤害事件只做战场增量刷新，不会在绘制前清空�
   assert.doesNotMatch(stepBattle, /(?:^|[^\w])render\(\s*\)/);
 });
 
-test('手机客户端预览固定为 390×844、完整九宫格与十六个稳定技能位', () => {
+test('手机客户端维持 390×844 竖屏和十六个技能位，九宫格改为左右镜像', () => {
   const shell = functionSource('renderShell');
-  assert.match(simulator, /const CLIENT_UI_SPEC_VERSION = '3\.6'/);
+  const battle = functionSource('renderBattlefield');
+  const grid = functionSource('gridForTeam');
+  assert.match(simulator, /const CLIENT_UI_SPEC_VERSION = '3\.19'/);
   assert.match(simulator, /const CLIENT_VIEWPORT = Object\.freeze\(\{id: '390x844', width: 390, height: 844/);
   assert.doesNotMatch(simulator, /360x800|430x932/);
   assert.match(shell, /data-action="toggle-client-preview"/);
@@ -628,20 +735,22 @@ test('手机客户端预览固定为 390×844、完整九宫格与十六个稳�
   assert.match(dock, /combat-client-action-grid/);
   assert.doesNotMatch(dock, /combat-client-command-head|client-preview-basic|当前操作者|当前目标|战斗预览/);
   assert.match(styles, /\.client-preview-active \.combat-layout\s*\{[^}]*width:\s*var\(--client-preview-width\);[^}]*height:\s*var\(--client-preview-height\);/s);
-  assert.match(styles, /\.client-preview-active \.combat-arena-panel\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*4fr\) minmax\(0,\s*1fr\);/s);
-  assert.match(styles, /\.client-preview-active \.combat-battlefield-content\s*\{[^}]*grid-template-rows:\s*max-content minmax\(0,\s*1fr\) max-content;/s);
-  assert.match(styles, /\.client-preview-active \.combat-battlefield-content > \.combat-team-zone:first-child\s*\{[^}]*align-self:\s*start;/s);
-  assert.match(styles, /\.client-preview-active \.combat-battlefield-content > \.combat-team-zone:last-child\s*\{[^}]*align-self:\s*end;/s);
+  assert.match(styles, /\.client-preview-active \.combat-arena-panel\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*3fr\) minmax\(0,\s*1fr\) minmax\(0,\s*1fr\);/s);
+  assert.ok(battle.indexOf("gridForTeam('ally')") < battle.indexOf("gridForTeam('enemy')"));
+  assert.match(battle, /我方前阵 →　交战方向　← 敌方前阵/);
+  assert.match(grid, /class="combat-team-zone" data-team="\$\{team\}"/);
+  assert.match(grid, /formationDisplayPositions\(team\)/);
+  assert.match(styles, /\.combat-battlefield-content\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) 52px minmax\(0,\s*1fr\);/s);
+  assert.match(styles, /\.client-preview-active \.combat-battlefield-content\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) 48px minmax\(0,\s*1fr\);/s);
   assert.match(styles, /\.client-preview-active \.combat-battlefield\s*\{[^}]*background:\s*#000;/s);
   assert.doesNotMatch(styles, /\.client-preview-active \.combat-battlefield\s*\{[^}]*linear-gradient\(to bottom/s);
   assert.match(styles, /\.client-preview-active \.combat-slot\.empty\s*\{[^}]*--formation-corner:\s*rgb\(255 255 255 \/ 9%\);[^}]*border-color:\s*transparent;[^}]*linear-gradient\(var\(--formation-corner\)/s);
   assert.match(styles, /\.client-preview-active \.combat-slot:not\(\.empty\)\s*\{[^}]*border-color:\s*transparent;[^}]*background:\s*transparent;/s);
   assert.match(styles, /\.client-preview-active \.combat-facing-client\s*\{\s*display:\s*none;/s);
   assert.match(styles, /\.client-preview-active \.combat-scoreboard\s*\{\s*display:\s*none;/);
-  assert.match(styles, /\.client-preview-active \.combat-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(styles, /\.client-preview-active \.combat-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);[^}]*grid-template-rows:\s*repeat\(3,/s);
   assert.match(styles, /\.combat-slot:not\(\.empty\)::after\s*\{[^}]*radial-gradient\(ellipse,[^}]*filter:\s*blur\(2px\);/s);
-  assert.match(styles, /\.combat-battlefield-content > \.combat-team-zone:first-child \.combat-grid\s*\{[^}]*transform:\s*perspective\(520px\) rotateX\(var\(--client-enemy-perspective-angle, 8deg\)\);[^}]*transform-origin:\s*center center;/s);
-  assert.match(styles, /\.combat-battlefield-content > \.combat-team-zone:last-child \.combat-grid\s*\{[^}]*transform:\s*perspective\(520px\) rotateX\(var\(--client-ally-perspective-angle, -10deg\)\);[^}]*transform-origin:\s*center center;/s);
+  assert.doesNotMatch(styles, /--client-(?:enemy|ally)-perspective-angle|perspective\(520px\)/);
   assert.match(styles, /\.combat-slot\[data-team="enemy"\]\[data-slot\^="back_"\]\s*\{\s*opacity:\s*\.86;\s*\}/s);
   assert.match(styles, /\.combat-slot\[data-team="enemy"\]\[data-slot\^="middle_"\]\s*\{\s*opacity:\s*\.94;\s*\}/s);
   assert.match(styles, /\.client-preview-active \.combat-unit-card\s*\{[^}]*border:\s*1px solid var\(--formation-card-border\);[^}]*background:\s*var\(--formation-card-background\);/s);
@@ -650,6 +759,98 @@ test('手机客户端预览固定为 390×844、完整九宫格与十六个稳�
   assert.match(styles, /\.client-preview-active \.combat-client-action-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*grid-template-rows:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(styles, /\.combat-unit-card\.client-targeted[\s\S]*outline:[\s\S]*box-shadow:/);
   assert.match(styles, /\.client-preview-active \.combat-client-preview-tools\s*\{[^}]*position:\s*fixed;[^}]*right:\s*24px;[^}]*bottom:\s*24px;/s);
+});
+
+test('手机总览条只按现有普攻进度排列，演出时保持攻击者在终点', () => {
+  const railItems = new Function(`${functionSource('clientActionRailItems')}\nreturn clientActionRailItems;`)();
+  const unit = (id, team, progress, state = 'standing') => ({
+    config: {id, name: id, team}, runtime: {mainProgress: progress, state}
+  });
+  const units = [unit('ally_a', 'ally', .2), unit('enemy_a', 'enemy', .7),
+    unit('ally_downed', 'ally', .9, 'downed'), unit('enemy_dead', 'enemy', .5, 'dead'),
+    unit('enemy_escaped', 'enemy', .6, 'escaped')];
+  const progress = items => Object.fromEntries(items.map(item => [item.id, item.percent]));
+  assert.deepEqual(progress(railItems(units, null)), {ally_a: 20, enemy_a: 70});
+  assert.deepEqual(progress(railItems(units, {source: 'skill', actorId: 'ally_a'})),
+    {ally_a: 20, enemy_a: 70}, '独立技能不能把圆点推到终点');
+  assert.deepEqual(progress(railItems(units, {source: 'basic_main', actorId: 'ally_a'})),
+    {ally_a: 100, enemy_a: 70}, '普攻演出期间攻击者显示在终点');
+  assert.equal(units[0].runtime.mainProgress, .2, '总览条不能改写引擎进度');
+  units[2].runtime.state = 'standing';
+  assert.equal(progress(railItems(units, null)).ally_downed, 90,
+    '倒地角色救回后应重新出现在总览条');
+
+  const crowded = railItems(Array.from({length: 18}, (_, index) =>
+    unit(`unit_${index}`, index < 9 ? 'ally' : 'enemy', 0)), null);
+  assert.equal(crowded.length, 18);
+  assert.ok(crowded.every(item => item.ratio === 0),
+    '相同进度的圆点保留同一水平位置，不再人为散开');
+  assert.ok(crowded.every(item => !('offsetX' in item) && !('offsetY' in item)),
+    '同队重叠应直接显示，不再生成错位坐标');
+
+  assert.match(functionSource('renderShell'), /combat-client-action-rail[\s\S]*data-role="client-action-track"/);
+  assert.match(functionSource('paintClientActionRail'), /state\.engine\.units[\s\S]*state\.engine\.getPresentation\(\)/);
+  assert.match(styles, /\.combat-client-action-rail\s*\{\s*display:\s*none;/);
+  assert.match(styles, /\.client-preview-active \.combat-client-action-rail\s*\{[^}]*position:\s*absolute;[^}]*display:\s*grid;/s);
+});
+
+test('手机战斗文字按权威逐段逐目标结果显示，区分闪避、招架、护盾与有效伤害', () => {
+  const shell = functionSource('renderShell');
+  const format = new Function(`${functionSource('clientCombatLogEntry')}\nreturn clientCombatLogEntry;`)();
+  const lookup = id => ({config: {name: id === 'ally' ? '青衣剑客' : '山匪', team: id === 'ally' ? 'ally' : 'enemy'}});
+  const textOf = event => format(event, lookup)?.fragments.map(fragment => fragment.text).join('') || '';
+  const damage = {
+    type: 'damage', actorId: 'ally', targetId: 'enemy', actionName: '青锋剑',
+    segmentIndex: 1, segmentCount: 2, hit: {success: true}, parry: {success: false}, crit: {success: false},
+    damage: {hpDamage: 12.4, shieldAbsorbed: 0}
+  };
+  assert.match(textOf(damage), /青衣剑客以青锋剑（第2击）攻击山匪，命中，造成12\.4点气血伤害/);
+  assert.match(textOf({...damage, hit: {success: false}}), /攻击被闪避/);
+  assert.doesNotMatch(textOf({...damage, hit: {success: false}}), /造成12\.4/);
+  assert.match(textOf({...damage, parry: {success: true}, damage: {hpDamage: 3, shieldAbsorbed: 4}}), /命中，但遭到招架，仍造成3点气血伤害，护盾吸收4点伤害/);
+  assert.match(textOf({...damage, damage: {hpDamage: 0, shieldAbsorbed: 9}}), /命中，护盾吸收9点伤害/);
+  assert.doesNotMatch(textOf({...damage, damage: {hpDamage: 0, shieldAbsorbed: 9}}), /造成0点/);
+  assert.match(textOf({type: 'heal', actorId: 'ally', targetId: 'enemy', actionName: '回春术', effectiveAmount: 7}), /恢复7点气血/);
+  assert.match(textOf({type: 'shield', actorId: 'ally', targetId: 'enemy', actionName: '护体', effectiveAmount: 6}), /提供6点护盾/);
+  assert.match(textOf({type: 'downed', targetId: 'enemy'}), /山匪倒地了/);
+  assert.match(textOf({type: 'death', targetId: 'enemy'}), /山匪死亡了/);
+  assert.match(textOf({type: 'battle_end', winner: 'ally', message: '我方胜利'}), /我方胜利/);
+  assert.equal(format({type: 'action_start'}, lookup), null);
+  assert.ok(shell.indexOf('combat-battlefield-shell') < shell.indexOf('combat-client-battle-log'));
+  assert.ok(shell.indexOf('combat-client-battle-log') < shell.indexOf('combat-client-action-dock'));
+  assert.match(styles, /\.client-preview-active \.combat-client-battle-log\s*\{[^}]*width:\s*100%;[^}]*overflow-y:\s*auto;/s);
+  assert.match(functionSource('renderClientCombatLog'), /state\.engine\?\.events[\s\S]*nearBottom[\s\S]*anchorId/);
+  assert.match(functionSource('render'), /renderClientCombatLog\(\)/);
+  assert.match(functionSource('animationFrame'), /state\.engine\.advance\(delta \* state\.speed[^\n]*\);\s*renderClientCombatLog\(\)/);
+});
+
+test('战场场景图层使用独立控制器并在编辑后即时保存', () => {
+  const init = functionSource('init');
+  const {POSITIONS} = require(path.join(assets, 'combat-engine.js'));
+  const normalizeScene = new Function('POSITIONS', `${functionSource('normalizeCombatScene')}\nreturn normalizeCombatScene;`)(POSITIONS);
+  const scene = normalizeScene({layers: [
+    {id: 'sky', assetId: 'sky_svg', name: '天空', x: 5, scaleX: 0, fit: 'contain'},
+    {id: 'sky', assetId: 'duplicate'},
+    {id: 'bad id', assetId: 'invalid'}
+  ]});
+  assert.equal(scene.layers.length, 1);
+  assert.equal(scene.layers[0].x, 2);
+  assert.equal(scene.layers[0].scaleX, .05);
+  assert.equal(scene.layers[0].fit, 'contain');
+  assert.equal(scene.formationAnchors, undefined);
+  const anchors = Object.fromEntries(POSITIONS.map((position, index) => [position, {x: .2, y: .2 + index * .04}]));
+  anchors.front_left.x = 1;
+  assert.equal(normalizeScene({layers: [], formationAnchors: anchors}).formationAnchors.front_left.x, .48);
+  delete anchors.back_right;
+  assert.equal(normalizeScene({layers: [], formationAnchors: anchors}).formationAnchors, undefined);
+  assert.match(functionSource('normalizePlanningContainer'), /scene:\s*normalizeCombatScene\(input\.scene\)/);
+  assert.match(simulator, /planning:\s*\{schemaVersion: 1, activeScenarioId: '', scenarios: \[\], scene: \{layers: \[\]\}\}/);
+  assert.match(init, /MudCombatSceneLayers\?\.create\(/);
+  assert.match(init, /getScene:\s*\(\) => state\.planning\.scene/);
+  assert.match(init, /saveScene:\s*\(scene, persist = true\) => \{[\s\S]*state\.planning\.scene = scene;[\s\S]*if \(persist\) savePlanningNow\(false\);/);
+  assert.match(init, /sceneLayerController\?\.dispose\(\)/);
+  assert.match(functionSource('refreshFromStore'), /sceneLayerController\?\.refresh\(\)/);
+  assert.match(functionSource('setClientPreview'), /applyClientPreview\(true\);[\s\S]*sceneLayerController\?\.refresh\(\)/);
 });
 
 test('手机客户端武学自动释放总开关控制主角全部招式', () => {
@@ -681,57 +882,106 @@ test('手机客户端按钮预演只分发只读效果，不改战斗方案与�
 });
 
 test('手机客户端预览同时具备人工入口和结构化 AI 操作', () => {
-  assert.match(functionSource('init'), /window\.__mudCombatPreview\s*=\s*Object\.freeze\(\{get:\s*clientPreviewState,\s*set:\s*setClientPreview,\s*setPerspective:\s*setClientPerspective\}\)/);
+  assert.match(functionSource('init'), /window\.__mudCombatPreview\s*=\s*Object\.freeze\(\{get:\s*clientPreviewState,\s*set:\s*setClientPreview,\s*setSpeed:\s*setClientPlaybackSpeed\}\)/);
   assert.match(html, /combatPreview:window\.__mudCombatPreview\?\.get\?\.\(\)/);
   assert.match(html, /payload\.type==='setCombatPreview'/);
   assert.match(html, /payload\.viewport==='390x844'/);
   assert.doesNotMatch(html, /360x800|430x932/);
   assert.match(html, /window\.__mudCombatPreview\.set\(\{enabled:payload\.enabled,viewport:payload\.viewport\}\)/);
-  assert.match(html, /payload\.type==='setCombatPerspective'/);
-  assert.match(html, /payload\[key\]>=-100&&payload\[key\]<=100/);
-  assert.match(html, /window\.__mudCombatPreview\.setPerspective\(\{enemy:payload\.enemy,ally:payload\.ally\}\)/);
+  assert.match(html, /payload\.type==='setCombatPlaybackSpeed'/);
+  assert.match(html, /window\.__mudCombatPreview\.setSpeed\(payload\.speed\)/);
+  assert.doesNotMatch(html, /setCombatPerspective/);
 });
 
-test('手机客户端透视面板独立实时调节敌我方向与强度', () => {
+test('物品资料库筛选支持同类多选、逐项取消和图标库入口样式', () => {
+  assert.match(itemSimulator, /const WEAPON_CATEGORY_OPTIONS = \['拳套','枪','棍','鞭','暗器','剑','刀'\]/);
+  assert.match(itemSimulator, /let filters = \{text:'',quality:\[\],slot:\[\],level:\[\],weaponCategory:\[\]\}/);
+  assert.match(itemSimulator, /data-filter-option/);
+  assert.match(itemSimulator, /可多选/);
+  assert.match(itemSimulator, /hasWeaponSlotSelection/);
+  assert.match(itemSimulator, /filterValues\('weaponCategory'\)\.includes\(item\.weaponCategory\)/);
+  assert.match(itemSimulator, /weaponCategoryEditor/);
+  assert.match(itemSimulator, /data-filter-value/);
+  assert.match(itemSimulator, /取消\$\{label\}筛选/);
+  assert.match(itemStyles, /\.item-filter-menu/);
+  assert.match(itemStyles, /\.item-filter-weapon-category \{ grid-column:1 \/ -1; \}/);
+  assert.match(itemStyles, /\.item-filter-option input \{ width:auto/);
+  assert.match(itemStyles, /\.item-icon-library-button \{ background: #4aa3ff/);
+  assert.match(itemStyles, /\.item-icon-library-button[^}]*padding: 9px 14px/);
+  assert.match(itemStyles, /\.item-icon-library-dialog \{ inset: 92px 20px auto auto; width: min\(560px, calc\(100vw - 40px\)\)/);
+  assert.match(html, /<script src="pinyin-pro\.js"><\/script>/);
+  assert.match(packageJson.build.extraResources.map(item => item.from).join('|'), /assets\/pinyin-pro\.js/);
+  assert.match(itemSimulator, /function itemSearchIndex\(item\)/);
+  assert.match(itemSimulator, /pattern:'first'/);
+  assert.match(itemSimulator, /搜索名称、ID或拼音首字母/);
+  assert.match(itemSimulator, /editor-live-metrics[\s\S]*editor-head is-sticky/);
+  assert.match(itemSimulator, /editor-hero-card[\s\S]*editor-hero-icon[\s\S]*editor-hero-row1[\s\S]*editor-hero-row2/);
+  assert.match(itemSimulator, /attr-pair-grid[\s\S]*combat-mod-grid[\s\S]*combat-fields-3col[\s\S]*editor-meta-drawer/);
+  assert.match(itemStyles, /\.editor-hero-card/);
+  assert.match(itemSimulator, /QUALITY_VALUE_MULTIPLIERS = \{白:1,绿:1\.2,蓝:1\.4,紫:1\.6,金:2\}/);
+  assert.match(itemSimulator, /function qualityRange\(min,max,quality,enabledQualities\)/);
+  assert.match(itemSimulator, /equipmentMode==='random'/);
+  assert.match(itemSimulator, /data-random-quality-weight/);
+  assert.match(itemSimulator, /data-random-attr-mode/);
+  assert.match(itemSimulator, /actualOptionalChance/);
+  assert.match(itemSimulator, /当前数值范围/);
+  assert.match(itemSimulator, /最多概率词条/);
+  assert.match(itemSimulator, /function randomInstance/);
+  assert.match(itemSimulator, /function selectItemPreview\(itemId,\{force=true/);
+  assert.match(itemSimulator, /重新生成实例/);
+  assert.match(itemSimulator, /data-template-quality/);
+  assert.match(itemSimulator, /template-quality-button/);
+  assert.match(itemSimulator, /disabled'\}\s*aria-pressed/);
+  assert.match(itemSimulator, /item-row-random-badge/);
+  assert.match(itemSimulator, /dblclick/);
+  assert.match(itemSimulator, /equippedInstances/);
+  assert.match(itemSimulator, /查看模板/);
+  assert.match(itemSimulator, /item-workspace \$\{viewMode==='edit'\?'is-editing':''\}/);
+  assert.match(itemSimulator, /data-field="setId"[^>]*>.*?<\/select><\/label>/);
+  assert.match(itemSimulator, /character-slot-item/);
+  assert.match(itemSimulator, /character-slot-remove/);
+  assert.match(itemSimulator, /const isWeapon=isWeaponSlot\(item\.slot\)/);
+  assert.match(itemSimulator, /const iconObjectUrlCache = new Map\(\)/);
+  assert.match(itemSimulator, /createObjectURL/);
+  assert.match(itemSimulator, /function bindItemRowInteractions\(\)/);
+  assert.match(itemSimulator, /itemClickTimer=setTimeout\(\(\)=>selectItemPreview\(row\.dataset\.itemId\),120\)/);
+  assert.match(itemSimulator, /root\.addEventListener\('dblclick'/);
+  assert.match(itemStyles, /\.random-quality-grid/);
+  assert.match(itemStyles, /\.random-attribute-row/);
+  assert.match(itemStyles, /\.template-attribute-row/);
+  assert.match(itemStyles, /\.template-quality-buttons/);
+  assert.match(itemStyles, /\.template-quality-button/);
+  assert.match(itemStyles, /\.item-additional-group \.item-stat b \{ color:#c05cff; \}/);
+  assert.match(itemStyles, /\.item-row-random-badge/);
+  assert.match(itemStyles, /item-workspace\.is-editing/);
+  assert.match(itemStyles, /grid-template-areas: "library editor role"/);
+  assert.match(itemStyles, /grid-area:role/);
+  assert.match(itemStyles, /character-slot-remove/);
+  assert.match(html, /equippedInstances:raw\.equippedInstances/);
+});
+
+test('手机客户端使用统一战斗速度并移除透视调节', () => {
   const shell = functionSource('renderShell');
-  const apply = functionSource('applyClientPerspective');
-  const set = functionSource('setClientPerspective');
-  const renderTools = functionSource('renderClientPerspectiveTools');
   const events = functionSource('bindEvents');
   const previewState = functionSource('clientPreviewState');
-  assert.match(simulator, /const CLIENT_PERSPECTIVE_MIN = -100;/);
-  assert.match(simulator, /const CLIENT_PERSPECTIVE_MAX = 100;/);
-  assert.match(simulator, /const CLIENT_PERSPECTIVE_DEFAULTS = Object\.freeze\(\{enemy: 80, ally: -100\}\)/);
-  assert.match(shell, /data-action="toggle-client-perspective"[\s\S]*data-role="client-perspective-panel"[\s\S]*data-client-perspective="enemy"[\s\S]*data-client-perspective="ally"/);
-  assert.match(shell, /type="range" min="-100" max="100"/);
-  assert.match(shell, /type="number" min="-100" max="100"/);
-  assert.match(apply, /--client-enemy-perspective-angle[\s\S]*state\.clientPerspective\.enemy \/ 10/);
-  assert.match(apply, /--client-ally-perspective-angle[\s\S]*state\.clientPerspective\.ally \/ 10/);
-  assert.match(set, /normalizeClientPerspective\(options\[team\]/);
-  assert.match(set, /renderClientPerspectiveTools\(Boolean\(renderOptions\.preserveActiveNumber\)\)/);
-  assert.match(set, /invalidateBattlefieldGeometry\(\)[\s\S]*effectRuntime\?\.resize[\s\S]*martialRuntime\?\.resize/);
-  assert.match(renderTools, /panel\.hidden = !state\.clientPerspectiveOpen/);
-  assert.match(renderTools, /signedClientPerspective/);
-  assert.match(renderTools, /preserveActiveNumber[\s\S]*document\.activeElement === input[\s\S]*input\.type === 'number'[\s\S]*CLIENT_PERSPECTIVE_MIN[\s\S]*CLIENT_PERSPECTIVE_MAX/);
-  assert.match(renderTools, /input\.valueAsNumber = nextValue/);
-  assert.match(renderTools, /input\.setAttribute\('value', String\(nextValue\)\)/);
-  assert.match(events, /input\.matches\?\.\('\[data-client-perspective\]'\)[\s\S]*setClientPerspective\(\{\[team\]: input\.value\}, \{preserveActiveNumber: input\.type === 'number'\}\)/);
-  assert.match(events, /'toggle-client-perspective': toggleClientPerspectiveTools/);
-  assert.match(events, /'reset-client-perspective': \(\) => setClientPerspective\(CLIENT_PERSPECTIVE_DEFAULTS\)/);
-  assert.match(previewState, /perspective:\s*\{\.\.\.state\.clientPerspective\}/);
-  assert.match(styles, /\.combat-client-perspective-panel\s*\{[^}]*width:\s*264px;[^}]*display:\s*grid|\.combat-client-perspective-panel\s*\{[^}]*display:\s*grid;[^}]*width:\s*264px;/s);
-  assert.match(styles, /\.combat-client-perspective-panel input\[type="range"\]/);
-  assert.match(styles, /\.combat-client-perspective-panel input\[type="number"\]/);
+  assert.match(shell, /data-control="client-speed"/);
+  assert.doesNotMatch(shell, /client-perspective|透视调节/);
+  assert.doesNotMatch(simulator, /CLIENT_PERSPECTIVE|clientPerspective|setClientPerspective/);
+  assert.doesNotMatch(styles, /combat-client-perspective|--client-(?:enemy|ally)-perspective-angle/);
+  assert.match(events, /data-control="speed"\], \[data-control="client-speed"[\s\S]*setPlaybackSpeed\(input\.value\)/);
+  assert.match(functionSource('setPlaybackSpeed'), /state\.speed = next;[\s\S]*\[data-control="speed"\], \[data-control="client-speed"/);
+  assert.match(previewState, /speed:\s*state\.speed/);
+  assert.match(functionSource('animationFrame'), /state\.engine\.advance\(delta \* state\.speed/);
 });
 
-test('手机客户端预览保留自动普攻表现并随 6.25 安装包携带规范', () => {
+test('手机客户端预览保留自动普攻表现并随当前安装包携带规范', () => {
   assert.match(effects, /const DEFAULT_EFFECT_ID = 'impact-rhythm'/);
   const preview = functionSource('setClientPreview');
   assert.doesNotMatch(preview, /activate\('impact-rhythm'/);
   assert.doesNotMatch(preview, /clientPreviousEffectMode/);
   assert.match(functionSource('previewClientBasicAttack'), /state\.effectRuntime\?\.dispatch\(/);
-  assert.equal(packageJson.version, '6.25.0');
-  assert.match(html, /版本 6\.25/);
+  assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(html.includes('版本 ' + packageJson.version));
   assert.ok(packageJson.build.extraResources.map(item => item.from).includes('COMBAT_CLIENT_UI_SPEC.md'));
 });
 
@@ -765,7 +1015,7 @@ test('手机客户端战场右侧统计抽屉实时显示累计伤害、累计�
   assert.match(functionSource('closeClientStatsForExternalButton'), /closest\?\.\('button'\)[\s\S]*combat-client-stats-panel[\s\S]*combat-client-preview-tools[\s\S]*state\.clientStatsOpen = false/);
   assert.match(styles, /\.client-preview-active \.combat-client-stats-drawer\s*\{[^}]*right:\s*0;[^}]*bottom:\s*8px;[^}]*width:\s*74%;[^}]*transform:\s*translateX\(100%\);[^}]*transition:\s*transform 260ms/s);
   assert.match(styles, /\.client-preview-active \.combat-client-stats-drawer\.open\s*\{\s*transform:\s*translateX\(0\);/);
-  assert.match(styles, /\.client-preview-active \.combat-client-stats-handle\s*\{[^}]*left:\s*-29px;[^}]*pointer-events:\s*auto;/s);
+  assert.match(styles, /\.client-preview-active \.combat-client-stats-handle\s*\{[^}]*top:\s*80%;[^}]*left:\s*-29px;[^}]*pointer-events:\s*auto;/s);
   assert.match(styles, /\.client-preview-active \.combat-client-stats-metrics\s*\{[^}]*grid-template-columns:\s*repeat\(3,/s);
   assert.match(styles, /\.combat-client-stat-bar > i\s*\{[^}]*background:\s*#32945a;/s);
   assert.match(styles, /\.combat-client-stat-team\.enemy \.combat-client-stat-bar > i\s*\{\s*background:\s*#c94747;/);
@@ -774,7 +1024,9 @@ test('手机客户端战场右侧统计抽屉实时显示累计伤害、累计�
 test('手机客户端阵线标签只在开场短暂滑出，策划标尺不在实战画面常驻', () => {
   const attach = functionSource('attachEngine');
   const frontline = functionSource('syncClientFrontlineCue');
+  const paintCue = functionSource('paintClientFormationCue');
   const paintBreak = functionSource('paintClientFormationBreak');
+  const rowBounds = functionSource('formationRowBounds');
   const previewAction = functionSource('previewClientAction');
   assert.equal(numericConstant('CLIENT_FORMATION_INTRO_MS'), 1900);
   assert.equal(numericConstant('CLIENT_FORMATION_CUE_MS'), 1900);
@@ -782,18 +1034,26 @@ test('手机客户端阵线标签只在开场短暂滑出，策划标尺不在�
   assert.match(frontline, /已破 · \$\{FORMATION_ROW_LABELS\[current\]\}暴露/);
   assert.match(frontline, /kind: 'break'/);
   assert.match(frontline, /brokenRowIndex: previous/);
-  assert.match(paintBreak, /--formation-travel-y/);
+  assert.match(paintCue, /getBoundingClientRect\(\)\.top - lower\.getBoundingClientRect\(\)\.top/);
+  assert.match(paintCue, /--formation-entry-x/);
+  assert.match(rowBounds, /centerX:\s*\(left \+ right\) \/ 2/);
+  assert.match(paintBreak, /--formation-break-x/);
+  assert.match(paintBreak, /--formation-travel-x/);
   assert.match(paintBreak, /--formation-travel-20/);
   assert.match(simulator, /data-role="client-formation-break-layer"/);
+  assert.match(simulator, /viewBox="0 0 180 1000"/);
+  assert.match(simulator, /combat-formation-ward ward-top/);
+  assert.match(simulator, /combat-formation-ward ward-bottom/);
   assert.match(simulator, /combat-formation-crack crack-core/);
   assert.match(simulator, /combat-formation-shard shard-12/);
   assert.match(previewAction, /presentClientFormationActionCue\(actor, action, executionId, primary\.config\.id\)/);
   assert.match(styles, /\.client-preview-active\.client-formation-intro \.combat-row-labels[\s\S]*combat-client-row-intro 1900ms/);
-  assert.match(styles, /@keyframes combat-client-row-intro[\s\S]*translateX\(-28px\)/);
+  assert.match(styles, /@keyframes combat-client-row-intro[\s\S]*--formation-intro-exit/);
   assert.match(styles, /@keyframes combat-formation-crack-draw/);
   assert.match(styles, /@keyframes combat-formation-shard-flight/);
   assert.match(styles, /@keyframes combat-formation-surge/);
   assert.match(styles, /@keyframes combat-formation-line-exposed/);
+  assert.doesNotMatch(styles, /--formation-travel-y/);
   assert.doesNotMatch(styles, /combat-formation-line-collapse/);
   assert.doesNotMatch(simulator, /classList\.add\('client-line-broken'\)/);
   assert.match(styles, /\.client-preview-active \.combat-formation-cracks\s*\{[^}]*background:\s*transparent;/s);
@@ -808,17 +1068,16 @@ test('手机客户端阵线标签只在开场短暂滑出，策划标尺不在�
   assert.match(styles, /\.client-preview-active \.combat-grid-wrap\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s);
 });
 
-test('手机客户端单位卡片内部紧凑成组且目标名不挤占攻速条', () => {
-  assert.match(styles, /\.client-preview-active \.combat-unit-card\s*\{[^}]*grid-template-rows:\s*auto auto auto auto minmax\(14px, auto\);[^}]*align-content:\s*center;[^}]*gap:\s*2px;/s);
+test('手机客户端单位卡片只保留一根紧凑行动条，目标名不挤占进度', () => {
+  assert.match(styles, /\.client-preview-active \.combat-unit-card\s*\{[^}]*grid-template-rows:\s*auto auto auto auto minmax\(14px, auto\);[^}]*align-content:\s*center;[^}]*gap:\s*1px;/s);
   assert.match(styles, /\.client-preview-active \.combat-slot:not\(\.empty\)\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;/s);
   assert.match(styles, /\.client-preview-active \.combat-unit-card\s*\{[^}]*height:\s*auto;[^}]*min-height:\s*64px;/s);
-  assert.match(styles, /\.client-preview-active \.combat-attack-timer\s*\{[^}]*grid-template-columns:\s*8px minmax\(0,\s*1fr\);[^}]*gap:\s*2px;/s);
+  assert.match(styles, /\.client-preview-active \.combat-attack-timer\s*\{[^}]*grid-template-columns:\s*16px minmax\(0,\s*1fr\);[^}]*gap:\s*2px;/s);
   assert.match(styles, /\.client-preview-active \.combat-meter\.attack\s*\{\s*height:\s*3px;/);
   assert.match(styles, /\.client-preview-active \.combat-attack-target\s*\{[^}]*position:\s*absolute;[^}]*width:\s*1px;[^}]*clip:\s*rect\(0,\s*0,\s*0,\s*0\);/s);
-  assert.match(styles, /\.client-preview-active \.combat-card-name\s*\{\s*font-size:\s*10px;/);
-  assert.match(simulator, /combat-attack-timer-placeholder/);
-  assert.match(styles, /\.combat-attack-timer-placeholder\s*\{\s*display:\s*none;/);
-  assert.match(styles, /\.client-preview-active \.combat-attack-timer-placeholder\s*\{\s*display:\s*grid;\s*visibility:\s*hidden;/);
+  assert.match(styles, /\.client-preview-active \.combat-card-name\s*\{[^}]*font-size:\s*9px;/s);
+  assert.doesNotMatch(simulator, /combat-attack-timer-placeholder/);
+  assert.doesNotMatch(styles, /combat-attack-timer-placeholder/);
   assert.match(styles, /\.client-preview-active \.combat-meter\.mp > i\s*\{\s*background:\s*#2589dc;/);
 });
 
@@ -905,4 +1164,174 @@ test('手机客户端成功预演不弹出提示，仅保留异常提示', () =>
     assert.doesNotMatch(source, /toast\(`(?:正在预演|预演普攻)/);
   });
   assert.match(action, /if \(!primary\) return toast\('当前没有可用于预演的目标'/);
+});
+
+test('顶部导航把战斗模拟与公式与参数互换，右侧检查器将场景图层排在第一位', () => {
+  const formulasPos = html.indexOf('data-app-page="formulas"');
+  const itemsPos = html.indexOf('data-app-page="items"');
+  const combatPos = html.indexOf('data-app-page="combat"');
+  const paperdollPos = html.indexOf('data-app-page="paperdoll2"');
+  assert.ok(formulasPos > 0 && formulasPos < itemsPos && itemsPos < combatPos && combatPos < paperdollPos);
+  const shell = functionSource('renderShell');
+  const sceneTab = shell.indexOf('data-tab="scene"');
+  const statsTab = shell.indexOf('data-tab="stats"');
+  const logTab = shell.indexOf('data-tab="log"');
+  const batchTab = shell.indexOf('data-tab="batch"');
+  assert.ok(sceneTab > 0 && sceneTab < statsTab && statsTab < logTab && logTab < batchTab);
+  assert.match(shell, /combat-inspector-scene-pane/);
+  assert.match(styles, /\.combat-inspector-tabs\s*\{[^}]*repeat\(4,\s*1fr\)/);
+});
+
+test('手机客户端预览暴击跳字强化（暴击标签/无感叹号/25px/960ms/1.5px微震屏/防裁切）且不影响桌面端', () => {
+  assert.equal(numericConstant('MOBILE_CRIT_FLOAT_MS'), 960);
+  assert.equal(numericConstant('MOBILE_CRIT_SHAKE_MS'), 130);
+  const spawn = functionSource('spawnCombatFloat');
+  assert.match(spawn, /badge\.textContent = '暴击'/);
+  assert.match(spawn, /tag\.textContent = '招架'/);
+  assert.doesNotMatch(spawn, /-\$\{formattedValue\}!/);
+  assert.match(spawn, /triggerMobileCritShake\(geometry\.stage\)/);
+  assert.match(spawn, /event\.animationName\.startsWith\('combat-float-rise'\)/);
+  assert.match(functionSource('presentDamageResult'), /state\.clientPreview && !event\.crit\?\.success && event\.parry\?\.success/);
+  assert.match(styles, /\.client-preview-active \.combat-crit-num-wrap\s*\{[^}]*font-size:\s*25px;[^}]*overflow:\s*visible;/s);
+  assert.match(styles, /\.client-preview-active \.combat-crit-num-stroke,\s*#jiuzhou-map-atlas \.client-preview-active \.combat-crit-num-fill\s*\{[^}]*grid-area:\s*1 \/ 1;[^}]*padding:\s*0\.14em 0\.34em 0\.14em 0\.22em;/s);
+  assert.match(styles, /\.client-preview-active \.combat-float\.crit \.combat-float-motion[\s\S]*animation:\s*combat-float-rise-crit\s+960ms/);
+  assert.match(styles, /@keyframes combat-mobile-crit-shake\s*\{[\s\S]*?translate:\s*-1\.5px\s+0\.9px;[\s\S]*?translate:\s*1\.5px\s+-1\.05px;/);
+});
+
+test('公式实战工作台具备双栏吸顶、真分式算式、滑块联算、五轴悬停读数与压力预设', () => {
+  assert.match(formulaSimulator, /SANDBOX_PRESSURE_PRESETS\s*=\s*\[/);
+  assert.match(formulaSimulator, /data-formula-slider=/);
+  assert.match(formulaSimulator, /data-undo-param=/);
+  assert.match(formulaSimulator, /fs-frac-bar/);
+  assert.match(formulaSimulator, /levelNegativeDivisor/);
+  assert.match(formulaSimulator, /data-sandbox-axis="critScale"/);
+  assert.match(formulaSimulator, /data-sandbox-axis="attackScale"/);
+  assert.match(formulaSimulator, /data-curve-tooltip=/);
+  assert.match(formulaSimulator, /data-formula-action="reset-confirm"/);
+  assert.match(formulaStyles, /\.fs-workbench\s*\{[^}]*grid-template-columns:\s*366px\s+minmax\(0,\s*1fr\);/s);
+  assert.match(formulaStyles, /\.fs-frac\s*\{[^}]*flex-direction:\s*column;/s);
+  assert.match(formulaStyles, /\.fs-param-controls \.fs-param-slider\s*\{[^}]*width:\s*100%;/s);
+});
+
+test('战斗模拟更换主/副武器、导入配装、全卸与随机武器均自动配套完整纸娃娃 PRO 动作', () => {
+  // Structural wiring across all entry points and live stage sync
+  assert.match(functionSource('applyEquipSlotChange'), /syncPaperdollPatchForWeaponChange\(unit, nextMainHand, nextOffHand\)/);
+  assert.match(functionSource('importItemSimulatorEquipment'), /syncPaperdollPatchForWeaponChange\(unit, patch\.mainHand, patch\.offHand\)/);
+  assert.match(functionSource('clearAllEquipment'), /syncPaperdollPatchForWeaponChange\(unit, patch\.mainHand, patch\.offHand\)/);
+  assert.match(functionSource('applyRandomEquipment'), /syncPaperdollPatchForWeaponChange\(unit, nextMainHand, nextOffHand/);
+  assert.match(functionSource('autofillPaperdollForCurrentWeapon'), /resolveEffectiveCombatHand\(unit\.config\.mainHand, unit\.config\.offHand\)/);
+  assert.match(functionSource('loadPaperdollActions'), /pendingWeaponPaperdollSyncIds/);
+
+  const battleJs = fs.readFileSync(path.join(__dirname, '../assets/paperdoll2/paperdoll2-battle.js'), 'utf8');
+  assert.match(battleJs, /const bindingChanged = !prevBinding \|\| BINDING_KEYS\.some/);
+  assert.match(battleJs, /if \(bindingChanged\) actor\.signature = ''/);
+
+  // Behavioral check by instantiating the pure helpers from combat-simulator.js
+  const helpersCode = [
+    'const clamp = (v, min, max) => Math.max(min, Math.min(max, v));',
+    'const number = (v, fb = 0) => { const n = Number(v); return Number.isFinite(n) ? n : fb; };',
+    'const clone = v => JSON.parse(JSON.stringify(v));',
+    'const window = { MudCombatEquipment: { ENGINE_TO_WEAPON_CATEGORY: { fist: "拳脚", sword: "剑", spear: "枪", dart: "暗器", blade: "刀" }, bareFistHand: () => ({ enabled: true, weaponType: "fist", sourceItemId: "" }) } };',
+    'const state = { paperdollActions: actionsList, pendingWeaponPaperdollSyncIds: new Set() };',
+    functionSource('pickRandom'),
+    functionSource('buildPaperdollBindingForWeaponCategory'),
+    functionSource('resolveEffectiveCombatHand'),
+    functionSource('computeTargetSegmentCountForHand'),
+    functionSource('doesPaperdollMatchWeaponCategory'),
+    functionSource('syncPaperdollPatchForWeaponChange'),
+    'return { buildPaperdollBindingForWeaponCategory, resolveEffectiveCombatHand, doesPaperdollMatchWeaponCategory, syncPaperdollPatchForWeaponChange };'
+  ].join('\n');
+
+  const actionsList = [
+    { id: 'sw_stance', category: 'stance', weaponCategories: ['sword'] },
+    { id: 'sw_start', category: 'active', activeRole: 'startup', weaponCategories: ['sword'] },
+    { id: 'sw_s1', category: 'active', activeRole: 'strike', weaponCategories: ['sword'] },
+    { id: 'sw_s2', category: 'active', activeRole: 'strike', weaponCategories: ['sword'] },
+    { id: 'sw_rec', category: 'active', activeRole: 'recovery', weaponCategories: ['sword'] },
+    { id: 'sw_hit', category: 'hit', reactionRegion: 'torso', weaponCategories: ['sword'] },
+    { id: 'sw_dodge', category: 'dodge', weaponCategories: ['sword'] },
+    { id: 'sw_parry', category: 'parry', weaponCategories: ['sword'] },
+    { id: 'sw_down', category: 'downed', weaponCategories: ['sword'] },
+    { id: 'sw_dead', category: 'dead', weaponCategories: ['sword'] },
+    // Dart intentionally lacks downed / dead / controlled and hitHead / hitLower
+    { id: 'dt_stance', category: 'stance', weaponCategories: ['dart'] },
+    { id: 'dt_start', category: 'active', activeRole: 'startup', weaponCategories: ['dart'] },
+    { id: 'dt_s1', category: 'active', activeRole: 'strike', weaponCategories: ['dart'] },
+    { id: 'dt_rec', category: 'active', activeRole: 'recovery', weaponCategories: ['dart'] },
+    { id: 'dt_hit', category: 'hit', reactionRegion: 'torso', weaponCategories: ['dart'] },
+    { id: 'dt_dodge', category: 'dodge', weaponCategories: ['dart'] },
+    { id: 'dt_parry', category: 'parry', weaponCategories: ['dart'] },
+    // Fist fallback + spear controlled
+    { id: 'fi_stance', category: 'stance', weaponCategories: ['fist'] },
+    { id: 'fi_s1', category: 'active', activeRole: 'strike', weaponCategories: ['fist'] },
+    { id: 'fi_hit', category: 'hit', reactionRegion: 'torso', weaponCategories: ['fist'] },
+    { id: 'fi_dodge', category: 'dodge', weaponCategories: ['fist'] },
+    { id: 'fi_parry', category: 'parry', weaponCategories: ['fist'] },
+    { id: 'fi_down', category: 'downed', weaponCategories: ['fist'] },
+    { id: 'fi_dead', category: 'dead', weaponCategories: ['fist'] },
+    { id: 'sp_ctrl', category: 'controlled', weaponCategories: ['spear'] }
+  ];
+
+  const helpers = new Function('actionsList', helpersCode)(actionsList);
+
+  // 1. Dart auto-fills missing hitHead/hitLower from dart torso, and downed/dead/controlled from fallback pools
+  const dartAuto = helpers.buildPaperdollBindingForWeaponCategory('dart', actionsList, 2);
+  assert.equal(dartAuto.paperdoll.stance, 'dt_stance');
+  assert.equal(dartAuto.paperdoll.attackMode, 'composed');
+  assert.equal(dartAuto.basicSegments.length, 2);
+  assert.equal(dartAuto.paperdoll.hitHead, 'dt_hit');
+  assert.equal(dartAuto.paperdoll.hitTorso, 'dt_hit');
+  assert.equal(dartAuto.paperdoll.hitLower, 'dt_hit');
+  assert.equal(dartAuto.paperdoll.downed, 'fi_down', 'missing dart downed falls back to fist');
+  assert.equal(dartAuto.paperdoll.dead, 'fi_dead', 'missing dart dead falls back to fist');
+  assert.equal(dartAuto.paperdoll.controlled, 'sp_ctrl', 'missing dart/fist controlled falls back to any controlled');
+
+  // 2. Equipping offWeapon when mainWeapon is empty switches paperdoll to offWeapon category
+  const bareUnit = {
+    config: {
+      id: 'u1',
+      mainHand: { enabled: true, weaponType: 'fist', sourceItemId: '' },
+      offHand: { enabled: false, weaponType: 'fist', sourceItemId: '' },
+      paperdoll: helpers.buildPaperdollBindingForWeaponCategory('fist', actionsList, 1).paperdoll,
+      basicSegments: [{ power: 1, markerId: '', clipId: 'fi_s1' }]
+    }
+  };
+  const offDart = { enabled: true, weaponType: 'dart', sourceItemId: 'item_dart_1', attackSegments: { mode: 'fixed', fixedCount: 1 } };
+  const offSync = helpers.syncPaperdollPatchForWeaponChange(bareUnit, bareUnit.config.mainHand, offDart);
+  assert.equal(offSync.changed, true);
+  assert.equal(offSync.paperdoll.stance, 'dt_stance');
+  assert.match(offSync.note, /暗器.*副武器/);
+
+  // 3. Same weapon category with mismatched paperdoll still repairs to matching weapon actions
+  const mismatchedUnit = {
+    config: {
+      id: 'u2',
+      mainHand: { enabled: true, weaponType: 'sword', sourceItemId: 'item_sw_1' },
+      offHand: { enabled: false, weaponType: 'fist', sourceItemId: '' },
+      paperdoll: { ...dartAuto.paperdoll }, // mismatched: dart actions while holding sword
+      basicSegments: [{ power: 1, markerId: '', clipId: 'dt_s1' }]
+    }
+  };
+  const nextSword = { enabled: true, weaponType: 'sword', sourceItemId: 'item_sw_2', attackSegments: { mode: 'fixed', fixedCount: 2 } };
+  const repairSync = helpers.syncPaperdollPatchForWeaponChange(mismatchedUnit, nextSword, mismatchedUnit.config.offHand);
+  assert.equal(repairSync.changed, true);
+  assert.equal(repairSync.paperdoll.stance, 'sw_stance');
+  assert.equal(repairSync.basicSegments.length, 2);
+
+  // 4. Same weapon category + already matching sword actions + different segment count updates segments cleanly
+  const matchingSwordUnit = {
+    config: {
+      id: 'u3',
+      mainHand: { enabled: true, weaponType: 'sword', sourceItemId: 'item_sw_1', attackSegments: { mode: 'fixed', fixedCount: 1 } },
+      offHand: { enabled: false, weaponType: 'fist', sourceItemId: '' },
+      paperdoll: repairSync.paperdoll,
+      basicSegments: [{ power: 1, markerId: '', clipId: 'sw_s1' }]
+    }
+  };
+  const threeHitSword = { enabled: true, weaponType: 'sword', sourceItemId: 'item_sw_3', attackSegments: { mode: 'fixed', fixedCount: 3 } };
+  const segSync = helpers.syncPaperdollPatchForWeaponChange(matchingSwordUnit, threeHitSword, matchingSwordUnit.config.offHand);
+  assert.equal(segSync.changed, true);
+  assert.equal(segSync.paperdoll, null, 'keeps user-chosen matching sword actions');
+  assert.equal(segSync.basicSegments.length, 3);
+  assert.equal(segSync.basicSegments[0].clipId, 'sw_s1', 'preserves existing first segment');
 });

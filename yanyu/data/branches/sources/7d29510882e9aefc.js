@@ -1,1 +1,0 @@
-window.YANYU_BRANCH_SOURCES["7d29510882e9aefc"]={"source":"src/app/story/branchTrigger/lqz.lua","key":"7d29510882e9aefc","raw":{"1":{"cond":{"level":10,"person":101,"type":4},"id":"lqz_NongFu"},"2":{"cond":{"level":10,"person":101,"type":4},"id":"lqz_EnRen"}},"sections":[]};

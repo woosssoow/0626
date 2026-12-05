@@ -1,7 +1,0 @@
-sect_id,name,weapon,role,gender_limit,joinable,note
-shaolin,少林寺,拳/棍,坦克(肉),男性only,true,禅武合一高生存抗压前排
-taixuan,太玄教,剑,增益(buff),无,true,道门符箓增益己方削弱敌方
-qinglan,青岚剑宗,剑,输出(DPS),无,true,快剑高爆发纯剑道输出
-wanhua,万花谷,鞭,治疗(奶),无,true,医毒花艺疗伤续航后排
-tangmen,唐门,暗器,输出(毒/DPS),无,true,暗器加毒持续+爆发
-daozong,刀宗,刀,输出(爆发DPS),无,true,高暴击刀意叠加越战越强
