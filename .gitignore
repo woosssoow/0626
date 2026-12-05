@@ -19,8 +19,15 @@ __pycache__/
 node_modules/
 dist/
 
-# 策划工具本机自动存档与历史应用备份
-quest/策划编辑器存档/
+# 策划工具本机派生备份与历史快照（现役主档、图标与纸娃娃核心库入库供多机同步）
+quest/策划编辑器存档/dat-*.json
+quest/策划编辑器存档/checkpoints/
+quest/策划编辑器存档/recovery/
+quest/策划编辑器存档/release-data-backups/
+quest/策划编辑器存档/ai-audit*.json*
+quest/策划编辑器存档/pre-release-*.json
+quest/策划编辑器存档/paperdoll2/history/
+quest/策划编辑器存档/paperdoll2/backups/
 quest/jiuzhou-map-atlas-mac/release-backups/
 
 # 本地参考资料与图标素材（不推送 GitHub）

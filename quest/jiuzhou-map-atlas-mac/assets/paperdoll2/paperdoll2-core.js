@@ -580,6 +580,11 @@
     lib.timeline=timeline;for(const f of timeline.frames||[])fillFrame(f);
     if(lib.timelineGroups===undefined)lib.timelineGroups=[];
     if(lib.timelineEffectCatalog===undefined)lib.timelineEffectCatalog={groups:[],items:[]};
+    if(lib.timelineEffectCatalog&&Array.isArray(lib.timelineEffectCatalog.groups)){
+      for(const group of lib.timelineEffectCatalog.groups){
+        if(group&&group.parentId===undefined)group.parentId=null;
+      }
+    }
     const rawActions=Array.isArray(lib.timelineActions)?lib.timelineActions:[];
     const actions=[],ids=new Set();
     rawActions.forEach((item,index)=>{
@@ -695,13 +700,22 @@
     const effectCatalog=lib.timelineEffectCatalog;
     assert(effectCatalog&&Array.isArray(effectCatalog.groups)&&effectCatalog.groups.length<=200&&
       Array.isArray(effectCatalog.items)&&effectCatalog.items.length<=2000,'时间轴特效素材库格式无效');
-    const effectGroupIds=new Set();for(const group of effectCatalog.groups){
-      assert(group&&TIMELINE_ID_PATTERN.test(group.id)&&!effectGroupIds.has(group.id)&&validName(group.name)&&
-        typeof group.expanded==='boolean','时间轴特效素材分组无效');effectGroupIds.add(group.id);
+    const effectGroups=new Map();for(const group of effectCatalog.groups){
+      assert(group&&TIMELINE_ID_PATTERN.test(group.id)&&!effectGroups.has(group.id)&&validName(group.name)&&
+        typeof group.expanded==='boolean'&&(group.parentId===undefined||group.parentId===null||typeof group.parentId==='string'),
+        '时间轴特效素材分组无效');effectGroups.set(group.id,group);
+    }
+    for(const group of effectCatalog.groups){
+      let parent=group.parentId??null,seen=new Set([group.id]);
+      while(parent!==null){
+        const p=effectGroups.get(parent);
+        assert(p&&!seen.has(parent),'时间轴特效素材分组引用无效或出现循环嵌套');
+        seen.add(parent);assert(seen.size<=32,'时间轴特效素材分组最多支持 32 层');parent=p.parentId??null;
+      }
     }
     const effectAssetIds=new Set();for(const item of effectCatalog.items){
       assert(item&&TIMELINE_ID_PATTERN.test(item.assetId)&&!effectAssetIds.has(item.assetId)&&
-        (item.groupId===null||effectGroupIds.has(item.groupId)),'时间轴特效素材归组无效');effectAssetIds.add(item.assetId);
+        (item.groupId===null||effectGroups.has(item.groupId)),'时间轴特效素材归组无效');effectAssetIds.add(item.assetId);
     }
     assert(Array.isArray(lib.timelineActions)&&lib.timelineActions.length>=1&&lib.timelineActions.length<=MAX_TIMELINE_ACTIONS,'动作列表格式无效');
     const actionIds=new Set();

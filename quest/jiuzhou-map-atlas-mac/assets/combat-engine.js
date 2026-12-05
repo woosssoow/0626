@@ -970,25 +970,26 @@
 
     resolveItemStoreData() {
       if (this.options.itemStoreData) return this.options.itemStoreData;
-      try { return globalThis.__mudItemStore?.get?.() || null; } catch (_) { return null; }
+      try { return globalThis.__mudItemStore?.peek?.() || globalThis.__mudItemStore?.get?.() || null; } catch (_) { return null; }
     }
 
     resolveGrowthParams() {
       if (this.options.growthParams) return this.options.growthParams;
-      try { return globalThis.__mudFormulaStore?.get?.()?.params || null; } catch (_) { return null; }
+      try { return (globalThis.__mudFormulaStore?.peek?.() || globalThis.__mudFormulaStore?.get?.())?.params || null; } catch (_) { return null; }
     }
 
-    refreshUnitEffective(unit, {syncFullResources = false} = {}) {
+    refreshUnitEffective(unit, {syncFullResources = false, itemStoreData = undefined, growthParams = undefined} = {}) {
       if (!unit) return null;
       const prevMaxHp = unit.effective?.maxHp ?? unit.config.maxHp;
       const prevMaxMp = unit.effective?.maxMp ?? unit.config.maxMp;
-      const itemStoreData = this.resolveItemStoreData();
+      const resolvedItemStore = itemStoreData !== undefined ? itemStoreData : this.resolveItemStoreData();
+      const resolvedGrowthParams = growthParams !== undefined ? growthParams : this.resolveGrowthParams();
       const summary = Equipment?.computeUnitEffectiveStats
-        ? Equipment.computeUnitEffectiveStats(unit.config, itemStoreData, this.resolveGrowthParams())
+        ? Equipment.computeUnitEffectiveStats(unit.config, resolvedItemStore, resolvedGrowthParams)
         : null;
       unit.equipmentSummary = summary;
       // 存在物品库数据源时，主/副武器严格以 13 槽穿戴为准（不保留老预设残留），空槽退回拳脚；再叠加可选高级临时覆盖。
-      if (itemStoreData && summary && Equipment?.handPatchFromEquippedWeapon && Equipment?.bareFistHand) {
+      if (resolvedItemStore && summary && Equipment?.handPatchFromEquippedWeapon && Equipment?.bareFistHand) {
         const mainItem = summary.equippedBySlot?.mainWeapon || null;
         const offItem = Equipment.isTwoHandedWeapon(mainItem) ? null : (summary.equippedBySlot?.offWeapon || null);
         const baseMain = mainItem ? makeHand(Equipment.handPatchFromEquippedWeapon(mainItem), {weaponType: 'fist'}) : makeHand(Equipment.bareFistHand(), {weaponType: 'fist'});
@@ -1047,7 +1048,12 @@
     }
 
     refreshAllUnitEquipment(options = {}) {
-      for (const unit of this.units) this.refreshUnitEffective(unit, options);
+      const itemStoreData = options.itemStoreData !== undefined ? options.itemStoreData : this.resolveItemStoreData();
+      const growthParams = options.growthParams !== undefined ? options.growthParams : this.resolveGrowthParams();
+      for (const unit of this.units) this.refreshUnitEffective(unit, {...options, itemStoreData, growthParams});
+      if (this.scenario && Array.isArray(this.units)) {
+        this.scenario.units = this.units.map(item => clone(item.config));
+      }
     }
 
     loadScenario(scenario, seed) {
@@ -1056,9 +1062,11 @@
       this.seed = String(seed || this.scenario.seed);
       this.time = 0;
       this.status = 'setup';
+      const itemStoreData = this.resolveItemStoreData();
+      const growthParams = this.resolveGrowthParams();
       this.units = this.scenario.units.map(config => {
         const unit = {config: clone(config), runtime: createRuntime(config)};
-        this.refreshUnitEffective(unit, {syncFullResources: true});
+        this.refreshUnitEffective(unit, {syncFullResources: true, itemStoreData, growthParams});
         return unit;
       });
       this.winner = '';

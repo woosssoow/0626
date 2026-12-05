@@ -36,6 +36,51 @@
   margin: 0;
 }
 
+#jiuzhou-map-atlas .archive-directory-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 12px;
+}
+
+#jiuzhou-map-atlas .archive-directory-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+#jiuzhou-map-atlas .archive-directory-label {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+#jiuzhou-map-atlas .archive-directory-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground);
+  font-size: 11px;
+}
+
+#jiuzhou-map-atlas .archive-directory-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+#jiuzhou-map-atlas .archive-directory-actions button {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
 #jiuzhou-map-atlas .archive-manager-tabs {
   display: flex;
   gap: 6px;

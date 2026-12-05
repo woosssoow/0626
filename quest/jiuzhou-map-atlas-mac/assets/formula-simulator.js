@@ -171,7 +171,7 @@
 
   let savedParams = loadSavedParams();
   let draftParams = {...savedParams};
-  let viewMode = 'docs'; // 'docs' | 'sandbox'
+  let viewMode = 'sandbox'; // 'sandbox' | 'docs'
   let groupId = 'attributes';
   let nodeId = 'level';
   let pipelineStepId = 'hit';
@@ -1431,8 +1431,8 @@
         </div>
         <div class="formula-head-actions">
           <div class="fs-mode-switch" role="tablist" aria-label="公式页视图切换">
-            <button type="button" class="${viewMode==='docs'?'active':''}" data-formula-view="docs" aria-selected="${viewMode==='docs'}">公式与参数</button>
             <button type="button" class="${viewMode==='sandbox'?'active':''}" data-formula-view="sandbox" aria-selected="${viewMode==='sandbox'}">实战代入与曲线</button>
+            <button type="button" class="${viewMode==='docs'?'active':''}" data-formula-view="docs" aria-selected="${viewMode==='docs'}">公式与参数</button>
           </div>
           ${resetControl}
         </div>
@@ -1656,20 +1656,43 @@
     bindSandboxDynamic(root);
   }
 
+  let formulaDirty = false;
+  const isFormulaPageActive = () => {
+    const page = document.getElementById('formula-simulation-page');
+    return !page || page.classList.contains('active');
+  };
+  const renderIfActive = () => {
+    if (isFormulaPageActive()) {
+      formulaDirty = false;
+      render();
+    } else {
+      formulaDirty = true;
+    }
+  };
   const syncExternal = () => {
     const hadDirty = dirtyParamKeys().length > 0;
     const latest = loadSavedParams();
     savedParams = {...latest};
     if (!hadDirty) draftParams = {...latest};
-    render();
+    renderIfActive();
   };
-  window.addEventListener('mud-combat-store-changed', render);
-  window.addEventListener('mud-item-store-changed', render);
+  window.addEventListener('mud-combat-store-changed', renderIfActive);
+  window.addEventListener('mud-item-store-changed', renderIfActive);
   window.addEventListener('mud-planning-loaded', syncExternal);
   window.addEventListener('mud:planning-loaded', syncExternal);
+  window.__mudOnFormulaPageActivated = () => {
+    if (formulaDirty || !root.firstElementChild) {
+      formulaDirty = false;
+      render();
+    }
+  };
   document.querySelector('[data-app-page="formulas"]')?.addEventListener('click', () => {
-    requestAnimationFrame(render);
+    if (formulaDirty || !root.firstElementChild) {
+      formulaDirty = false;
+      requestAnimationFrame(render);
+    }
   });
 
-  render();
+  if (isFormulaPageActive()) render();
+  else formulaDirty = true;
 })();

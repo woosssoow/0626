@@ -6,10 +6,10 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
-test('纸娃娃旧系统入口、IPC 和打包资源均已退役，PRO 入口保留', () => {
+test('纸娃娃旧系统入口、IPC 和打包资源均已退役，新纸娃娃系统入口保留', () => {
   const html = read('assets/jiuzhou-map-atlas.html');
   assert.doesNotMatch(html, /data-app-page="paperdoll"|id="paperdoll-simulation-page"|paperdoll-simulator\.(?:js|css)/);
-  assert.match(html, /data-app-page="paperdoll2"[^>]*>纸娃娃系统 PRO<\/button>/);
+  assert.match(html, /data-app-page="paperdoll2"[^>]*>纸娃娃系统<\/button>/);
   assert.match(html, /paperdoll2\/paperdoll2-(?:core|editor)\.js/);
 
   const main = read('main.js');

@@ -790,8 +790,20 @@ test('手机总览条只按现有普攻进度排列，演出时保持攻击者�
 
   assert.match(functionSource('renderShell'), /combat-client-action-rail[\s\S]*data-role="client-action-track"/);
   assert.match(functionSource('paintClientActionRail'), /state\.engine\.units[\s\S]*state\.engine\.getPresentation\(\)/);
+  assert.match(functionSource('paintClientActionRail'), /--client-rail-tail[\s\S]*triggerClientActionRailStrike|triggerClientActionRailStrike[\s\S]*--client-rail-tail/);
+  assert.match(functionSource('triggerClientActionRailStrike'), /is-striking[\s\S]*setTimeout/);
+  const actingItems = railItems([
+    {config: {id: 'self_unit', name: '自己', team: 'ally', isSelf: true}, runtime: {mainProgress: .4, state: 'standing'}},
+    {config: {id: 'enemy_unit', name: '山匪', team: 'enemy', isSelf: false}, runtime: {mainProgress: .6, state: 'standing'}}
+  ], {source: 'basic_main', actorId: 'self_unit'});
+  assert.equal(actingItems.find(item => item.id === 'self_unit')?.isSelf, true);
+  assert.equal(actingItems.find(item => item.id === 'self_unit')?.acting, true);
+  assert.equal(actingItems.find(item => item.id === 'enemy_unit')?.acting, false);
   assert.match(styles, /\.combat-client-action-rail\s*\{\s*display:\s*none;/);
   assert.match(styles, /\.client-preview-active \.combat-client-action-rail\s*\{[^}]*position:\s*absolute;[^}]*display:\s*grid;/s);
+  assert.match(styles, /\.client-preview-active \.combat-client-action-dot\[data-self="true"\]/);
+  assert.match(styles, /@keyframes combat-client-rail-ring-bloom[\s\S]*\.client-preview-active \.combat-client-action-track\.is-striking::after/);
+  assert.match(styles, /\.client-preview-active \.combat-client-action-rail-readout\.is-idle/);
 });
 
 test('手机战斗文字按权威逐段逐目标结果显示，区分闪避、招架、护盾与有效伤害', () => {
@@ -1166,12 +1178,15 @@ test('手机客户端成功预演不弹出提示，仅保留异常提示', () =>
   assert.match(action, /if \(!primary\) return toast\('当前没有可用于预演的目标'/);
 });
 
-test('顶部导航把战斗模拟与公式与参数互换，右侧检查器将场景图层排在第一位', () => {
-  const formulasPos = html.indexOf('data-app-page="formulas"');
-  const itemsPos = html.indexOf('data-app-page="items"');
+test('顶部导航按战斗模拟→纸娃娃系统→物品模拟→公式与参数→地图策划排序，默认进战斗模拟，右侧检查器将场景图层排在第一位', () => {
   const combatPos = html.indexOf('data-app-page="combat"');
   const paperdollPos = html.indexOf('data-app-page="paperdoll2"');
-  assert.ok(formulasPos > 0 && formulasPos < itemsPos && itemsPos < combatPos && combatPos < paperdollPos);
+  const itemsPos = html.indexOf('data-app-page="items"');
+  const formulasPos = html.indexOf('data-app-page="formulas"');
+  const mapPos = html.indexOf('data-app-page="map"');
+  assert.ok(combatPos > 0 && combatPos < paperdollPos && paperdollPos < itemsPos && itemsPos < formulasPos && formulasPos < mapPos);
+  assert.match(html, /class="app-page-button active"[^>]*data-app-page="combat"/);
+  assert.match(html, /id="combat-simulation-page" class="app-page active"/);
   const shell = functionSource('renderShell');
   const sceneTab = shell.indexOf('data-tab="scene"');
   const statsTab = shell.indexOf('data-tab="stats"');

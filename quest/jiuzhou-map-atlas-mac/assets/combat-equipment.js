@@ -311,12 +311,20 @@
       if (!itemId) continue;
       const inst = instances[slot];
       const template = itemMap.get(itemId);
-      if (inst && typeof inst === 'object' && (inst.templateId === itemId || inst.id === itemId)) {
-        // Keep latest template name/setId/combatProfile/levelReq synced while preserving rolled stats
+      const useRandomInstance = Boolean(
+        inst && typeof inst === 'object'
+        && (inst.templateId === itemId || inst.id === itemId)
+        && (!template || template.equipmentMode === 'random')
+      );
+      if (useRandomInstance) {
+        // Keep latest template metadata & combatProfile synced while preserving rolled stats for random items
         resolved[slot] = template
           ? {
             ...inst,
             name: template.name || inst.name,
+            iconId: template.iconId ?? inst.iconId,
+            equipmentMode: template.equipmentMode,
+            slot: template.slot ?? inst.slot,
             setId: template.setId ?? inst.setId,
             levelReq: template.levelReq ?? inst.levelReq,
             handType: template.handType ?? inst.handType,

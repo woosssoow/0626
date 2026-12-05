@@ -2,20 +2,55 @@ const {app, BrowserWindow, ipcMain, dialog, shell, clipboard, screen} = require(
 const fs = require('fs/promises');
 const fsSync = require('fs');
 const path = require('path');
+const {pathToFileURL} = require('url');
 const os = require('os');
 const http = require('http');
 const crypto = require('crypto');
 const {writeAutomaticBackup, listAutomaticBackups, AUTO_BACKUP_PATTERN, AUTO_BACKUP_LIMIT, DAILY_AUTO_BACKUP_LIMIT} = require('./planning-backup');
+const {storageConfigPath, saveConfiguredPlanningDirectory, resolvePlanningDirectory} = require('./planning-directory');
 const {atomicWriteFile, readJsonWithFallback, sha256} = require('./planning-storage');
+const {decodeIconDataUrl, externalizePlanningIcons, loadIconSourceDataUrl} = require('./planning-icons');
 const {API_VERSION, SCOPES, capabilities, schema, requiredScopeForOperation} = require('./ai-api-contract');
 const {compactAuditResult, compactAuditEntries, serializeAudit} = require('./ai-audit-storage');
 const {Paperdoll2Storage, sceneAssetReferenced} = require('./paperdoll2-storage');
 
-const planningDirectory = () => '/Users/woosssoow/Project/mud/quest/策划编辑器存档';
+let activePlanningDirState = null;
+let paperdoll2StorageInstance = null;
+let paperdoll2StorageDir = '';
+
+function currentStorageConfigPath() {
+  try { return storageConfigPath(app.getPath('userData')); }
+  catch (_) { return ''; }
+}
+
+function resolveActivePlanningDir(forceRefresh = false) {
+  if (!activePlanningDirState || forceRefresh) {
+    let userDataDir = '';
+    try { userDataDir = app.getPath('userData'); } catch (_) {}
+    activePlanningDirState = resolvePlanningDirectory({
+      envDir: process.env.MUD_PLANNING_DIR,
+      configPath: currentStorageConfigPath(),
+      devRoot: app.isPackaged ? '' : __dirname,
+      userDataDir
+    });
+  }
+  return activePlanningDirState;
+}
+
+const planningDirectory = () => resolveActivePlanningDir().directory;
+const planningDirectorySource = () => resolveActivePlanningDir().source;
 const planningPath = () => path.join(planningDirectory(), 'jiuzhou-planning.json');
 const iconDirectory = () => path.join(planningDirectory(), 'icons');
+const iconBaseUrl = () => pathToFileURL(iconDirectory()).href.replace(/\/+$/, '');
 const paperdoll2Directory = () => path.join(planningDirectory(), 'paperdoll2');
-const paperdoll2Storage = new Paperdoll2Storage(paperdoll2Directory());
+function getPaperdoll2Storage() {
+  const dir = paperdoll2Directory();
+  if (!paperdoll2StorageInstance || paperdoll2StorageDir !== dir) {
+    paperdoll2StorageInstance = new Paperdoll2Storage(dir);
+    paperdoll2StorageDir = dir;
+  }
+  return paperdoll2StorageInstance;
+}
 const legacyPlanningPath = () => path.join(app.getPath('appData'), 'jiuzhou-map-atlas', 'jiuzhou-planning.json');
 let mainWindow = null;
 let aiServer = null;
@@ -58,9 +93,14 @@ function validatePlanningDocument(value) {
 async function writePlanning(payload) {
   const target = planningPath();
   const backupDir = planningDirectory();
-  const normalizedPayload = String(payload || '');
-  try { validatePlanningDocument(JSON.parse(normalizedPayload)); }
-  catch (error) { throw new Error(`拒绝保存无效策划 JSON：${error.message}`); }
+  let normalizedPayload = String(payload || '');
+  let parsed;
+  try {
+    parsed = JSON.parse(normalizedPayload);
+    validatePlanningDocument(parsed);
+  } catch (error) { throw new Error(`拒绝保存无效策划 JSON：${error.message}`); }
+  const ext = await externalizePlanningIcons(parsed, iconDirectory(), fs);
+  if (ext.changed) normalizedPayload = JSON.stringify(parsed, null, 2);
   await fs.mkdir(backupDir, {recursive: true});
   const backupPath = await writeAutomaticBackup(backupDir, normalizedPayload);
   const result = await atomicWriteFile(target, normalizedPayload);
@@ -90,7 +130,7 @@ function paperdollAssetKind(kind, allowAll = false) {
 
 async function migratePaperdoll2Storage() {
   const targetDirectory = paperdoll2Directory();
-  const target = paperdoll2Storage.target;
+  const target = getPaperdoll2Storage().target;
   const legacyTargets = [path.join(targetDirectory, 'stick-figure-library.json')];
   await fs.mkdir(targetDirectory, {recursive: true});
   try { await fs.access(target); }
@@ -107,7 +147,7 @@ async function migratePaperdoll2Storage() {
       }
     }
   }
-  const history = paperdoll2Storage.historyDirectory;
+  const history = getPaperdoll2Storage().historyDirectory;
   try { await fs.access(history); }
   catch (_) {
     for (const legacyHistory of [path.join(targetDirectory, 'stick-figure-history')]) {
@@ -151,19 +191,23 @@ async function saveIconAsset(payload = {}) {
   const iconId = safeIconId(payload.id);
   const directory = iconDirectory();
   await fs.mkdir(directory, {recursive: true});
-  const processed = decodeDataUrl(payload.dataUrl);
+  const processed = decodeIconDataUrl(payload.dataUrl);
   await fs.writeFile(path.join(directory, `${iconId}.png`), processed.buffer);
+  let sourceFileName = '';
   if (payload.sourceDataUrl && payload.sourceId) {
     const sourceId = safeIconSourceId(payload.sourceId);
     const sourceDirectory = path.join(directory, 'sources');
     await fs.mkdir(sourceDirectory, {recursive: true});
-    const source = decodeDataUrl(payload.sourceDataUrl);
-    await fs.writeFile(path.join(sourceDirectory, `${sourceId}.source`), source.buffer);
+    const source = decodeIconDataUrl(payload.sourceDataUrl);
+    sourceFileName = `${sourceId}.source`;
+    await fs.writeFile(path.join(sourceDirectory, sourceFileName), source.buffer);
+  } else if (payload.sourceId) {
+    sourceFileName = `${safeIconSourceId(payload.sourceId)}.source`;
   }
   // Remove the pre-deduplication per-icon source file after the shared source
   // has been persisted. The original image is now kept under icons/sources/.
   await fs.rm(path.join(directory, `${iconId}.source`), {force: true});
-  return {id: iconId, fileName: `${iconId}.png`, directory};
+  return {id: iconId, fileName: `${iconId}.png`, sourceFileName, url: `${iconBaseUrl()}/${iconId}.png`, directory};
 }
 
 async function deleteIconAsset(value) {
@@ -418,16 +462,16 @@ async function startAiCollaboration(options = {}) {
       if (request.method === 'GET' && url.pathname === '/v2/capabilities') return json(response, 200, capabilities);
       if (request.method === 'GET' && url.pathname === '/v2/schema') return json(response, 200, schema);
       if (request.method === 'GET' && ['/v2/paperdoll2', '/v2/state/paperdoll2Library'].includes(url.pathname)) {
-        checkSessionScope('read'); return json(response, 200, await paperdoll2Storage.load());
+        checkSessionScope('read'); return json(response, 200, await getPaperdoll2Storage().load());
       }
       if (request.method === 'GET' && url.pathname === '/v2/paperdoll2/audit') {
-        checkSessionScope('read'); const value = await paperdoll2Storage.read();
+        checkSessionScope('read'); const value = await getPaperdoll2Storage().read();
         return json(response, 200, {revision: value.revision, entries: (value.audit || []).slice(-100)});
       }
       if (request.method === 'POST' && url.pathname === '/v2/paperdoll2/operations') {
         checkSessionScope('paperdoll2.write');
         const body = await readJson(request);
-        const result = await paperdoll2Storage.execute({...body, source: 'ai'});
+        const result = await getPaperdoll2Storage().execute({...body, source: 'ai'});
         if (!body.dryRun) broadcastPaperdoll2Changed(result.revision);
         return json(response, 200, result);
       }
@@ -781,15 +825,33 @@ app.whenReady().then(async () => {
         await fs.rename(planningPath(), quarantineFile).catch(() => {});
         await atomicWriteFile(planningPath(), result.payload);
       }
-      return {data: result.payload, recovered: result.recovered, source: result.source, quarantineFile};
-    } catch (error) { return {data: '', error: error.code === 'ENOENT' ? '' : error.message, code: error.code}; }
+      let finalPayload = result.payload;
+      let externalized = null;
+      try {
+        const parsed = result.parsed || JSON.parse(result.payload);
+        const ext = await externalizePlanningIcons(parsed, iconDirectory(), fs);
+        if (ext.changed) {
+          const recoveryDir = path.join(planningDirectory(), 'recovery');
+          await fs.mkdir(recoveryDir, {recursive: true});
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const preBackupPath = path.join(recoveryDir, `pre-icon-externalize-${stamp}.json`);
+          await fs.writeFile(preBackupPath, result.payload, 'utf8');
+          finalPayload = JSON.stringify(parsed, null, 2);
+          await atomicWriteFile(planningPath(), finalPayload);
+          externalized = ext;
+        }
+      } catch (extError) {
+        console.warn('外置图标迁移跳过：', extError.message || extError);
+      }
+      return {data: finalPayload, iconBaseUrl: iconBaseUrl(), recovered: result.recovered, source: result.source, quarantineFile, externalized};
+    } catch (error) { return {data: '', iconBaseUrl: iconBaseUrl(), error: error.code === 'ENOENT' ? '' : error.message, code: error.code}; }
   });
   ipcMain.handle('paperdoll2:load', async () => {
-    try { return await paperdoll2Storage.load(); }
+    try { return await getPaperdoll2Storage().load(); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('paperdoll2:execute', async (_, body) => {
-    const result = await paperdoll2Storage.execute({...body, source: 'editor'});
+    const result = await getPaperdoll2Storage().execute({...body, source: 'editor'});
     if (!body?.dryRun) broadcastPaperdoll2Changed(result.revision);
     return result;
   });
@@ -832,55 +894,57 @@ app.whenReady().then(async () => {
     return {ok: true};
   });
   ipcMain.handle('paperdoll2:assets:list', async (_, kind) => {
-    try { return {assets: await paperdoll2Storage.listAssets(paperdollAssetKind(kind, true))}; }
+    try { return {assets: await getPaperdoll2Storage().listAssets(paperdollAssetKind(kind, true))}; }
     catch (error) { return {assets: [], error: error.message}; }
   });
   ipcMain.handle('paperdoll2:assets:load', async (_, assetId, kind) => {
-    try { return await paperdoll2Storage.loadAsset(assetId, paperdollAssetKind(kind)); }
+    try { return await getPaperdoll2Storage().loadAsset(assetId, paperdollAssetKind(kind)); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('paperdoll2:assets:save', async (_, payload) => {
-    try { return await paperdoll2Storage.saveAsset({...payload, kind:paperdollAssetKind(payload?.kind)}); }
+    try { return await getPaperdoll2Storage().saveAsset({...payload, kind:paperdollAssetKind(payload?.kind)}); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('paperdoll2:assets:rename', async (_, payload) => {
-    try { return await paperdoll2Storage.renameAsset({...payload, kind:paperdollAssetKind(payload?.kind)}); }
+    try { return await getPaperdoll2Storage().renameAsset({...payload, kind:paperdollAssetKind(payload?.kind)}); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('paperdoll2:assets:pivot', async (_, payload) => {
-    try { return await paperdoll2Storage.updateAssetPivot({...payload, kind:paperdollAssetKind(payload?.kind)}); }
+    try { return await getPaperdoll2Storage().updateAssetPivot({...payload, kind:paperdollAssetKind(payload?.kind)}); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('paperdoll2:assets:delete', async (_, assetId, kind) => {
-    try { return await paperdoll2Storage.deleteAsset(assetId, paperdollAssetKind(kind)); }
+    try { return await getPaperdoll2Storage().deleteAsset(assetId, paperdollAssetKind(kind)); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('scene:assets:list', async () => {
-    try { return {assets: await paperdoll2Storage.listAssets('scene')}; }
+    try { return {assets: await getPaperdoll2Storage().listAssets('scene')}; }
     catch (error) { return {assets: [], error: error.message}; }
   });
   ipcMain.handle('scene:assets:load', async (_, assetId) => {
-    try { return await paperdoll2Storage.loadAsset(assetId, 'scene'); }
+    try { return await getPaperdoll2Storage().loadAsset(assetId, 'scene'); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('scene:assets:save', async (_, payload) => {
-    try { return await paperdoll2Storage.saveAsset({...payload, kind:'scene'}); }
+    try { return await getPaperdoll2Storage().saveAsset({...payload, kind:'scene'}); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('scene:assets:rename', async (_, payload) => {
-    try { return await paperdoll2Storage.renameAsset({...payload, kind:'scene'}); }
+    try { return await getPaperdoll2Storage().renameAsset({...payload, kind:'scene'}); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('scene:assets:delete', async (_, assetId) => {
     try {
       await assertSceneAssetUnreferenced(assetId);
-      return await paperdoll2Storage.deleteAsset(assetId, 'scene');
+      return await getPaperdoll2Storage().deleteAsset(assetId, 'scene');
     } catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('clipboard:read', () => clipboard.readText());
   ipcMain.handle('clipboard:write', (_, value) => { clipboard.writeText(String(value || '')); return {ok: true}; });
   ipcMain.handle('planning:save', (_, payload) => writePlanning(payload));
   ipcMain.handle('icons:save', (_, payload) => saveIconAsset(payload));
+  ipcMain.handle('icons:base-url', () => iconBaseUrl());
+  ipcMain.handle('icons:load-source', (_, payload) => loadIconSourceDataUrl(iconDirectory(), payload || {}, fs));
   ipcMain.handle('icons:delete', (_, iconId) => deleteIconAsset(iconId));
   ipcMain.handle('icons:delete-source', (_, sourceId) => deleteIconSourceAsset(sourceId));
   ipcMain.handle('icons:open-folder', async () => {
@@ -944,8 +1008,8 @@ app.whenReady().then(async () => {
         return {exists: false, fileName: path.basename(filePath), bytes: 0, mtimeMs: 0, dateText: '—'};
       }
     };
-    const paperdoll2 = await paperdoll2Storage.listBackups();
-    paperdoll2.primaryFile = await statPrimary(paperdoll2Storage.target);
+    const paperdoll2 = await getPaperdoll2Storage().listBackups();
+    paperdoll2.primaryFile = await statPrimary(getPaperdoll2Storage().target);
     let planningItems = [];
     try {
       const autoBackups = await listAutomaticBackups(planningDirectory());
@@ -975,7 +1039,47 @@ app.whenReady().then(async () => {
       primaryFile: await statPrimary(planningPath()),
       rules: {dailyLimit: DAILY_AUTO_BACKUP_LIMIT, totalLimit: AUTO_BACKUP_LIMIT}
     };
-    return {paperdoll2, planning};
+    return {
+      paperdoll2,
+      planning,
+      directory: planningDirectory(),
+      directorySource: planningDirectorySource(),
+      isEnvOverride: Boolean(String(process.env.MUD_PLANNING_DIR || '').trim())
+    };
+  });
+  ipcMain.handle('archives:get-directory', () => ({
+    directory: planningDirectory(),
+    source: planningDirectorySource(),
+    isEnvOverride: Boolean(String(process.env.MUD_PLANNING_DIR || '').trim())
+  }));
+  ipcMain.handle('archives:open-directory', async () => {
+    const dir = planningDirectory();
+    await fs.mkdir(dir, {recursive: true});
+    return shell.openPath(dir);
+  });
+  ipcMain.handle('archives:choose-directory', async () => {
+    if (String(process.env.MUD_PLANNING_DIR || '').trim()) {
+      throw new Error('当前由环境变量 MUD_PLANNING_DIR 固定指定存档目录，无法在应用内切换');
+    }
+    const result = await dialog.showOpenDialog(mainWindow || undefined, {
+      title: '选择策划存档目录（例如仓库内的 quest/策划编辑器存档）',
+      defaultPath: planningDirectory(),
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (result.canceled || !result.filePaths?.[0]) return {canceled: true};
+    const nextDir = saveConfiguredPlanningDirectory(currentStorageConfigPath(), result.filePaths[0]);
+    resolveActivePlanningDir(true);
+    await fs.mkdir(planningDirectory(), {recursive: true});
+    await fs.mkdir(iconDirectory(), {recursive: true});
+    await migratePaperdoll2Storage();
+    if (combatPreviewWindow && !combatPreviewWindow.isDestroyed()) {
+      combatPreviewWindow.destroy();
+      combatPreviewWindow = null;
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.reload();
+    }
+    return {ok: true, directory: nextDir, source: planningDirectorySource()};
   });
   ipcMain.handle('archives:delete', async (_, payload = {}) => {
     const targets = Array.isArray(payload?.targets) ? payload.targets : [];
@@ -987,7 +1091,7 @@ app.whenReady().then(async () => {
     const deleted = [];
     let freedBytes = 0;
     if (pdTargets.length) {
-      const res = await paperdoll2Storage.deleteBackups(pdTargets);
+      const res = await getPaperdoll2Storage().deleteBackups(pdTargets);
       deleted.push(...res.deleted);
       freedBytes += res.freedBytes;
     }
@@ -1009,7 +1113,7 @@ app.whenReady().then(async () => {
     return {ok: true, deleted, freedBytes};
   });
   ipcMain.handle('archives:prune', async () => {
-    const result = await paperdoll2Storage.pruneBackups();
+    const result = await getPaperdoll2Storage().pruneBackups();
     return {ok: true, ...result};
   });
   ipcMain.handle('planning:import', async () => {

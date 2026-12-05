@@ -147,6 +147,8 @@
     previewBridgeUnsubscribes: [],
     clientTargetId: '',
     clientActionRailSelectedId: '',
+    clientActionRailLastStrikeKey: '',
+    clientActionRailStrikeTimer: 0,
     clientStatsOpen: false,
     clientStatsMetric: 'damageDealt',
     lastClientStatsPaintAt: 0,
@@ -507,6 +509,7 @@
     state.paperdollActiveExecutions.clear();
     state.paperdollCompletedPresentation = null;
     state.clientActionRailSelectedId = '';
+    clearClientActionRailStrike();
     state.scenario = normalizeSimulatorScenario(scenario);
     state.engine = new BattleSimulation(state.scenario, {
       presentationPlanner: planBattlePresentation
@@ -527,6 +530,10 @@
       const suppressVisualCombat = state.suppressCombatPresentation || isStaticPlannerMode();
       if (event.type === 'battle_start') showClientFormationIntro();
       if (!suppressVisualCombat && event.type === 'action_start') {
+        if (state.clientPreview && event.source === 'basic_main') {
+          const actorTeam = state.engine.getUnit(event.actorId)?.config.team || 'ally';
+          triggerClientActionRailStrike(actorTeam, `${event.executionId || ''}:${event.actorId || ''}`);
+        }
         if (state.paperdollPlayer?.playAction(event)) {
           state.paperdollActiveExecutions.add(event.executionId);
         }
@@ -699,7 +706,7 @@
               <button type="button" class="combat-zoom-button" data-action="zoom-in" aria-label="放大战场" title="放大战场">＋</button>
             </div>
             <div class="combat-client-action-rail" role="group" aria-label="全员普攻行动进度">
-              <span class="combat-client-action-rail-readout" data-role="client-action-rail-readout">全员普攻进度</span>
+              <span class="combat-client-action-rail-readout is-idle" data-role="client-action-rail-readout" aria-live="polite"></span>
               <div class="combat-client-action-track" data-role="client-action-track"></div>
             </div>
             <div class="combat-battlefield"></div>
@@ -1992,7 +1999,7 @@
   }
 
   function currentItemStoreData() {
-    try { return window.__mudItemStore?.get?.() || {items: [], sets: [], equipped: {}, equippedInstances: {}}; }
+    try { return window.__mudItemStore?.peek?.() || window.__mudItemStore?.get?.() || {items: [], sets: [], equipped: {}, equippedInstances: {}}; }
     catch (_) { return {items: [], sets: [], equipped: {}, equippedInstances: {}}; }
   }
 
@@ -2402,10 +2409,10 @@
       syncPaperdollScene();
       if (state.initialized) renderEditor();
     } catch (error) {
-      console.error('读取纸娃娃 PRO 动作库失败', error);
+      console.error('读取纸娃娃动作库失败', error);
       state.paperdollActions = [];
       state.paperdollLibraryReady = false;
-      if (state.initialized) toast(`读取纸娃娃 PRO 动作库失败：${error.message}`, true);
+      if (state.initialized) toast(`读取纸娃娃动作库失败：${error.message}`, true);
     }
   }
 
@@ -2445,18 +2452,55 @@
 
   function clientActionRailItems(units, presentation) {
     const actingBasicId = presentation?.source === 'basic_main' ? presentation.actorId : '';
+    const actingExecutionId = presentation?.source === 'basic_main' ? (presentation.executionId || '') : '';
     const items = (units || []).filter(unit => unit.runtime?.state === 'standing').map(unit => {
       const actual = Number(unit.runtime.mainProgress);
-      const ratio = unit.config.id === actingBasicId ? 1 : Math.max(0, Math.min(1, Number.isFinite(actual) ? actual : 0));
+      const acting = unit.config.id === actingBasicId;
+      const ratio = acting ? 1 : Math.max(0, Math.min(1, Number.isFinite(actual) ? actual : 0));
       return {
         id: unit.config.id,
         name: unit.config.name,
         team: unit.config.team,
+        isSelf: Boolean(unit.config.isSelf),
+        acting,
+        strikeKey: acting ? `${actingExecutionId}:${unit.config.id}` : '',
         ratio,
         percent: Math.round(ratio * 100)
       };
     }).sort((a, b) => Number(a.team === 'enemy') - Number(b.team === 'enemy') || a.id.localeCompare(b.id));
     return items;
+  }
+
+  function clearClientActionRailStrike() {
+    if (state.clientActionRailStrikeTimer) {
+      window.clearTimeout(state.clientActionRailStrikeTimer);
+      state.clientActionRailStrikeTimer = 0;
+    }
+    state.clientActionRailLastStrikeKey = '';
+    const track = root.querySelector('.combat-client-action-rail [data-role="client-action-track"]');
+    if (track) {
+      track.classList.remove('is-striking');
+      delete track.dataset.strikeTeam;
+    }
+  }
+
+  function triggerClientActionRailStrike(team, strikeKey) {
+    if (!state.clientPreview || !strikeKey || strikeKey === state.clientActionRailLastStrikeKey) return;
+    const track = root.querySelector('.combat-client-action-rail [data-role="client-action-track"]');
+    if (!track) return;
+    state.clientActionRailLastStrikeKey = strikeKey;
+    if (state.clientActionRailStrikeTimer) {
+      window.clearTimeout(state.clientActionRailStrikeTimer);
+      state.clientActionRailStrikeTimer = 0;
+    }
+    track.classList.remove('is-striking');
+    track.dataset.strikeTeam = team === 'enemy' ? 'enemy' : 'ally';
+    void track.offsetWidth;
+    track.classList.add('is-striking');
+    state.clientActionRailStrikeTimer = window.setTimeout(() => {
+      state.clientActionRailStrikeTimer = 0;
+      if (track.isConnected) track.classList.remove('is-striking');
+    }, 300);
   }
 
   function paintClientActionRail() {
@@ -2467,22 +2511,37 @@
     const items = clientActionRailItems(state.engine.units, state.engine.getPresentation());
     const dots = [...track.querySelectorAll('.combat-client-action-dot')];
     if (dots.length !== items.length || dots.some((dot, index) => dot.dataset.railUnitId !== items[index].id)) {
-      track.innerHTML = items.map(item => `<button type="button" class="combat-client-action-dot" data-rail-unit-id="${escapeHtml(item.id)}" data-team="${escapeHtml(item.team)}" data-progress="${item.percent}"></button>`).join('');
+      track.innerHTML = items.map(item => `<button type="button" class="combat-client-action-dot" data-rail-unit-id="${escapeHtml(item.id)}" data-team="${escapeHtml(item.team)}" data-self="${item.isSelf ? 'true' : 'false'}" data-progress="${item.percent}"></button>`).join('');
+    }
+    const actingItem = items.find(item => item.acting) || null;
+    if (actingItem) {
+      triggerClientActionRailStrike(actingItem.team, actingItem.strikeKey);
     }
     [...track.querySelectorAll('.combat-client-action-dot')].forEach((dot, index) => {
       const item = items[index];
       dot.style.setProperty('--client-rail-progress', `${item.ratio * 100}%`);
+      const tailFactor = item.ratio <= 0.01 ? 0 : Math.min(1, item.ratio / 0.16);
+      dot.style.setProperty('--client-rail-tail', tailFactor.toFixed(3));
+      const selfValue = item.isSelf ? 'true' : 'false';
+      if (dot.dataset.self !== selfValue) dot.dataset.self = selfValue;
       if (dot.dataset.progress !== String(item.percent)) dot.dataset.progress = String(item.percent);
       const label = `${TEAM_LABELS[item.team] || item.team} · ${item.name} · 普攻 ${item.percent}%`;
       if (dot.title !== label) dot.title = label;
       if (dot.getAttribute('aria-label') !== label) dot.setAttribute('aria-label', label);
+      dot.classList.toggle('is-moving', item.ratio > 0.01);
+      dot.classList.toggle('is-ready', item.ratio >= 0.85);
+      dot.classList.toggle('is-acting', item.acting);
       dot.classList.toggle('is-selected', item.id === state.clientActionRailSelectedId);
     });
     const selected = items.find(item => item.id === state.clientActionRailSelectedId);
     if (!selected) state.clientActionRailSelectedId = '';
-    setText(rail.querySelector('[data-role="client-action-rail-readout"]'), selected
-      ? `${TEAM_LABELS[selected.team] || selected.team} · ${selected.name} · 普攻 ${selected.percent}%`
-      : `全员普攻进度 · ${items.length} 人`);
+    const readout = rail.querySelector('[data-role="client-action-rail-readout"]');
+    if (readout) {
+      readout.classList.toggle('is-idle', !selected);
+      setText(readout, selected
+        ? `${TEAM_LABELS[selected.team] || selected.team} · ${selected.name} · 普攻 ${selected.percent}%`
+        : '');
+    }
   }
 
   function presentNoTargetEvent(event) {
@@ -3819,7 +3878,7 @@
     const Core = window.Paperdoll2Core;
     const data = state.paperdollPlayer?.pickerData?.();
     if (!Battle?.openActionPicker || !Core || !data?.library) {
-      toast('正在读取 PRO 动作库，请稍候', true);
+      toast('正在读取纸娃娃动作库，请稍候', true);
       return;
     }
     const fieldWrap = button.closest('.combat-field');
@@ -3890,8 +3949,8 @@
         </div>
       </div>`;
     };
-    return `<details data-editor-section="paperdoll"><summary>纸娃娃 PRO · 独立动作分配</summary>
-      <div class="combat-action-head combat-paperdoll-head"><span>绑定当前角色 ID；换阵位保留，复制角色后可分别修改。</span><span class="combat-action-buttons"><button type="button" data-action="paperdoll-autofill-weapon" title="按当前主武器类别从已打标动作中随机填充一套动作">按武器随机配动作</button><button type="button" data-action="open-paperdoll-pro">打开 PRO 动作编辑器</button></span></div>
+    return `<details data-editor-section="paperdoll"><summary>纸娃娃 · 独立动作分配</summary>
+      <div class="combat-action-head combat-paperdoll-head"><span>绑定当前角色 ID；换阵位保留，复制角色后可分别修改。</span><span class="combat-action-buttons"><button type="button" data-action="paperdoll-autofill-weapon" title="按当前主武器类别从已打标动作中随机填充一套动作">按武器随机配动作</button><button type="button" data-action="open-paperdoll-pro">打开动作编辑器</button></span></div>
       <div class="combat-field-grid">
         ${paperdollActionPickerField({label: '持续姿态', selectAttrs: 'data-paperdoll-field="stance"', category: 'stance', selected: binding.stance || '', title: '选择持续姿态动作'})}
         <label class="combat-field wide"><span>普攻演出模式</span><select data-paperdoll-field="attackMode">
@@ -3929,7 +3988,7 @@
           </div>
         </div>
         ${PAPERDOLL_REACTION_GROUPS.map(renderReactionGroup).join('')}
-        <p class="combat-field-note">三段组合模式按「站立 → 起手 → 攻击(×N) → 收招 → 站立」平滑衔接，未来接入武学系统后将直接由当前激发的套路决定。受击、闪避与招架均按攻击点部位（头/躯干/下盘）自动匹配；未配该部位或远程攻击时默认回退到躯干，再兜底至已分配部位。${state.paperdollLibraryReady ? `动作库已读取 ${state.paperdollActions.length} 条动作。` : '正在读取 PRO 动作库。'}</p>
+        <p class="combat-field-note">三段组合模式按「站立 → 起手 → 攻击(×N) → 收招 → 站立」平滑衔接，未来接入武学系统后将直接由当前激发的套路决定。受击、闪避与招架均按攻击点部位（头/躯干/下盘）自动匹配；未配该部位或远程攻击时默认回退到躯干，再兜底至已分配部位。${state.paperdollLibraryReady ? `动作库已读取 ${state.paperdollActions.length} 条动作。` : '正在读取动作库。'}</p>
       </div>
     </details>`;
   }
@@ -4091,10 +4150,10 @@
       const zhName = Equipment?.ENGINE_TO_WEAPON_CATEGORY?.[nextActive.weaponType] || nextActive.weaponType;
       const slotHint = nextActive.slot === 'off' ? '（副武器）' : '';
       const note = nextActive.slot === 'fist'
-        ? '，已回退拳脚并自动切换空手 PRO 动作'
+        ? '，已回退拳脚并自动切换空手动作'
         : (auto.fallbackUsed
           ? `，动作库暂无「${zhName}」标签动作，已回退空手动作`
-          : `，已自动切换「${zhName}」${slotHint}配套 PRO 动作`);
+          : `，已自动切换「${zhName}」${slotHint}配套动作`);
       return {paperdoll: auto.paperdoll, basicSegments: auto.basicSegments, note, changed: true};
     }
     const curSegs = Array.isArray(unit.config.basicSegments) ? unit.config.basicSegments : [];
@@ -4143,7 +4202,7 @@
     if (!Equipment) return '';
     const itemStore = currentItemStoreData();
     const items = Array.isArray(itemStore.items) ? itemStore.items : [];
-    const iconMap = new Map((itemStore.icons || []).map(ic => [String(ic.id), ic.dataUrl || '']));
+    const iconMap = new Map((itemStore.icons || []).map(ic => [String(ic.id), ic]));
     const summary = unit.equipmentSummary || Equipment.computeUnitEffectiveStats(unit.config, itemStore);
     const equipped = unit.config.equipped || {};
     const mainItem = summary.equippedBySlot?.mainWeapon;
@@ -4156,7 +4215,8 @@
       const qColor = resolved ? (EQUIP_QUALITY_COLORS[resolved.quality] || '#d7d7d7') : '';
       const levelWarn = resolved && Number(resolved.levelReq || 0) > unit.config.level;
       const isRandom = resolved && resolved.equipmentMode === 'random';
-      const iconUrl = resolved?.iconId ? (iconMap.get(String(resolved.iconId)) || '') : '';
+      const iconEntry = resolved?.iconId ? iconMap.get(String(resolved.iconId)) : null;
+      const iconUrl = resolved?.iconId ? (iconEntry?.dataUrl || window.__mudItemStore?.iconUrl?.(iconEntry || resolved.iconId) || '') : '';
       const segTag = (slotKey === 'mainWeapon' || slotKey === 'offWeapon') && resolved?.combatProfile?.attackSegments
         ? ` · ${Equipment.formatAttackSegmentsSummary(resolved.combatProfile.attackSegments)}` : '';
       const catTag = resolved?.weaponCategory ? `${resolved.weaponCategory}${resolved.handType ? `·${resolved.handType}` : ''}` : '';
@@ -4190,7 +4250,7 @@
 
     return `<details data-editor-section="equipment"><summary>穿戴装备（${summary.equippedCount}/13 · 唯一物品源）</summary>
       <div class="combat-equip-toolbar">
-        <span>点击任意槽位打开筛选选择器；主武器自动同步攻速/段数与 PRO 动作。</span>
+        <span>点击任意槽位打开筛选选择器；主武器自动同步攻速/段数与纸娃娃动作。</span>
         <div class="combat-equip-toolbar-btns">
           <button type="button" data-action="equip-random-weapon" title="按角色等级从物品库随机穿戴一把主武器"${items.length ? '' : ' disabled'}>🎲 随机武器</button>
           <button type="button" data-action="equip-random-all" title="按角色等级从物品库随机填满可用装备槽"${items.length ? '' : ' disabled'}>🎲 随机配装</button>
@@ -5058,8 +5118,7 @@
     try {
       state.engine.updateUnit(unit.config.id, patch);
       if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
-      updateScenarioFromEngine(false);
-      savePlanningNow(false);
+      updateScenarioFromEngine();
       render();
       toast(`${item ? `已穿戴「${item.name}」` : `已卸下${Equipment.ROLE_SLOT_LABELS[slot]}`}${extraNote}`);
     } catch (error) {
@@ -5157,7 +5216,7 @@
     const targetSegs = Math.max(computeTargetSegmentCountForHand(active.hand), unit.config.basicSegments?.length || 1);
     const auto = buildPaperdollBindingForWeaponCategory(weaponType, state.paperdollActions, targetSegs);
     if (!auto.paperdoll) {
-      toast('动作库中暂无带武器标签的动作，请先在 PRO 编辑器为动作勾选适用武器', true);
+      toast('动作库中暂无带武器标签的动作，请先在纸娃娃系统为动作勾选适用武器', true);
       return;
     }
     state.engine.updateUnit(unit.config.id, {paperdoll: auto.paperdoll, basicSegments: auto.basicSegments});
@@ -5165,7 +5224,7 @@
     updateScenarioFromEngine();
     render();
     const zhName = Equipment?.ENGINE_TO_WEAPON_CATEGORY?.[weaponType] || weaponType;
-    toast(auto.fallbackUsed ? `动作库暂无「${zhName}」动作，已按空手动作随机填充` : `已按「${zhName}」标签随机重新分配 PRO 动作`);
+    toast(auto.fallbackUsed ? `动作库暂无「${zhName}」动作，已按空手动作随机填充` : `已按「${zhName}」标签随机重新分配动作`);
   }
 
   function applyRandomEquipment(mode = 'weapon') {
@@ -5196,8 +5255,7 @@
     if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
     state.engine.updateUnit(unit.config.id, patch);
     if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
-    updateScenarioFromEngine(false);
-    savePlanningNow(false);
+    updateScenarioFromEngine();
     render();
     toast(mode === 'weapon'
       ? (mainItem ? `已随机穿戴主武器「${mainItem.name}」${synced.note || ''}` : '物品库暂无可穿戴武器')
@@ -6087,8 +6145,28 @@
     });
   }
 
+  function isCombatPageActive() {
+    return isStandalonePreview || Boolean(document.getElementById('combat-simulation-page')?.classList.contains('active'));
+  }
+
+  function startCombatAnimationLoop() {
+    if (state.frameId || !isCombatPageActive()) return;
+    state.lastFrameAt = 0;
+    state.frameId = window.requestAnimationFrame(animationFrame);
+  }
+
+  function stopCombatAnimationLoop() {
+    if (!state.frameId) return;
+    window.cancelAnimationFrame(state.frameId);
+    state.frameId = 0;
+    state.lastFrameAt = 0;
+  }
+
   function switchPage(page) {
     const next = page === 'combat' ? 'combat' : (page === 'items' ? 'items' : (page === 'formulas' ? 'formulas' : (page === 'paperdoll2' ? 'paperdoll2' : 'map')));
+    if (next !== 'items') {
+      try { window.__mudFlushItemEditor?.(); } catch (_) {}
+    }
     document.querySelectorAll('[data-app-page]').forEach(button => {
       const active = button.dataset.appPage === next;
       button.classList.toggle('active', active);
@@ -6105,13 +6183,23 @@
       state.martialRuntime?.resume();
       render();
       sizeBattlefieldStage(true);
+      startCombatAnimationLoop();
     } else {
       state.effectRuntime?.pause();
       state.martialRuntime?.pause();
+      stopCombatAnimationLoop();
+      if (next === 'map') window.__mudOnMapPageActivated?.();
+      else if (next === 'formulas') window.__mudOnFormulaPageActivated?.();
+      else if (next === 'items') window.__mudOnItemsPageActivated?.();
     }
   }
 
   function animationFrame(timestamp) {
+    state.frameId = 0;
+    if (!isCombatPageActive()) {
+      state.lastFrameAt = 0;
+      return;
+    }
     const delta = state.lastFrameAt ? Math.min(0.1, (timestamp - state.lastFrameAt) / 1000) : 0;
     state.lastFrameAt = timestamp;
     if (state.engine?.status === 'running' && delta > 0) {
@@ -6150,11 +6238,16 @@
         status: state.engine.status,
         presentation: state.engine.getPresentation() || state.paperdollCompletedPresentation
       });
-      paintPaperdollHudPositions();
+      if (state.clientPreview) paintPaperdollHudPositions();
       state.paperdollCompletedPresentation = null;
     }
-    paintClientTestStatuses(timestamp);
-    syncCombatAnimationSpeed();
+    if (state.clientPreview) {
+      paintClientTestStatuses(timestamp);
+      if (state.speed !== 1 && timestamp - (state.lastAnimSpeedSyncAt || 0) >= 120) {
+        state.lastAnimSpeedSyncAt = timestamp;
+        syncCombatAnimationSpeed();
+      }
+    }
     state.frameId = window.requestAnimationFrame(animationFrame);
   }
 
@@ -6227,6 +6320,10 @@
     bindEvents();
     render();
     state.sceneLayerController?.refresh();
+    if (!isStandalonePreview && document.getElementById('combat-simulation-page')?.classList.contains('active')) {
+      getStore()?.setPage?.('combat');
+      window.requestAnimationFrame(() => sizeBattlefieldStage(true));
+    }
     window.__mudCombatPreview = Object.freeze({get: clientPreviewState, set: setClientPreview, setSpeed: setClientPlaybackSpeed});
     state.initialized = true;
     if (isStandalonePreview) {
@@ -6317,13 +6414,64 @@
     });
     const battlefield = root.querySelector('.combat-battlefield');
     if (battlefield) state.resizeObserver.observe(battlefield);
-    state.frameId = window.requestAnimationFrame(animationFrame);
+    startCombatAnimationLoop();
     window.addEventListener('mud:planning-loaded', refreshFromStore);
     window.addEventListener('mud-planning-loaded', refreshFromStore);
-    window.addEventListener('mud-item-store-changed', () => {
-      state.engine.refreshAllUnitEquipment();
-      render();
-    });
+  function syncUnitsAfterItemStoreChange() {
+    if (!state.engine) return;
+    const itemStore = currentItemStoreData();
+    const itemMap = new Map((itemStore.items || []).map(item => [String(item.id), item]));
+    const prevHands = new Map();
+    let scenarioMutated = false;
+
+    for (const unit of state.engine.units) {
+      prevHands.set(unit.config.id, {
+        mainHand: clone(unit.config.mainHand),
+        offHand: clone(unit.config.offHand)
+      });
+      const instances = unit.config.equippedInstances;
+      if (instances && typeof instances === 'object') {
+        let cleaned = null;
+        for (const [slot, inst] of Object.entries(instances)) {
+          const itemId = String(unit.config.equipped?.[slot] || '');
+          const template = itemId ? itemMap.get(itemId) : null;
+          if (!itemId || !template || template.equipmentMode !== 'random' || !inst || (inst.templateId !== itemId && inst.id !== itemId)) {
+            if (!cleaned) cleaned = {...instances};
+            delete cleaned[slot];
+          }
+        }
+        if (cleaned) {
+          unit.config.equippedInstances = cleaned;
+          scenarioMutated = true;
+        }
+      }
+    }
+
+    state.engine.refreshAllUnitEquipment({itemStoreData: itemStore});
+
+    for (const unit of state.engine.units) {
+      const prev = prevHands.get(unit.config.id);
+      if (!prev) continue;
+      const synced = syncPaperdollPatchForWeaponChange(
+        {...unit, config: {...unit.config, mainHand: prev.mainHand, offHand: prev.offHand}},
+        unit.config.mainHand,
+        unit.config.offHand
+      );
+      if (synced.changed) {
+        const patch = {};
+        if (synced.paperdoll) patch.paperdoll = synced.paperdoll;
+        if (synced.basicSegments) patch.basicSegments = synced.basicSegments;
+        state.engine.updateUnit(unit.config.id, patch);
+        if (patch.paperdoll) state.paperdollPlayer?.setBindings(unit.config.id, patch.paperdoll);
+        scenarioMutated = true;
+      }
+    }
+
+    updateScenarioFromEngine(false);
+    if (isCombatPageActive()) render();
+  }
+
+    window.addEventListener('mud-item-store-changed', syncUnitsAfterItemStoreChange);
     window.__mudCombatFlushPending = () => {
       if (state.saveTimer) savePlanningNow(false);
     };

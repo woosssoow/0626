@@ -47,7 +47,7 @@
   const previousIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>';
   const nextIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg>';
   const loopIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4l3 3-3 3"/><path d="M20 7H7a4 4 0 0 0-4 4"/><path d="M7 20l-3-3 3-3"/><path d="M4 17h13a4 4 0 0 0 4-4"/></svg>';
-  const state={lib:C.defaultLibrary(),revision:0,ready:false,blocked:false,time:0,timeDirty:false,timelineActionId:null,bone:'rl',selected:null,weaponId:null,weaponAssetId:null,effectAssetId:null,effectGradientDrawMode:false,effectGradientDrag:null,assets:{},viewMode:'skeleton',poseDraftBeforePreview:null,keyframeEditSession:null,anchorDrag:null,positionDrag:null,attackPointDrag:null,timelineFrameDrag:null,timelineCursorDrag:null,timelineFrameClickSuppressed:false,framePosePreviewActive:false,framePosePreviewId:null,
+  const state={lib:C.defaultLibrary(),revision:0,ready:false,blocked:false,time:0,timeDirty:false,timelineActionId:null,bone:'rl',selected:null,weaponId:null,weaponAssetId:null,effectAssetId:null,effectGradientDrawMode:false,effectGradientDrag:null,assets:{},viewMode:'timeline',poseDraftBeforePreview:null,keyframeEditSession:null,anchorDrag:null,positionDrag:null,attackPointDrag:null,timelineFrameDrag:null,timelineCursorDrag:null,timelineFrameClickSuppressed:false,framePosePreviewActive:false,framePosePreviewId:null,
     timelineEffectId:null,timelineEffectDrag:null,timelineEffectFrameDrag:null,timelineEffectBarDrag:null,timelineEffectLibraryDrag:null,timelineEffectLibrarySearch:'',expandedEffectIds:new Set(),
     actionSidebarOpen:true,actionFilter:'all',collapsedActionCategories:new Set(),actionCategoryGroupExpanded:new Map(),
     comboOpen:false,comboPlaying:false,comboLoop:false,comboTime:0,comboRaf:0,comboConfig:{stanceId:'',startupId:'',strikeIds:[''],recoveryId:'',transitionMs:100},previewPreviousKeyframe:null,
@@ -58,16 +58,17 @@
     timelineSampler:null,timelineSamplerGeneration:-1,sampleCache:null,sampledAttachmentTransforms:null,playbackMarkers:[],
     drag:null,canvasPan:null,weaponDrag:null,weaponTransformMode:false,weaponTransformSnapshot:null,nodeFocus:null,wheelTimer:0,width:700,height:470,view:{x:350,y:210,scale:1},hits:[],message:'正在读取火柴人库…',error:false};
   const blankDraftJson=JSON.stringify(state.lib.draft);
-  let framePoseFolderId=null;
+  let framePoseFolderId=null,framePosePickerMode='keyframe';
+  let tlEffectFolderId=null,tlEffectLibraryMode='add';
   window.__paperdoll2PlaybackMarkers=[];
   const q=id=>root.querySelector('#sf-'+id),current=()=>state.turn?.pose||state.lib.draft.pose;
   root.innerHTML=`<div class="sf-app">
-    <header class="sf-toolbar"><nav class="sf-view-tabs" aria-label="纸娃娃系统 PRO 编辑工作区"><button type="button" id="sf-view-skeleton" class="sf-view-tab sf-active" aria-selected="true">骨骼编辑</button><button type="button" id="sf-view-timeline" class="sf-view-tab" aria-selected="false">时间轴编辑</button></nav>
+    <header class="sf-toolbar"><nav class="sf-view-tabs" aria-label="纸娃娃系统编辑工作区"><button type="button" id="sf-view-timeline" class="sf-view-tab sf-active" aria-selected="true">时间轴编辑</button><button type="button" id="sf-view-skeleton" class="sf-view-tab" aria-selected="false">骨骼编辑</button></nav>
       <span id="sf-save-state" role="status">正在读取…</span>
       <button type="button" id="sf-undo" class="sf-history-button" aria-label="撤销" title="撤销（⌘Z / Ctrl+Z）">${undoIcon}</button><button type="button" id="sf-redo" class="sf-history-button" aria-label="重做" title="重做（⇧⌘Z / Ctrl+Y）">${redoIcon}</button>
-      <div id="sf-pose-actions" class="sf-toolbar-actions"><button type="button" id="sf-new">新姿势</button><button type="button" id="sf-save-as">另存为</button><button type="button" id="sf-save" class="sf-primary" title="⌘S / Ctrl+S">保存姿势</button></div>
-      <div id="sf-timeline-actions" class="sf-toolbar-actions" hidden><button type="button" id="sf-new-timeline">新动作</button><button type="button" id="sf-save-timeline-as">另存为</button><button type="button" id="sf-rename-timeline">改名</button><button type="button" id="sf-save-timeline" class="sf-primary" title="⌘S / Ctrl+S">保存动作</button></div></header>
-    <div id="sf-skeleton-view" class="sf-view sf-skeleton-view">
+      <div id="sf-pose-actions" class="sf-toolbar-actions" hidden><button type="button" id="sf-new">新姿势</button><button type="button" id="sf-save-as">另存为</button><button type="button" id="sf-save" class="sf-primary" title="⌘S / Ctrl+S">保存姿势</button></div>
+      <div id="sf-timeline-actions" class="sf-toolbar-actions"><button type="button" id="sf-new-timeline">新动作</button><button type="button" id="sf-save-timeline-as">另存为</button><button type="button" id="sf-rename-timeline">改名</button><button type="button" id="sf-save-timeline" class="sf-primary" title="⌘S / Ctrl+S">保存动作</button></div></header>
+    <div id="sf-skeleton-view" class="sf-view sf-skeleton-view" hidden>
     <div class="sf-workspace">
       <aside class="sf-library sf-panel" aria-label="姿势与分组"><div class="sf-panel-title"><strong>姿势与分组</strong><button type="button" id="sf-master-eye" class="sf-icon" title="全部显示／隐藏" aria-label="姿势库总显隐"></button></div>
         <div class="sf-library-tools"><button type="button" id="sf-group">＋ 新建组</button><button type="button" id="sf-expand">展开全部</button><button type="button" id="sf-collapse">折叠全部</button></div>
@@ -77,7 +78,7 @@
         <p class="sf-hint">点击姿势继续编辑；拖到项目上、下边缘可排序，拖到分组中间可移入组。组的眼睛影响子项目，眼睛不删除数据。</p>
       </aside>
       <main class="sf-center"><div id="sf-keyframe-edit-banner" class="sf-keyframe-edit-banner sf-panel" hidden role="region" aria-label="关键帧编辑返回条"><div class="sf-kf-banner-info"><span class="sf-kf-banner-badge">关键帧编辑</span><span id="sf-kf-banner-text" class="sf-kf-banner-text"></span></div><div class="sf-kf-banner-actions"><label id="sf-kf-prev-ref-wrap" class="sf-kf-prev-ref-toggle" hidden title="临时将时间轴里的上一关键帧作为浅蓝参考残影叠加在画布上，返回时间轴后自动恢复原参考设置"><input id="sf-kf-prev-ref" type="checkbox">显示上一关键帧作参考</label><button type="button" id="sf-kf-save-return" class="sf-primary">保存并返回时间轴</button><button type="button" id="sf-kf-cancel-return">放弃并返回</button></div></div><div class="sf-pose-meta sf-panel"><label>姿势名称<input id="sf-name" maxlength="80" aria-label="姿势名称"></label><label>保存到<select id="sf-destination" aria-label="姿势保存分组"></select></label></div>
-        <div class="sf-stage-wrap"><div class="sf-stage-tools"><div class="sf-stage-control-group"><label><input id="sf-arrow" type="checkbox" checked>朝向箭头</label><label title="在骨骼编辑画布用蓝／红区分左右四肢，并在手腕脚踝标注左／右；仅用于编辑辅助，不影响时间轴预览与战斗模拟"><input id="sf-side-colors" type="checkbox" checked>区分左右</label></div><div class="sf-stage-control-group"><button type="button" id="sf-ground-lock" role="switch" aria-checked="false" title="点击切换自动贴脚／锁定地面"><span class="sf-ground-switch" aria-hidden="true"></span><span id="sf-ground-mode-label">自动贴脚</span></button><div class="sf-reference-controls"><label title="浅蓝实线仅作参考，与当前人物使用同一地面和比例"><input id="sf-reference" type="checkbox">显示参考</label><label title="取消勾选后隐藏骨骼编辑锚点"><input id="sf-handles" type="checkbox" checked>显示锚点</label><select id="sf-reference-source" aria-label="参考来源" title="默认参考随当前转向；已保存姿势保留原动作和朝向。选择来源会显示参考。"><option value="default">默认参考</option><option value="pose">已保存姿势</option></select><select id="sf-reference-pose" aria-label="选择参考姿势" hidden></select></div><button type="button" id="sf-fit">适应画布</button></div></div>
+        <div class="sf-stage-wrap"><div class="sf-stage-tools"><div class="sf-stage-control-group"><label><input id="sf-arrow" type="checkbox" checked>朝向箭头</label><label title="在骨骼编辑画布用蓝／红区分左右四肢，并在手腕脚踝标注左／右；仅用于编辑辅助，不影响时间轴预览与战斗模拟"><input id="sf-side-colors" type="checkbox" checked>区分左右</label></div><div class="sf-stage-control-group"><button type="button" id="sf-ground-lock" role="switch" aria-checked="false" title="点击切换自动贴脚／锁定地面"><span class="sf-ground-switch" aria-hidden="true"></span><span id="sf-ground-mode-label">自动贴脚</span></button><div class="sf-reference-controls"><label title="浅蓝实线仅作参考，与当前人物使用同一地面和比例"><input id="sf-reference" type="checkbox">显示参考</label><label title="取消勾选后隐藏骨骼编辑锚点"><input id="sf-handles" type="checkbox" checked>显示锚点</label><select id="sf-reference-source" aria-label="参考来源" title="默认参考随当前转向；已保存姿势保留原动作和朝向。选择来源会显示参考。"><option value="default">默认参考</option><option value="pose">已保存姿势</option></select><select id="sf-reference-pose" class="sf-frame-pose-source" aria-label="选择参考姿势" aria-hidden="true" tabindex="-1" hidden></select><button type="button" id="sf-reference-pose-toggle" class="sf-reference-pose-toggle" aria-label="选择参考姿势" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-frame-pose-picker" hidden><span id="sf-reference-pose-label">暂无已保存姿势</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><button type="button" id="sf-fit">适应画布</button></div></div>
           <div class="sf-stage-canvas"><svg id="sf-stage" role="img" aria-label="火柴人骨骼编辑画布"></svg><svg id="sf-socket-flash" aria-hidden="true"></svg></div><div id="sf-hidden" class="sf-hidden-note" hidden>当前姿势已隐藏，点击眼睛重新显示</div>
           <div id="sf-stage-footer" class="sf-stage-footer"><div class="sf-stage-legend"><span id="sf-node-mode" class="sf-node-mode">全部关节点 · 点击节点显示相关控制</span><span id="sf-side-legend" class="sf-side-legend"><i class="sf-side-chip sf-side-left"></i>左肢<i class="sf-side-chip sf-side-right"></i>右肢</span><span><i class="sf-dot"></i>圆点调姿势／角度</span><span><i class="sf-square"></i>方点调长度</span><span><i class="sf-diamond"></i>菱形调弧度</span><span id="sf-reference-hint" hidden>参考残影</span></div><div class="sf-zoom-controls" role="group" aria-label="画布视图缩放" title="在画布内滚动鼠标滚轮缩放，范围 25%～400%"><button type="button" id="sf-zoom-out" aria-label="缩小视图">−</button><output id="sf-zoom-value" aria-label="当前视图缩放">100%</output><button type="button" id="sf-zoom-in" aria-label="放大视图">＋</button><button type="button" id="sf-zoom-reset" title="回到 100% 并居中">重置</button></div></div></div>
         <div class="sf-facing sf-panel"><div class="sf-row"><strong>身体转向</strong><output id="sf-facing-value"></output><label class="sf-yaw-toggle" title="关闭时范围 -90°～+90°；开启后支持 -180°～+180° 全周 360° 转向"><input id="sf-allow-full-yaw" type="checkbox">允许 360°</label><button type="button" id="sf-turn">预览 180° 转身</button></div>
@@ -105,13 +106,12 @@
           <p class="sf-hint" id="sf-weapon-hint">自由模式的位置相对于纸娃娃根节点保存。跟随模式的位置相对于挂点保存。</p>
         </div>
         </div>
-        <div class="sf-panel-title sf-inspector-heading sf-layers-title sf-effect-title"><button type="button" id="sf-effect-collapse" class="sf-attachment-collapse" aria-label="收起特效层" aria-expanded="true" aria-controls="sf-effect-body"><span class="sf-layer-chevron" aria-hidden="true">▾</span><strong>特效层</strong></button><button type="button" id="sf-effect-eye" class="sf-icon" aria-label="特效层总显隐"></button></div>
-        <div id="sf-effect-body" class="sf-attachment-body">
-          <div class="sf-weapon-library"><label>已导入素材<select id="sf-effect-library" aria-label="选择已导入特效素材"></select></label><button type="button" id="sf-effect-add">添加到姿势</button></div>
-          <div class="sf-weapon-tools"><button type="button" id="sf-effect-import">导入 SVG</button><button type="button" id="sf-effect-rename-asset">素材改名</button><button type="button" id="sf-effect-transform" title="Command+T / Ctrl+T">自由变换</button><input id="sf-effect-file" type="file" accept=".svg,image/svg+xml" hidden></div>
+        <div class="sf-panel-title sf-inspector-heading sf-layers-title sf-effect-title"><button type="button" id="sf-effect-collapse" class="sf-attachment-collapse" aria-label="展开特效层" aria-expanded="false" aria-controls="sf-effect-body"><span class="sf-layer-chevron" aria-hidden="true">▾</span><strong>特效层</strong></button><button type="button" id="sf-effect-eye" class="sf-icon" aria-label="特效层总显隐"></button></div>
+        <div id="sf-effect-body" class="sf-attachment-body" hidden>
+          <div class="sf-weapon-library sf-effect-unified-bar"><select id="sf-effect-library" class="sf-frame-pose-source" aria-label="选择已导入特效素材" hidden aria-hidden="true" tabindex="-1"></select><button type="button" id="sf-effect-gallery-open" class="sf-effect-gallery-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-tl-effect-library">＋ 从特效库添加</button><button type="button" id="sf-effect-transform" title="Command+T / Ctrl+T">自由变换</button><button type="button" id="sf-effect-add" hidden aria-hidden="true" tabindex="-1">添加到姿势</button><button type="button" id="sf-effect-import" hidden aria-hidden="true" tabindex="-1">导入 SVG</button><button type="button" id="sf-effect-rename-asset" hidden aria-hidden="true" tabindex="-1">素材改名</button><input id="sf-effect-file" type="file" accept=".svg,image/svg+xml" hidden></div>
           <div id="sf-effects" class="sf-layers sf-weapons" role="list" aria-label="特效实例"></div>
           <div id="sf-effect-editor" class="sf-weapon-editor" hidden>
-            <div class="sf-number-row"><label>实例名称<input id="sf-effect-name" type="text" maxlength="80"></label><label>资源<select id="sf-effect-asset"></select></label></div>
+            <div class="sf-number-row"><label>实例名称<input id="sf-effect-name" type="text" maxlength="80"></label><div class="sf-tl-effect-asset-field sf-effect-asset-field"><span>资源</span><select id="sf-effect-asset" class="sf-frame-pose-source" hidden aria-hidden="true" tabindex="-1"></select><button type="button" id="sf-effect-asset-toggle" class="sf-tl-effect-asset-toggle" aria-label="更换当前特效实例的素材" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-tl-effect-library"><span id="sf-effect-asset-label">暂无素材</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div></div>
             <label>绑定方式<select id="sf-effect-binding"><option value="free">自由摆放</option><option value="bone">跟随骨骼</option></select></label>
             <label id="sf-effect-socket-field">跟随挂点<select id="sf-effect-socket">${socketOptions}</select></label>
             <label id="sf-effect-pin-field" class="sf-pin-socket-toggle"><input id="sf-effect-pin-socket" type="checkbox">锚点贴紧挂点（锁定偏移为 0）</label>
@@ -139,7 +139,7 @@
       </aside>
     </div>
     </div>
-    <div id="sf-timeline-view" class="sf-view sf-timeline-view" hidden>
+    <div id="sf-timeline-view" class="sf-view sf-timeline-view">
     <div id="sf-timeline-workspace" class="sf-timeline-workspace sf-action-sidebar-open">
       <aside id="sf-action-sidebar" class="sf-action-sidebar sf-panel" aria-label="动作库">
         <div class="sf-action-sidebar-head">
@@ -204,22 +204,6 @@
           <div class="sf-inline-field sf-pose-field"><span>当前关键帧姿势</span><div id="sf-frame-pose-picker-wrap" class="sf-frame-pose-picker-wrap">
             <select id="sf-frame-pose" class="sf-frame-pose-source" hidden aria-hidden="true" tabindex="-1"></select>
             <button type="button" id="sf-frame-pose-picker-toggle" class="sf-frame-pose-picker-toggle" aria-label="选择当前关键帧姿势" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-frame-pose-picker"><span id="sf-frame-pose-picker-label">当前草稿姿势</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button>
-            <div id="sf-frame-pose-picker" class="sf-frame-pose-picker sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="选择当前关键帧姿势">
-              <div class="sf-frame-pose-modal">
-                <div class="sf-frame-pose-modal-head">
-                  <div class="sf-frame-pose-modal-title-row">
-                    <strong>选择骨骼姿势</strong>
-                    <div id="sf-frame-pose-breadcrumb" class="sf-frame-pose-breadcrumb" aria-label="当前路径"></div>
-                    <button type="button" id="sf-frame-pose-close" class="sf-frame-pose-close-btn" aria-label="关闭姿势库" title="关闭（Esc）">✕</button>
-                  </div>
-                  <div class="sf-frame-pose-picker-tools">
-                    <input id="sf-frame-pose-search" type="search" placeholder="搜索文件夹或姿势（空格分隔多关键词）…" aria-label="搜索关键帧姿势或分组">
-                    <button type="button" id="sf-frame-pose-draft" class="sf-frame-pose-draft-btn" data-frame-pose-select="">使用当前草稿姿势</button>
-                  </div>
-                </div>
-                <div id="sf-frame-pose-tree" class="sf-frame-pose-tree sf-frame-pose-gallery" role="listbox" aria-label="姿势与文件夹"></div>
-              </div>
-            </div>
           </div></div>
           <button type="button" id="sf-edit-frame-pose" class="sf-edit-frame-pose-btn" title="跳转到骨骼编辑页修改当前关键帧的姿势、武器与特效">编辑姿势</button>
           <button type="button" id="sf-apply-ref-last-pose" class="sf-align-ref-button" hidden title="将上方所选参考动作的最后一帧姿势应用到当前关键帧，方便对齐三段动作接缝">套用参考末帧</button>
@@ -303,12 +287,11 @@
                   <div class="sf-nle-track-overlay sf-nle-effect-overlay" aria-hidden="true"><i class="sf-tl-effect-cursor" aria-hidden="true"></i></div>
                 </div>
               </div>
-              <div id="sf-tl-effect-library" class="sf-tl-effect-library" hidden><div class="sf-tl-effect-library-head"><strong>时间轴特效素材库</strong><button type="button" id="sf-tl-effect-import">导入 SVG</button><button type="button" id="sf-tl-effect-new-group">新建分组</button><button type="button" id="sf-tl-effect-library-close" aria-label="关闭特效库">×</button><input id="sf-tl-effect-file" type="file" accept=".svg,image/svg+xml" hidden></div><input id="sf-tl-effect-search" type="search" placeholder="搜索素材或分组" aria-label="搜索时间轴特效素材"><div id="sf-tl-effect-library-tree" class="sf-tl-effect-library-tree" role="tree" aria-label="时间轴特效素材与分组"></div><div id="sf-tl-effect-root-drop" class="sf-tl-effect-root-drop" data-tl-effect-root-drop="true">拖到这里移出分组</div></div>
             </section>
           </div>
         </div>
         <div id="sf-frames" class="sf-frames" aria-hidden="true"></div>
-        <div id="sf-tl-effect-inspector" class="sf-tl-effect-inspector" hidden><div class="sf-tl-effect-inspector-head"><strong id="sf-tl-effect-selected-title">当前特效</strong><button type="button" id="sf-tl-effect-up" title="将特效实例上移">上移</button><button type="button" id="sf-tl-effect-down" title="将特效实例下移">下移</button><button type="button" id="sf-tl-effect-go-first" title="定位到此特效真正的出现关键帧">定位首帧</button><label class="sf-tl-effect-first-toggle" title="显示或隐藏所选特效的首帧位置参考"><input id="sf-tl-effect-show-first" type="checkbox" checked>首帧参考</label><button type="button" id="sf-tl-effect-remove" class="sf-danger">删除此特效</button></div><div class="sf-tl-effect-fields"><label>实例名称<input id="sf-tl-effect-name" type="text" maxlength="80"></label><label>SVG 素材<select id="sf-tl-effect-asset"></select></label><label>显示层级<select id="sf-tl-effect-layer"><option value="front">人物前方</option><option value="behind">人物后方</option></select></label><label>关联攻击点<select id="sf-tl-effect-marker"></select></label><label>结果条件<select id="sf-tl-effect-outcome"><option value="always">始终播放</option><option value="hit">命中</option><option value="dodge">闪避／未命中</option><option value="parry">招架</option></select></label></div><p class="sf-hint">结果条件仅在战斗方案把关联攻击点选为打击段时触发；普通预览显示所有开启眼睛的特效，关闭眼睛后编辑器与战斗均不播放。</p><div id="sf-tl-effect-frame-fields" class="sf-tl-effect-frame-fields"><strong id="sf-tl-effect-frame-title">特效关键帧</strong><div class="sf-tl-effect-fields"><label>此帧位置参照<select id="sf-tl-effect-anchor" aria-label="当前特效关键帧的位置参照"><option value="actor">跟随施展者</option><option value="target">跟随目标</option><option value="path">沿 A→B 路径</option></select></label><label>横向 X<input id="sf-tl-effect-x" type="number" step="0.01"></label><label>纵向 Y<input id="sf-tl-effect-y" type="number" step="0.01"></label><label id="sf-tl-effect-path-wrap">路径进度<input id="sf-tl-effect-path" type="number" min="0" max="1" step="0.01"></label><label>旋转 °<input id="sf-tl-effect-rotation" type="number" step="1"></label><label>横向缩放<input id="sf-tl-effect-scale-x" type="number" step="0.01"></label><label>纵向缩放<input id="sf-tl-effect-scale-y" type="number" step="0.01"></label><label>透明度 %<input id="sf-tl-effect-opacity" type="range" min="0" max="100" step="1"><output id="sf-tl-effect-opacity-value">100%</output></label><label>到下一帧的过渡<select id="sf-tl-effect-transition"><option value="linear">匀速</option><option value="smooth">平滑</option></select></label></div><p id="sf-tl-effect-frame-hint" class="sf-hint"></p></div></div>
+        <div id="sf-tl-effect-inspector" class="sf-tl-effect-inspector" hidden><div class="sf-tl-effect-inspector-head"><strong id="sf-tl-effect-selected-title">当前特效</strong><button type="button" id="sf-tl-effect-up" title="将特效实例上移">上移</button><button type="button" id="sf-tl-effect-down" title="将特效实例下移">下移</button><button type="button" id="sf-tl-effect-go-first" title="定位到此特效真正的出现关键帧">定位首帧</button><label class="sf-tl-effect-first-toggle" title="显示或隐藏所选特效的首帧位置参考"><input id="sf-tl-effect-show-first" type="checkbox" checked>首帧参考</label><button type="button" id="sf-tl-effect-remove" class="sf-danger">删除此特效</button></div><div class="sf-tl-effect-fields"><label>实例名称<input id="sf-tl-effect-name" type="text" maxlength="80"></label><div class="sf-tl-effect-asset-field"><span>SVG 素材</span><select id="sf-tl-effect-asset" class="sf-frame-pose-source" hidden aria-hidden="true" tabindex="-1"></select><button type="button" id="sf-tl-effect-asset-toggle" class="sf-tl-effect-asset-toggle" aria-label="更换当前特效的 SVG 素材" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-tl-effect-library"><span id="sf-tl-effect-asset-label">暂无 SVG 素材</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><label>显示层级<select id="sf-tl-effect-layer"><option value="front">人物前方</option><option value="behind">人物后方</option></select></label><label>关联攻击点<select id="sf-tl-effect-marker"></select></label><label>结果条件<select id="sf-tl-effect-outcome"><option value="always">始终播放</option><option value="hit">命中</option><option value="dodge">闪避／未命中</option><option value="parry">招架</option></select></label></div><p class="sf-hint">结果条件仅在战斗方案把关联攻击点选为打击段时触发；普通预览显示所有开启眼睛的特效，关闭眼睛后编辑器与战斗均不播放。</p><div id="sf-tl-effect-frame-fields" class="sf-tl-effect-frame-fields"><strong id="sf-tl-effect-frame-title">特效关键帧</strong><div class="sf-tl-effect-fields"><label>此帧位置参照<select id="sf-tl-effect-anchor" aria-label="当前特效关键帧的位置参照"><option value="actor">跟随施展者</option><option value="target">跟随目标</option><option value="path">沿 A→B 路径</option></select></label><label>横向 X<input id="sf-tl-effect-x" type="number" step="0.01"></label><label>纵向 Y<input id="sf-tl-effect-y" type="number" step="0.01"></label><label id="sf-tl-effect-path-wrap">路径进度<input id="sf-tl-effect-path" type="number" min="0" max="1" step="0.01"></label><label>旋转 °<input id="sf-tl-effect-rotation" type="number" step="1"></label><label>横向缩放<input id="sf-tl-effect-scale-x" type="number" step="0.01"></label><label>纵向缩放<input id="sf-tl-effect-scale-y" type="number" step="0.01"></label><label>透明度 %<input id="sf-tl-effect-opacity" type="range" min="0" max="100" step="1"><output id="sf-tl-effect-opacity-value">100%</output></label><label>到下一帧的过渡<select id="sf-tl-effect-transition"><option value="linear">匀速</option><option value="smooth">平滑</option></select></label></div><p id="sf-tl-effect-frame-hint" class="sf-hint"></p></div></div>
         <p class="sf-hint sf-timeline-help">点击菱形定位关键帧；拖动时间尺或红色游标线定位时间；右键空白轨道新建关键帧。特效层支持拖条整体平移、拖两端改时长，点击眼睛单独开关显示，点击 ▸ 展开消失滑块。</p>
         <details class="sf-timeline-details sf-advanced-details">
           <summary><span>高级：根部位移与事件标记</span><small>战斗接入时使用；普通动作编辑可以保持收起</small></summary>
@@ -338,7 +321,45 @@
       </div>
     </div>
     </div>
+    <div id="sf-frame-pose-picker" class="sf-frame-pose-picker sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="选择骨骼姿势">
+      <div class="sf-frame-pose-modal">
+        <div class="sf-frame-pose-modal-head">
+          <div class="sf-frame-pose-modal-title-row">
+            <strong id="sf-frame-pose-title">选择骨骼姿势</strong>
+            <div id="sf-frame-pose-breadcrumb" class="sf-frame-pose-breadcrumb" aria-label="当前路径"></div>
+            <button type="button" id="sf-frame-pose-close" class="sf-frame-pose-close-btn" aria-label="关闭姿势库" title="关闭（Esc）">✕</button>
+          </div>
+          <div class="sf-frame-pose-picker-tools">
+            <input id="sf-frame-pose-search" type="search" placeholder="搜索文件夹或姿势（空格分隔多关键词）…" aria-label="搜索姿势或分组">
+            <button type="button" id="sf-frame-pose-draft" class="sf-frame-pose-draft-btn" data-frame-pose-select="">使用当前草稿姿势</button>
+          </div>
+        </div>
+        <div id="sf-frame-pose-tree" class="sf-frame-pose-tree sf-frame-pose-gallery" role="listbox" aria-label="姿势与文件夹"></div>
+      </div>
+    </div>
+    <div id="sf-tl-effect-library" class="sf-tl-effect-library sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="特效素材库">
+      <div class="sf-frame-pose-modal sf-tl-effect-modal">
+        <div class="sf-frame-pose-modal-head">
+          <div class="sf-frame-pose-modal-title-row">
+            <strong id="sf-tl-effect-library-title">特效素材库</strong>
+            <div id="sf-tl-effect-breadcrumb" class="sf-frame-pose-breadcrumb" aria-label="当前路径"></div>
+            <button type="button" id="sf-tl-effect-library-close" class="sf-frame-pose-close-btn" aria-label="关闭特效库" title="关闭（Esc）">✕</button>
+          </div>
+          <div class="sf-frame-pose-picker-tools sf-tl-effect-picker-tools">
+            <input id="sf-tl-effect-search" type="search" placeholder="搜索文件夹或特效素材（空格分隔多关键词）…" aria-label="搜索特效素材">
+            <button type="button" id="sf-tl-effect-import" class="sf-tl-effect-tool-btn">导入 SVG</button>
+            <button type="button" id="sf-tl-effect-new-group" class="sf-tl-effect-tool-btn">新建分组</button>
+            <input id="sf-tl-effect-file" type="file" accept=".svg,image/svg+xml" hidden>
+          </div>
+        </div>
+        <div id="sf-tl-effect-library-tree" class="sf-frame-pose-gallery sf-tl-effect-gallery" role="listbox" aria-label="特效素材与分组"></div>
+        <div class="sf-tl-effect-library-foot">
+          <span class="sf-tl-effect-library-hint">时间轴特效轴与骨骼特效层共用此素材库；左键点击素材直接使用，点击文件夹进入；右键卡片可改名、移动分组或删除。</span>
+        </div>
+      </div>
+    </div>
     <div id="sf-timeline-context-menu" class="sf-context-menu" role="menu" hidden></div>
+    <div id="sf-tl-effect-context-menu" class="sf-context-menu sf-tl-effect-context-menu" role="menu" hidden></div>
     <footer class="sf-status" id="sf-status" role="status" aria-live="polite"></footer><button id="sf-retry" type="button" hidden>重试保存</button>
     <dialog id="sf-dialog"><form id="sf-dialog-form"><h3 id="sf-dialog-title"></h3><div id="sf-dialog-body"></div><div id="sf-dialog-buttons" class="sf-dialog-buttons"></div></form></dialog>
   </div>`;
@@ -435,7 +456,8 @@
   const selectedAttachment=()=>state.lib.draft.attachments?.find(item=>item.id===state.weaponId)||null;
   function selectedWeapon(){const item=selectedAttachment();return state.viewMode==='skeleton'&&attachmentKind(item)==='weapon'?item:null;}
   function selectedEffect(){const item=selectedAttachment();return item&&attachmentKind(item)==='effect'?item:null;}
-  function assetsForKind(kind){return Object.values(state.assets).filter(asset=>(asset.kind||'weapon')===kind).sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id),'zh-CN'));}
+  const isEffectAsset=asset=>Boolean(asset&&(asset.kind==='effect'||asset.kind==='timeline_effect'));
+  function assetsForKind(kind){return Object.values(state.assets).filter(asset=>kind==='effect'?isEffectAsset(asset):(asset.kind||'weapon')===kind).sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id),'zh-CN'));}
   function addWeaponAsset(asset,message){
     if(state.viewMode!=='skeleton'||!asset||(asset.kind||'weapon')!=='weapon'||!state.ready||state.blocked||state.playing)return false;
     history();
@@ -447,7 +469,7 @@
     edited();notice(message||'已将“'+asset.name+'”添加到当前姿势');return true;
   }
   function addEffectAsset(asset,message){
-    if(!asset||asset.kind!=='effect'||!state.ready||state.blocked||state.playing)return false;
+    if(!isEffectAsset(asset)||!state.ready||state.blocked||state.playing)return false;
     history();const attachments=state.lib.draft.attachments||(state.lib.draft.attachments=[]),base=String(asset.name||'特效素材').slice(0,80);
     let name=base,index=2;while(attachments.some(item=>item.name===name))name=(base.slice(0,76)+' '+index++).slice(0,80);
     const attachment=C.normalizeAttachment({id:uid('effect'),kind:'effect',assetId:asset.id,name,visible:true,binding:{mode:'free',socketId:null},transform:{x:40,y:-30,rotation:0,scaleX:1,scaleY:1},pivot:asset.pivot||{x:.5,y:.5},depthLayer:'in_front_of_body',zIndex:25,opacity:1,gradient:{enabled:false,start:{x:0,y:.5},end:{x:1,y:.5}}});
@@ -468,6 +490,7 @@
     if(!assets.some(asset=>asset.id===state.effectAssetId))state.effectAssetId=assets[0]?.id||null;
     const librarySelect=q('effect-library');librarySelect.innerHTML=assets.map(asset=>`<option value="${esc(asset.id)}">${esc(asset.name||asset.id)}</option>`).join('')||'<option value="">暂无素材，请导入 SVG</option>';
     librarySelect.value=state.effectAssetId||'';librarySelect.disabled=!assets.length||!state.ready||state.blocked;
+    if(q('effect-gallery-open'))q('effect-gallery-open').disabled=!state.ready||state.blocked||state.playing;
     q('effect-add').disabled=!assets.length||!state.ready||state.blocked||state.playing;
     q('effect-rename-asset').disabled=!assets.length||!state.ready||state.blocked||state.playing;
     q('effect-import').disabled=!state.ready||state.blocked||state.playing;
@@ -475,11 +498,23 @@
     q('effects').innerHTML=effects.map(item=>`<div class="sf-layer sf-weapon-row${item.id===state.weaponId?' sf-selected':''}${item.visible?'':' sf-muted'}" role="listitem" data-effect-row="${esc(item.id)}">
       <button class="sf-icon" type="button" data-effect-eye="${esc(item.id)}" aria-label="${item.visible?'隐藏':'显示'}${esc(item.name)}" aria-pressed="${item.visible}">${eye(item.visible)}</button>
       <button type="button" class="sf-weapon-select" data-effect-select="${esc(item.id)}"><span class="sf-attachment-name">${esc(item.name)}</span><small>${item.binding.mode==='bone'?'跟随 '+esc(socketLabel(item.binding.socketId))+(item.binding.pinToSocket?' · 贴紧':''):'自由摆放'}</small></button>
-      <button type="button" class="sf-attachment-delete" data-effect-delete="${esc(item.id)}" aria-label="删除特效实例 ${esc(item.name)}" title="从当前姿势删除此特效实例" ${state.playing||state.blocked?'disabled':''}>×</button></div>`).join('')||`<p class="sf-empty">还没有特效。${assets.length?'选择上方素材并点击“添加到姿势”。':'点击“导入 SVG”添加。'}</p>`;
+      <button type="button" class="sf-attachment-delete" data-effect-delete="${esc(item.id)}" aria-label="删除特效实例 ${esc(item.name)}" title="从当前姿势删除此特效实例" ${state.playing||state.blocked?'disabled':''}>×</button></div>`).join('')||`<p class="sf-empty">还没有特效。点击上方“＋ 从特效库添加”选择或导入 SVG。</p>`;
     const allVisible=effects.length>0&&effects.every(item=>item.visible);q('effect-eye').innerHTML=eye(allVisible);q('effect-eye').setAttribute('aria-pressed',String(allVisible));
-    const editor=q('effect-editor');editor.hidden=!selected;if(!selected){state.effectGradientDrawMode=false;return;}
+    const editor=q('effect-editor');editor.hidden=!selected;
+    if(!selected){
+      state.effectGradientDrawMode=false;
+      if(!q('tl-effect-library').hidden&&tlEffectLibraryMode==='pose-replace')setTimelineEffectLibraryOpen(false);
+      return;
+    }
     const assetSelect=q('effect-asset');assetSelect.innerHTML=assets.map(asset=>`<option value="${esc(asset.id)}">${esc(asset.name||asset.id)}</option>`).join('')||'<option value="">资源缺失</option>';
     if(!assets.some(asset=>asset.id===selected.assetId))assetSelect.insertAdjacentHTML('beforeend',`<option value="${esc(selected.assetId)}">${esc(selected.assetId)}（缺失）</option>`);
+    const curPoseEffectAsset=state.assets[selected.assetId],poseEffectLabel=curPoseEffectAsset?.name||(selected.assetId?selected.assetId+'（缺失）':'未选择素材');
+    const poseAssetToggle=q('effect-asset-toggle');
+    if(poseAssetToggle){
+      q('effect-asset-label').textContent=poseEffectLabel;
+      poseAssetToggle.title=(curPoseEffectAsset?tlEffectAssetPathName(curPoseEffectAsset.id):poseEffectLabel)+' · 点击打开统一特效库更换素材';
+      poseAssetToggle.disabled=state.playing||state.blocked;
+    }
     for(const [key,value] of Object.entries({'effect-name':selected.name,'effect-asset':selected.assetId,'effect-binding':selected.binding.mode,'effect-socket':selected.binding.socketId||C.attachmentSocketIds?.[0]||'rw','effect-depth-layer':selected.depthLayer||(selected.zIndex<0?'behind_body':'in_front_of_body'),'effect-x':selected.transform.x,'effect-y':selected.transform.y,'effect-rotation':selected.transform.rotation,'effect-z':selected.zIndex,'effect-scale-x':selected.transform.scaleX,'effect-scale-y':selected.transform.scaleY,'effect-pivot-x':selected.pivot.x,'effect-pivot-y':selected.pivot.y}))setInput(key,value);
     const effectFollowOpt=q('effect-depth-layer')?.querySelector('option[value="follow_socket"]');if(effectFollowOpt)effectFollowOpt.disabled=selected.binding.mode!=='bone';
     for(const key of ['flip-x','flip-y','locked'])q('effect-'+key).checked=selected[key==='flip-x'?'flipX':key==='flip-y'?'flipY':'locked']===true;
@@ -663,7 +698,7 @@
     return segment;
   }
   function timelineEffectCatalog(){return state.lib.timelineEffectCatalog||(state.lib.timelineEffectCatalog={groups:[],items:[]});}
-  function timelineEffectAssets(){return Object.values(state.assets).filter(asset=>asset.kind==='timeline_effect');}
+  function timelineEffectAssets(){return Object.values(state.assets).filter(isEffectAsset);}
   function timelineEffects(){return state.lib.timeline.effects||[];}
   function selectedTimelineEffect(){return timelineEffects().find(clip=>clip.id===state.timelineEffectId)||null;}
   function selectedTimelineEffectFrame(){return selectedTimelineEffect()?.frames.find(frame=>frame.u===Math.round(timelineU()))||null;}
@@ -730,12 +765,23 @@
     q('tl-effect-delete-frame').disabled=!selectedTimelineEffectFrame()||selected.frames.length<=2||state.playing||state.blocked;
   }
   function renderTimelineEffectInspector(){
-    const panel=q('tl-effect-inspector'),clip=selectedTimelineEffect();panel.hidden=!clip;if(!clip)return;
+    const panel=q('tl-effect-inspector'),clip=selectedTimelineEffect();panel.hidden=!clip;
+    if(!clip){
+      if(!q('tl-effect-library').hidden&&tlEffectLibraryMode==='replace')setTimelineEffectLibraryOpen(false);
+      return;
+    }
     const currentU=timelineU(),frame=selectedTimelineEffectFrame(),sample=frame||C.sampleTimelineEffect?.(clip,currentU),transform=sample?.baseTransform||sample?.transform||clip.frames[0].transform,markers=(state.lib.timeline.markers||[]).filter(marker=>marker.kind==='impact'&&marker.payload?.point?.space==='actor_local'&&marker.u<=clip.frames[0].u),assets=timelineEffectAssets();
     q('tl-effect-selected-title').textContent='特效实例 · '+clip.name+' · 首帧 '+timelineEffectTimeLabel(clip.frames[0].u);setInput('tl-effect-name',clip.name);
     q('tl-effect-show-first').checked=showTimelineEffectFirstFrameReference();
     q('tl-effect-go-first').title='定位到“'+clip.name+'”的出现关键帧 · '+timelineEffectTimeLabel(clip.frames[0].u);
     q('tl-effect-asset').innerHTML=assets.map(asset=>`<option value="${esc(asset.id)}">${esc(asset.name)}</option>`).join('')||'<option value="">暂无 SVG 素材</option>';q('tl-effect-asset').value=clip.assetId;
+    const curAsset=state.assets[clip.assetId],assetLabel=curAsset?.name||(assets.length?'未选择素材':'暂无 SVG 素材'),assetPath=curAsset?tlEffectAssetPathName(curAsset.id):assetLabel;
+    const assetToggle=q('tl-effect-asset-toggle');
+    if(assetToggle){
+      q('tl-effect-asset-label').textContent=assetLabel;
+      assetToggle.title=assetPath+' · 点击打开画廊更换 SVG 素材';
+      assetToggle.setAttribute('aria-label','更换当前特效的 SVG 素材：'+assetPath);
+    }
     const frameAnchor=frame?.anchor||clip.anchor||'actor';q('tl-effect-anchor').value=frameAnchor;q('tl-effect-layer').value=clip.layer;
     q('tl-effect-marker').innerHTML='<option value="">不关联攻击点</option>'+markers.map(marker=>`<option value="${esc(marker.id)}">${Math.round(marker.u/100)}% · ${esc(marker.name)}</option>`).join('');q('tl-effect-marker').value=clip.condition?.markerId||'';
     q('tl-effect-outcome').value=clip.condition?.outcome||'always';
@@ -748,13 +794,323 @@
     for(const field of q('tl-effect-frame-fields').querySelectorAll('input,select'))field.disabled=!frame||state.playing||state.blocked;
     for(const field of panel.querySelectorAll('input,select,button'))if(!q('tl-effect-frame-fields').contains(field))field.disabled=state.playing||state.blocked;
     const index=timelineEffects().indexOf(clip);q('tl-effect-up').disabled=state.playing||state.blocked||index>=timelineEffects().length-1;q('tl-effect-down').disabled=state.playing||state.blocked||index<=0;
+    if(assetToggle?.disabled&&!q('tl-effect-library').hidden&&tlEffectLibraryMode==='replace')setTimelineEffectLibraryOpen(false);
+  }
+  function tlEffectGroupParent(group){return group?.parentId||null;}
+  function tlEffectGroupAncestors(groupId){
+    const groups=timelineEffectCatalog().groups,chain=[],seen=new Set();let cur=groupId||null;
+    while(cur&&!seen.has(cur)){
+      seen.add(cur);
+      const group=groups.find(item=>item.id===cur);
+      if(!group)break;
+      chain.unshift(group);
+      cur=tlEffectGroupParent(group);
+    }
+    return chain;
+  }
+  function tlEffectGroupPathName(groupId){return tlEffectGroupAncestors(groupId).map(group=>group.name).join(' / ');}
+  function tlEffectAssetPathName(assetId){
+    const asset=state.assets[assetId],item=timelineEffectCatalog().items.find(entry=>entry.assetId===assetId);
+    const prefix=item?.groupId?tlEffectGroupPathName(item.groupId):'';
+    return (prefix?prefix+' / ':'')+(asset?.name||assetId||'');
+  }
+  function tlEffectGroupDescendantIds(groupId){
+    const groups=timelineEffectCatalog().groups,ids=new Set(),stack=[groupId];
+    while(stack.length){
+      const id=stack.shift();if(!id||ids.has(id))continue;ids.add(id);
+      for(const group of groups)if(tlEffectGroupParent(group)===id)stack.push(group.id);
+    }
+    return ids;
+  }
+  function tlEffectGroupDepth(groupId){return tlEffectGroupAncestors(groupId).length;}
+  function tlEffectGroupMaxSubtreeHeight(groupId){
+    const groups=timelineEffectCatalog().groups;
+    const walk=(id,seen)=>{
+      let max=0;
+      for(const group of groups){
+        if(tlEffectGroupParent(group)!==id||seen.has(group.id))continue;
+        const next=new Set(seen);next.add(group.id);
+        max=Math.max(max,1+walk(group.id,next));
+      }
+      return max;
+    };
+    return walk(groupId,new Set([groupId]));
+  }
+  function tlEffectCatalogItems(assets=timelineEffectAssets()){
+    const catalog=timelineEffectCatalog();
+    return [...catalog.items.filter(item=>assets.some(asset=>asset.id===item.assetId)),...assets.filter(asset=>!catalog.items.some(item=>item.assetId===asset.id)).map(asset=>({assetId:asset.id,groupId:null}))];
+  }
+  function tlEffectGroupDescendantAssets(groupId,items,byId){
+    const groups=timelineEffectCatalog().groups,out=[],stack=[groupId],seen=new Set();
+    while(stack.length){
+      const id=stack.shift();if(!id||seen.has(id))continue;seen.add(id);
+      for(const item of items){
+        if(item.groupId===id){const asset=byId.get(item.assetId);if(asset)out.push(asset);}
+      }
+      for(const group of groups)if(tlEffectGroupParent(group)===id)stack.push(group.id);
+    }
+    return out;
+  }
+  function tlEffectGroupOptions(excludeGroupId=null){
+    const groups=timelineEffectCatalog().groups,excluded=excludeGroupId?tlEffectGroupDescendantIds(excludeGroupId):new Set();
+    const options=['<option value="">根目录（未分组）</option>'];
+    const walk=(parentId,depth,seen)=>{
+      for(const group of groups){
+        if(tlEffectGroupParent(group)!==parentId||excluded.has(group.id)||seen.has(group.id))continue;
+        const indent=depth?'　'.repeat(depth)+'└ ':'';
+        options.push(`<option value="${esc(group.id)}">${esc(indent+group.name)}</option>`);
+        const next=new Set(seen);next.add(group.id);
+        walk(group.id,depth+1,next);
+      }
+    };
+    walk(null,0,new Set());
+    return options.join('');
+  }
+  const tlEffectThumbCache=new Map();
+  const TL_EFFECT_THUMB_CACHE_LIMIT=400;
+  let tlEffectThumbObserver=null;
+  function disconnectTlEffectThumbObserver(){if(tlEffectThumbObserver){tlEffectThumbObserver.disconnect();tlEffectThumbObserver=null;}}
+  function renderTimelineEffectThumbTemplate(asset){
+    if(!asset?.svg)return null;
+    try{
+      const parsed=new DOMParser().parseFromString(asset.svg,'image/svg+xml'),source=parsed.documentElement;
+      if(!source||source.localName!=='svg')return null;
+      const vb=assetViewBox(asset),pad=Math.max(vb[2],vb[3])*0.08;
+      const wrap=el('svg',{viewBox:`${vb[0]-pad} ${vb[1]-pad} ${vb[2]+pad*2} ${vb[3]+pad*2}`,preserveAspectRatio:'xMidYMid meet',class:'sf-tl-effect-thumb-svg','aria-hidden':'true'});
+      const copyRoot=document.importNode(source,true);
+      copyRoot.setAttribute('x',String(vb[0]));copyRoot.setAttribute('y',String(vb[1]));
+      copyRoot.setAttribute('width',String(vb[2]));copyRoot.setAttribute('height',String(vb[3]));
+      copyRoot.setAttribute('overflow','visible');
+      wrap.append(copyRoot);
+      return wrap;
+    }catch(_){return null;}
+  }
+  function getCachedTimelineEffectThumbSvg(asset){
+    const key=asset?.id?`${asset.id}:${asset.sha256||''}:${asset.svg?.length||0}`:'';
+    let template=key?tlEffectThumbCache.get(key):null;
+    if(template===undefined||template===null){
+      template=renderTimelineEffectThumbTemplate(asset);
+      if(template&&key){
+        if(tlEffectThumbCache.size>=TL_EFFECT_THUMB_CACHE_LIMIT){
+          const oldest=tlEffectThumbCache.keys().next().value;
+          if(oldest!==undefined)tlEffectThumbCache.delete(oldest);
+        }
+        tlEffectThumbCache.set(key,template);
+      }
+    }
+    if(!template){
+      const fallback=document.createElement('span');
+      fallback.className='sf-tl-effect-thumb-missing';
+      fallback.textContent='SVG';
+      return fallback;
+    }
+    const clone=template.cloneNode(true);
+    const inner=clone.firstElementChild;
+    if(inner)isolateSvgIds(inner);
+    return clone;
+  }
+  let tlEffectContext=null;
+  function hideTlEffectContextMenu(){
+    const menu=q('tl-effect-context-menu');if(!menu)return;
+    menu.hidden=true;menu.replaceChildren();tlEffectContext=null;
+  }
+  function showTlEffectContextMenu(event,context){
+    const menu=q('tl-effect-context-menu');if(!menu)return;
+    tlEffectContext=context;menu.replaceChildren();
+    const add=(action,label,opts={})=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.tlEffectMenuAction=action;
+      button.setAttribute('role','menuitem');
+      button.textContent=label;
+      if(opts.disabled)button.disabled=true;
+      if(opts.danger)button.classList.add('sf-menu-danger');
+      menu.append(button);
+    };
+    const addDivider=()=>{const hr=document.createElement('div');hr.className='sf-context-menu-sep';hr.setAttribute('role','separator');menu.append(hr);};
+    if(context.kind==='asset'){
+      const useLabel=tlEffectLibraryMode==='replace'||tlEffectLibraryMode==='pose-replace'?'选用此素材':tlEffectLibraryMode==='pose-add'?'添加到当前姿势':'添加到时间轴';
+      add('asset-use',useLabel);
+      addDivider();
+      add('asset-rename','改名');
+      add('asset-move','移动到分组…');
+      addDivider();
+      add('asset-delete','删除素材',{danger:true});
+    }else if(context.kind==='group'){
+      add('group-open','打开分组');
+      add('group-new-child','在此新建子分组');
+      addDivider();
+      add('group-rename','改名');
+      add('group-move','移动到分组…');
+      addDivider();
+      add('group-delete','删除分组',{danger:true});
+    }else{
+      add('space-import','导入 SVG 到此处');
+      add('space-new-group','在此新建分组');
+    }
+    menu.hidden=false;menu.style.left='0px';menu.style.top='0px';
+    requestAnimationFrame(()=>{
+      const rect=menu.getBoundingClientRect();
+      const left=Math.max(8,Math.min(event.clientX,window.innerWidth-rect.width-8));
+      const top=Math.max(8,Math.min(event.clientY,window.innerHeight-rect.height-8));
+      menu.style.left=left+'px';menu.style.top=top+'px';
+    });
   }
   function renderTimelineEffectLibrary(){
-    const tree=q('tl-effect-library-tree'),catalog=timelineEffectCatalog(),assets=timelineEffectAssets(),query=q('tl-effect-search').value.trim().toLocaleLowerCase(),items=[...catalog.items.filter(item=>assets.some(asset=>asset.id===item.assetId)),...assets.filter(asset=>!catalog.items.some(item=>item.assetId===asset.id)).map(asset=>({assetId:asset.id,groupId:null}))],byId=new Map(assets.map(asset=>[asset.id,asset])),rows=[];
-    const assetRow=(item,depth)=>{const asset=byId.get(item.assetId);return `<div class="sf-tree-row sf-tree-pose${depth?' sf-nested':''}" role="treeitem" aria-level="${depth+1}" draggable="true" data-tl-effect-asset-row="${esc(item.assetId)}" style="--sf-depth:${depth}" title="${esc(asset.name)} · 点击加入当前动作，拖动可移动或排序；右侧可改名"><button type="button" class="sf-node-label" data-tl-effect-use="${esc(item.assetId)}"><span class="sf-node-name">${esc(asset.name)}</span></button><div class="sf-tl-effect-row-actions"><button type="button" data-tl-effect-asset-rename="${esc(item.assetId)}" title="改名">改名</button><button type="button" data-tl-effect-asset-delete="${esc(item.assetId)}" title="删除素材">×</button></div></div>`;};
-    for(const group of catalog.groups){const children=items.filter(item=>item.groupId===group.id),visible=children.filter(item=>byId.get(item.assetId)?.name.toLocaleLowerCase().includes(query));if(query&&!group.name.toLocaleLowerCase().includes(query)&&!visible.length)continue;const expanded=Boolean(query||group.expanded);rows.push(`<div class="sf-tree-row sf-tree-group" role="treeitem" aria-expanded="${expanded}" aria-level="1" draggable="true" data-tl-effect-group-row="${esc(group.id)}" style="--sf-depth:0"><button type="button" class="sf-node-label" data-tl-effect-group-toggle="${esc(group.id)}">${expanded?'▾':'▸'} <span class="sf-node-name">${esc(group.name)}</span> <small>${children.length}</small></button><button type="button" data-tl-effect-group-rename="${esc(group.id)}" title="分组改名">改名</button><button type="button" data-tl-effect-group-delete="${esc(group.id)}" title="删除分组">×</button></div>`);if(expanded)for(const item of (query?visible:children))rows.push(assetRow(item,1));}
-    const ungrouped=items.filter(item=>!catalog.groups.some(group=>group.id===item.groupId)).filter(item=>!query||byId.get(item.assetId)?.name.toLocaleLowerCase().includes(query));if(ungrouped.length){rows.push('<div class="sf-tl-effect-ungrouped">未分组</div>');for(const item of ungrouped)rows.push(assetRow(item,0));}
-    tree.innerHTML=rows.join('')||`<p class="sf-empty">${query?'没有匹配的素材':'暂无素材，点击“导入 SVG”'}</p>`;
+    const popup=q('tl-effect-library');if(!popup||popup.hidden)return;
+    hideTlEffectContextMenu();
+    const catalog=timelineEffectCatalog(),assets=timelineEffectAssets(),rawQuery=q('tl-effect-search').value.trim(),tokens=searchTokens(rawQuery),query=Boolean(tokens.length);
+    const items=tlEffectCatalogItems(assets),byId=new Map(assets.map(asset=>[asset.id,asset]));
+    const selectedAssetId=tlEffectLibraryMode==='replace'?(selectedTimelineEffect()?.assetId||''):tlEffectLibraryMode==='pose-replace'?(selectedEffect()?.assetId||''):'';
+    if(tlEffectFolderId&&!catalog.groups.some(group=>group.id===tlEffectFolderId))tlEffectFolderId=null;
+    const bc=q('tl-effect-breadcrumb');
+    if(bc){
+      if(query){
+        bc.innerHTML=`<button type="button" class="sf-bc-item" data-tl-effect-folder="">全部素材</button><span class="sf-bc-sep" aria-hidden="true">/</span><span class="sf-bc-current">搜索“${esc(rawQuery)}”</span>`;
+      }else{
+        const ancestors=tlEffectGroupAncestors(tlEffectFolderId);
+        const parts=[`<button type="button" class="sf-bc-item${!ancestors.length?' sf-current':''}" data-tl-effect-folder="">全部素材</button>`];
+        ancestors.forEach((grp,idx)=>{
+          parts.push('<span class="sf-bc-sep" aria-hidden="true">/</span>');
+          const isLast=idx===ancestors.length-1;
+          parts.push(`<button type="button" class="sf-bc-item${isLast?' sf-current':''}" data-tl-effect-folder="${esc(grp.id)}">${esc(grp.name)}</button>`);
+        });
+        if(ancestors.length){
+          const upId=ancestors.length>=2?ancestors[ancestors.length-2].id:'';
+          parts.unshift(`<button type="button" class="sf-bc-back" data-tl-effect-folder="${esc(upId)}" title="返回上一级">← 上一级</button>`);
+        }
+        bc.innerHTML=parts.join('');
+      }
+    }
+    const gallery=q('tl-effect-library-tree');
+    disconnectTlEffectThumbObserver();
+    gallery.replaceChildren();
+    let folders=[],shownItems=[];
+    if(query){
+      folders=catalog.groups.filter(group=>matchesSearchTokens(tlEffectGroupPathName(group.id),tokens));
+      shownItems=items.filter(item=>matchesSearchTokens(tlEffectAssetPathName(item.assetId),tokens));
+    }else{
+      folders=catalog.groups.filter(group=>tlEffectGroupParent(group)===tlEffectFolderId);
+      const validGroupIds=new Set(catalog.groups.map(group=>group.id));
+      shownItems=items.filter(item=>{
+        const groupId=item.groupId&&validGroupIds.has(item.groupId)?item.groupId:null;
+        return groupId===tlEffectFolderId;
+      });
+    }
+    const pendingThumbs=new Map();
+    const hydrateThumb=box=>{
+      const asset=pendingThumbs.get(box);if(!asset)return;
+      pendingThumbs.delete(box);
+      box.removeAttribute('data-sf-thumb-pending');
+      const ph=box.querySelector('.sf-pose-thumb-placeholder');
+      const svgNode=getCachedTimelineEffectThumbSvg(asset);
+      if(ph)ph.replaceWith(svgNode);else box.prepend(svgNode);
+    };
+    const ObserverCtor=typeof IntersectionObserver==='function'?IntersectionObserver:null;
+    if(ObserverCtor){
+      tlEffectThumbObserver=new ObserverCtor(entries=>{
+        for(const entry of entries){
+          if(!entry.isIntersecting)continue;
+          tlEffectThumbObserver?.unobserve(entry.target);
+          hydrateThumb(entry.target);
+        }
+      },{root:gallery,rootMargin:'220px 0px'});
+    }
+    const attachLazyEffectThumb=(container,asset)=>{
+      if(tlEffectThumbObserver){
+        container.setAttribute('data-sf-thumb-pending','true');
+        const ph=document.createElement('div');
+        ph.className='sf-pose-thumb-placeholder';
+        ph.setAttribute('aria-hidden','true');
+        container.append(ph);
+        pendingThumbs.set(container,asset);
+        tlEffectThumbObserver.observe(container);
+      }else{
+        container.append(getCachedTimelineEffectThumbSvg(asset));
+      }
+    };
+    if(folders.length){
+      const grid=document.createElement('div');
+      grid.className='sf-pose-folder-grid sf-tl-effect-folder-grid';
+      for(const grp of folders){
+        const descAssets=tlEffectGroupDescendantAssets(grp.id,items,byId);
+        const childFolders=catalog.groups.filter(other=>tlEffectGroupParent(other)===grp.id).length;
+        const hasSelected=Boolean(selectedAssetId&&descAssets.some(asset=>asset.id===selectedAssetId));
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.className='sf-pose-folder-card sf-tl-effect-folder-card'+(hasSelected?' sf-has-selected':'');
+        btn.dataset.tlEffectFolder=grp.id;
+        btn.dataset.tlEffectGroupRow=grp.id;
+        btn.draggable=!query;
+        btn.title=tlEffectGroupPathName(grp.id)+' · 左键进入，右键管理，可拖入素材或子分组';
+        const previewBox=document.createElement('div');
+        previewBox.className='sf-pose-folder-preview sf-tl-effect-folder-preview';
+        if(descAssets.length){
+          const mosaic=document.createElement('div');
+          mosaic.className='sf-tl-effect-mosaic';
+          for(let i=0;i<4;i++){
+            const cell=document.createElement('div');
+            cell.className='sf-tl-effect-mosaic-cell'+(descAssets[i]?'':' sf-empty-slot');
+            if(descAssets[i])attachLazyEffectThumb(cell,descAssets[i]);
+            mosaic.append(cell);
+          }
+          previewBox.append(mosaic);
+        }else{
+          previewBox.innerHTML='<span class="sf-pose-folder-empty-icon" aria-hidden="true">📁</span>';
+        }
+        const badge=document.createElement('span');
+        badge.className='sf-pose-folder-count';
+        badge.textContent=descAssets.length+(childFolders?` · ${childFolders}组`:'');
+        previewBox.append(badge);
+        const meta=document.createElement('div');
+        meta.className='sf-pose-folder-meta';
+        const parentPath=query&&tlEffectGroupParent(grp)?tlEffectGroupPathName(tlEffectGroupParent(grp)):'';
+        meta.innerHTML=`<span class="sf-pose-folder-icon" aria-hidden="true">📁</span><span class="sf-tl-effect-folder-text"><span class="sf-pose-folder-name">${esc(grp.name)}</span>${parentPath?`<small class="sf-pose-card-path">${esc(parentPath)}</small>`:''}</span>`;
+        btn.append(previewBox,meta);
+        grid.append(btn);
+      }
+      gallery.append(grid);
+    }
+    if(shownItems.length){
+      const grid=document.createElement('div');
+      grid.className='sf-pose-card-grid sf-tl-effect-card-grid';
+      for(const item of shownItems){
+        const asset=byId.get(item.assetId);if(!asset)continue;
+        const selected=Boolean(selectedAssetId&&asset.id===selectedAssetId);
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.className='sf-pose-card sf-tl-effect-card'+(selected?' sf-selected':'');
+        btn.dataset.tlEffectUse=asset.id;
+        btn.dataset.tlEffectAssetRow=asset.id;
+        btn.draggable=!query;
+        btn.setAttribute('role','option');
+        btn.setAttribute('aria-selected',String(selected));
+        const actionHint=tlEffectLibraryMode==='replace'||tlEffectLibraryMode==='pose-replace'?'更换为此素材':tlEffectLibraryMode==='pose-add'?'添加到当前姿势':'添加到时间轴';
+        btn.title=tlEffectAssetPathName(asset.id)+' · 左键'+actionHint+'，右键改名／移动／删除';
+        const thumb=document.createElement('div');
+        thumb.className='sf-pose-card-thumb sf-tl-effect-card-thumb';
+        attachLazyEffectThumb(thumb,asset);
+        if(selected){
+          const tag=document.createElement('span');
+          tag.className='sf-pose-card-active-tag';
+          tag.textContent='当前';
+          thumb.append(tag);
+        }
+        const caption=document.createElement('div');
+        caption.className='sf-pose-card-caption';
+        const parentName=query&&item.groupId?tlEffectGroupPathName(item.groupId):'';
+        caption.innerHTML=`<span class="sf-pose-card-name">${esc(asset.name)}</span>${parentName?`<small class="sf-pose-card-path">${esc(parentName)}</small>`:''}`;
+        btn.append(thumb,caption);
+        grid.append(btn);
+      }
+      gallery.append(grid);
+    }
+    if(!folders.length&&!shownItems.length){
+      const empty=document.createElement('p');
+      empty.className='sf-empty sf-pose-gallery-empty';
+      empty.textContent=query?'没有匹配的特效素材或分组':(tlEffectFolderId?'该分组下暂无素材或子分组，可点击上方“导入 SVG”或“新建分组”':'暂无特效素材，点击上方“导入 SVG”');
+      gallery.append(empty);
+    }
   }
   function setTimelineCursor(u=timelineU()){
     const tl=state.lib.timeline,cursor=q('timeline-track').querySelector('.sf-timeline-cursor');
@@ -820,15 +1176,28 @@
     const tl=state.lib.timeline,phase=Math.round(C.clamp(u,0,tl.timeBasis));if(exactFrameAt(phase))return seekU(phase);
     history();ensureFrameAt(phase);state.time=phase/tl.timeBasis*tl.duration;applySampledPose(sampleTimeline(state.time));state.timeDirty=false;clearFramePosePreview();changed('已在 '+Math.round(phase/tl.timeBasis*100)+'% 新建关键帧');
   }
+  function syncReferencePosePicker(){
+    const poses=state.lib.nodes.filter(n=>n.type==='pose'),referenceId=state.lib.editor.referencePoseId,isPose=state.lib.editor.referenceSource==='pose';
+    const toggle=q('reference-pose-toggle');if(!toggle)return;
+    const node=poseNodeFor(referenceId),label=node?.name||(poses.length?'选择参考姿势':'暂无已保存姿势'),path=node?C.pathName(state.lib,node.id):label;
+    toggle.hidden=!isPose;
+    toggle.disabled=!poses.length||state.blocked||Boolean(state.turn);
+    q('reference-pose-label').textContent=label;
+    toggle.title=isPose&&node?path+' · 保留原动作和朝向，脚底对齐当前地面 · 点击打开画廊更换':'';
+    toggle.setAttribute('aria-label','选择参考姿势：'+path);
+    if((toggle.hidden||toggle.disabled)&&!q('frame-pose-picker').hidden&&framePosePickerMode==='reference')setFramePosePickerOpen(false);
+  }
   function renderReferences(){const poses=state.lib.nodes.filter(n=>n.type==='pose'),select=q('reference-pose');
     select.innerHTML=poses.length?poses.map(n=>`<option value="${esc(n.id)}">${esc(C.pathName(state.lib,n.id))}</option>`).join(''):'<option value="">暂无已保存姿势</option>';
     const option=q('reference-source').querySelector('[value="pose"]');option.disabled=!poses.length;option.textContent=poses.length?'已保存姿势':'已保存姿势（暂无）';
+    syncReferencePosePicker();
+    if(!q('frame-pose-picker').hidden&&framePosePickerMode==='reference')renderFramePoseTree();
   }
   function syncFramePosePicker(id){
     const node=poseNodeFor(id),label=node?.name||'当前草稿姿势',path=node?C.pathName(state.lib,node.id):label,toggle=q('frame-pose-picker-toggle');
     q('frame-pose-picker-label').textContent=label;toggle.title=path;toggle.setAttribute('aria-label','选择当前关键帧姿势：'+path);
     toggle.disabled=state.playing||!exactFrameAt();
-    if(toggle.disabled&&!q('frame-pose-picker').hidden)setFramePosePickerOpen(false);
+    if(toggle.disabled&&!q('frame-pose-picker').hidden&&framePosePickerMode==='keyframe')setFramePosePickerOpen(false);
   }
   function framePoseFolderAncestors(folderId){
     const chain=[],seen=new Set();let cur=folderId||null;
@@ -902,10 +1271,14 @@
   }
   function renderFramePoseTree(){
     const popup=q('frame-pose-picker');if(popup.hidden)return;
-    const lib=state.lib,query=q('frame-pose-search').value.trim().toLowerCase(),selectedId=q('frame-pose').value;
+    const isRef=framePosePickerMode==='reference';
+    const lib=state.lib,query=q('frame-pose-search').value.trim().toLowerCase(),selectedId=isRef?(state.lib.editor.referencePoseId||''):q('frame-pose').value;
     if(framePoseFolderId&&!lib.nodes.some(n=>n.id===framePoseFolderId&&n.type==='group'))framePoseFolderId=null;
     const draftBtn=q('frame-pose-draft');
-    if(draftBtn)draftBtn.classList.toggle('sf-active',!selectedId);
+    if(draftBtn){
+      draftBtn.hidden=isRef;
+      if(!isRef)draftBtn.classList.toggle('sf-active',!selectedId);
+    }
     const bc=q('frame-pose-breadcrumb');
     if(bc){
       if(query){
@@ -957,8 +1330,9 @@
         }
       },{root:gallery,rootMargin:'220px 0px'});
     }
+    let eagerCount=0;
     const attachLazyThumb=(container,snapshot,small)=>{
-      if(poseThumbObserver){
+      if(poseThumbObserver&&eagerCount>=12){
         container.setAttribute('data-sf-thumb-pending','true');
         const ph=document.createElement('div');
         ph.className='sf-pose-thumb-placeholder';
@@ -967,6 +1341,7 @@
         pendingPoseThumbs.set(container,{snapshot,small});
         poseThumbObserver.observe(container);
       }else{
+        eagerCount+=1;
         container.append(getCachedPoseThumbSvg(snapshot,++serial,small));
       }
     };
@@ -1041,14 +1416,27 @@
   function renderFramePoses(){const select=q('frame-pose'),poses=state.lib.nodes.filter(node=>node.type==='pose'),exact=exactFrameAt(),currentId=state.framePosePreviewActive&&exact?state.framePosePreviewId:(exact?.poseId||'');
     select.innerHTML='<option value="">当前草稿姿势</option>'+poses.map(node=>`<option value="${esc(node.id)}">${esc(C.pathName(state.lib,node.id))}</option>`).join('');
     select.value=poses.some(node=>node.id===currentId)?currentId:'';select.disabled=state.playing||!exact;
-    select.title=select.selectedOptions[0]?.textContent||'';syncFramePosePicker(select.value);renderFramePoseTree();
+    select.title=select.selectedOptions[0]?.textContent||'';syncFramePosePicker(select.value);if(!q('frame-pose-picker').hidden)renderFramePoseTree();
   }
-  function setFramePosePickerOpen(open,restoreFocus=false){
-    const popup=q('frame-pose-picker'),toggle=q('frame-pose-picker-toggle');
-    if(open&&(toggle.disabled||state.viewMode!=='timeline'))return;
-    popup.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+  function setFramePosePickerOpen(open,restoreFocus=false,mode='keyframe'){
+    const popup=q('frame-pose-picker'),toggle=q('frame-pose-picker-toggle'),refToggle=q('reference-pose-toggle');
+    const nextMode=mode==='reference'?'reference':'keyframe',prevMode=framePosePickerMode;
     if(open){
-      const curNode=poseNodeFor(q('frame-pose').value);
+      if(nextMode==='reference'&&(state.viewMode!=='skeleton'||!refToggle||refToggle.hidden||refToggle.disabled))return;
+      if(nextMode==='keyframe'&&(toggle.disabled||state.viewMode!=='timeline'))return;
+      framePosePickerMode=nextMode;
+      const title=q('frame-pose-title');
+      if(title)title.textContent=nextMode==='reference'?'选择参考姿势':'选择骨骼姿势';
+      popup.setAttribute('aria-label',nextMode==='reference'?'选择参考姿势':'选择当前关键帧姿势');
+    }else{
+      framePosePickerMode='keyframe';
+    }
+    popup.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open&&framePosePickerMode==='keyframe'));
+    if(refToggle)refToggle.setAttribute('aria-expanded',String(open&&framePosePickerMode==='reference'));
+    if(open){
+      const curId=framePosePickerMode==='reference'?state.lib.editor.referencePoseId:q('frame-pose').value;
+      const curNode=poseNodeFor(curId);
       framePoseFolderId=curNode?.parentId||null;
       q('frame-pose-search').value='';
       renderFramePoseTree();
@@ -1056,7 +1444,7 @@
     }else{
       disconnectPoseThumbObserver();
       q('frame-pose-search').value='';
-      if(restoreFocus)toggle.focus();
+      if(restoreFocus)(prevMode==='reference'&&refToggle&&!refToggle.hidden&&!refToggle.disabled?refToggle:toggle).focus();
     }
   }
   function activeTimelineAction(){return state.lib.timelineActions?.find(action=>action.id===state.timelineActionId)||null;}
@@ -1820,7 +2208,8 @@
       state.sampledAttachmentTransforms=null;
     }
     if(nextMode!=='skeleton')clearSocketFlash();
-    if(nextMode!=='timeline'&&!q('frame-pose-picker').hidden)setFramePosePickerOpen(false);
+    if(nextMode!==state.viewMode&&!q('frame-pose-picker').hidden)setFramePosePickerOpen(false);
+    if(nextMode!==state.viewMode&&!q('tl-effect-library').hidden)setTimelineEffectLibraryOpen(false);
     state.viewMode=nextMode;
     q('skeleton-view').hidden=state.viewMode!=='skeleton';q('timeline-view').hidden=state.viewMode!=='timeline';
     q('pose-actions').hidden=state.viewMode!=='skeleton';q('timeline-actions').hidden=state.viewMode!=='timeline';
@@ -1840,7 +2229,7 @@
     q('timeline-view').querySelector('.sf-timeline-preview-layout').classList.toggle('sf-reference-open',open);
     requestAnimationFrame(drawTimelinePreview);
   }
-  function render(){renderTree();renderLayers();renderWeapons();renderFrames();renderTimelineEffectInspector();renderTimelineEffectLibrary();renderReferences();renderFramePoses();renderTimelineActions();renderReferenceActions();syncInputs();syncNodeFocus();draw();drawTimelinePreview();syncStatus();}
+  function render(){renderTree();renderLayers();renderWeapons();renderFrames();renderTimelineEffectInspector();if(!q('tl-effect-library').hidden)renderTimelineEffectLibrary();renderReferences();renderFramePoses();renderTimelineActions();renderReferenceActions();syncInputs();syncNodeFocus();if(state.viewMode==='timeline')drawTimelinePreview();else draw();syncStatus();}
   function setInput(id,value){if(document.activeElement!==q(id))q(id).value=String(value);}
   function syncInputs(){const p=current(),d=state.lib.draft,tl=state.lib.timeline,isTorso=state.bone==='torso',chain=isTorso?null:C.chains[C.defs[state.bone].chain],segment=segmentAt(),sampled=sampleTimeline(state.time),motion=sampled.rootMotion||C.rootMotionAt(tl,timelineU()),exact=exactFrameAt(),position=exact?framePosition(exact):sampled.position;
     const fullYaw=state.lib.editor?.allowFullYaw===true;
@@ -1855,6 +2244,7 @@
     const locked=state.lib.editor.groundMode==='locked';q('ground-lock').setAttribute('aria-checked',String(locked));q('ground-mode-label').textContent=locked?'锁定地面':'自动贴脚';q('ground-lock').setAttribute('aria-label','地面模式：'+q('ground-mode-label').textContent);const kfPrevActive=Boolean(state.viewMode==='skeleton'&&state.keyframeEditSession?.showPreviousReference&&state.keyframeEditSession?.previousFrameSnapshot);q('reference').checked=state.lib.editor.showReference;q('reference-hint').hidden=!state.lib.editor.showReference&&!kfPrevActive;
     const referenceId=state.lib.editor.referencePoseId,isPose=state.lib.editor.referenceSource==='pose';q('reference-source').value=state.lib.editor.referenceSource;q('reference-pose').hidden=!isPose;q('reference-pose').value=referenceId||'';
     q('reference-pose').title=isPose?C.pathName(state.lib,referenceId)+' · 保留原动作和朝向，脚底对齐当前地面':'';q('reference-hint').title=kfPrevActive?'临时参考：'+(state.keyframeEditSession.previousFrameLabel||'上一关键帧'):isPose?'参考：'+C.pathName(state.lib,referenceId):'默认体型参考';
+    syncReferencePosePicker();
     const yawLabel=Math.abs(p.yaw)>=172?'背面':p.yaw<-98?'左后侧':p.yaw<-82?'左侧面':p.yaw>98?'右后侧':p.yaw>82?'右侧面':Math.abs(p.yaw)<8?'正面':p.yaw<0?'左前侧':'右前侧';
     q('facing-value').textContent=yawLabel+' · '+Math.round(p.yaw)+'°';
     const hitReaction=activeTimelineAction()?.category==='hit',playbackEnd=Math.round(timelinePlaybackEnd());setInput('duration',tl.duration);q('playback-speed').querySelectorAll('[data-playback-speed]').forEach(button=>{const active=Math.abs(Number(button.dataset.playbackSpeed)-(state.previewSpeed||1))<1e-7;button.setAttribute('aria-pressed',String(active));button.classList.toggle('sf-active',active);button.disabled=state.playing;});q('time').max=String(tl.duration);setInput('time',Math.round(state.time));q('time-value').textContent=`${Math.round(state.time)} / ${tl.duration} ms · ${Math.round(timelineU()/tl.timeBasis*100)}%`+(playbackEnd!==tl.duration?` (末帧 ${playbackEnd}ms)`:'')+(hitReaction?' · 固定':'');
@@ -2674,6 +3064,23 @@
     state.timelineEffectDrag={pointerId:event.pointerId,clipId:id,u,kind:hit.dataset.tlEffectTransform||'move',handle:hit.dataset.tlEffectHandle,start,world,original:clip.frames.find(frame=>frame.u===u)?C.copy(clip.frames.find(frame=>frame.u===u)):null,moved:false,startAngle:Math.atan2(dy,dx),startLocal:{x:dx*Math.cos(angle)-dy*Math.sin(angle),y:dx*Math.sin(angle)+dy*Math.cos(angle)}};
     event.preventDefault();try{timelineSvg.setPointerCapture(event.pointerId);}catch(_){}renderTimelineEffectAxis();renderTimelineEffectInspector();drawTimelinePreview();return true;
   }
+  function syncTimelineEffectTransformInputs(transform){
+    if(!transform)return;
+    const values={x:transform.x??0,y:transform.y??0,path:transform.pathProgress??0,rotation:transform.rotation??0,'scale-x':transform.scaleX??1,'scale-y':transform.scaleY??1};
+    for(const [key,value]of Object.entries(values))setInput('tl-effect-'+key,Math.round(value*10000)/10000);
+  }
+  function scheduleTimelineEffectDragFrame(transform){
+    state.tlEffectDragPendingTransform=transform;
+    if(state.tlEffectDragRaf)return;
+    state.tlEffectDragRaf=requestAnimationFrame(()=>{
+      state.tlEffectDragRaf=0;
+      const latest=state.tlEffectDragPendingTransform;
+      state.tlEffectDragPendingTransform=null;
+      drawTimelinePreview();
+      if(latest)syncTimelineEffectTransformInputs(latest);
+      syncStatus();
+    });
+  }
   function updateTimelineEffectDrag(event){
     const drag=state.timelineEffectDrag;if(!drag||event.pointerId!==drag.pointerId)return false;
     const point=timelineEffectCanvasPoint(event),distance=Math.hypot(point.x-drag.start.x,point.y-drag.start.y);if(!drag.moved&&distance<3)return true;
@@ -2686,10 +3093,12 @@
       const angle=-C.rad(drag.world.rotation),dx=point.x-drag.world.x,dy=point.y-drag.world.y,lx=dx*Math.cos(angle)-dy*Math.sin(angle),ly=dx*Math.sin(angle)+dy*Math.cos(angle),rx=Math.max(.01,Math.abs(lx)/Math.max(.001,Math.abs(drag.startLocal.x))),ry=Math.max(.01,Math.abs(ly)/Math.max(.001,Math.abs(drag.startLocal.y))),ratio=Math.max(rx,ry);
       transform.scaleX=C.clamp(baseTransform.scaleX*(event.shiftKey?ratio:rx),.01,100);transform.scaleY=C.clamp(baseTransform.scaleY*(event.shiftKey?ratio:ry),.01,100);
     }
-    frame.transform=transform;state.generation++;schedule();drawTimelinePreview();renderTimelineEffectInspector();syncStatus();event.preventDefault();return true;
+    frame.transform=transform;state.generation++;schedule();scheduleTimelineEffectDragFrame(transform);event.preventDefault();return true;
   }
   function endTimelineEffectDrag(event,cancelled=false){
-    const drag=state.timelineEffectDrag;if(!drag||event.pointerId!==drag.pointerId)return false;state.timelineEffectDrag=null;try{timelineSvg.releasePointerCapture(event.pointerId);}catch(_){};
+    const drag=state.timelineEffectDrag;if(!drag||event.pointerId!==drag.pointerId)return false;state.timelineEffectDrag=null;
+    if(state.tlEffectDragRaf){cancelAnimationFrame(state.tlEffectDragRaf);state.tlEffectDragRaf=0;state.tlEffectDragPendingTransform=null;}
+    try{timelineSvg.releasePointerCapture(event.pointerId);}catch(_){};
     if(cancelled&&drag.moved){const clip=timelineEffects().find(item=>item.id===drag.clipId),index=clip?.frames.findIndex(frame=>frame.u===drag.u);if(index>=0){if(drag.original)clip.frames[index]=drag.original;else clip.frames.splice(index,1);}render();return true;}
     if(drag.moved)changed('已更新特效关键帧变换');else render();return true;
   }
@@ -2698,7 +3107,7 @@
   timelineSvg.addEventListener('pointerup',e=>{if(endTimelineEffectDrag(e))return;const attackDrag=state.attackPointDrag;if(attackDrag&&e.pointerId===attackDrag.pointerId){try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.attackPointDrag=null;if(attackDrag.moved)changed('攻击点位置已更新');return;}if(state.positionDrag){try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.positionDrag=null;changed('已调整当前关键帧位置点');return;}if(!state.anchorDrag)return;try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}state.anchorDrag=null;changed('已调整位置参考点');});timelineSvg.addEventListener('pointercancel',e=>{if(endTimelineEffectDrag(e,true))return;const attackDrag=state.attackPointDrag;if(attackDrag){const marker=(state.lib.timeline.markers||[]).find(item=>item.id===attackDrag.markerId);if(marker)marker.payload.point=attackDrag.original;state.attackPointDrag=null;if(attackDrag.moved){state.generation++;schedule();}}state.positionDrag=null;state.anchorDrag=null;try{timelineSvg.releasePointerCapture(e.pointerId);}catch(_){}render();});
   function bind(id,event,fn){q(id).addEventListener(event,e=>Promise.resolve(fn(e)).catch(error=>notice(error.message,true)));}
   function createTimelineEffect(assetId){
-    const asset=state.assets[assetId],u=Math.round(timelineU());if(!asset||asset.kind!=='timeline_effect')return;
+    const asset=state.assets[assetId],u=Math.round(timelineU());if(!isEffectAsset(asset))return;
     if(timelineEffects().length>=C.TIMELINE_LIMITS.maxEffectClips)return notice('当前动作的特效实例已达上限',true);
     if(u>=C.TIMELINE_BASIS)return notice('请在 100% 之前添加特效，给结束帧留出时间',true);
     const end=Math.min(C.TIMELINE_BASIS,Math.max(u+1,u+1000)),transform={x:0,y:-.5,rotation:0,scaleX:1,scaleY:1,pathProgress:0};
@@ -2773,7 +3182,8 @@
   bind('tl-effect-remove','click',()=>{const clip=selectedTimelineEffect();if(!clip)return;history();state.lib.timeline.effects=timelineEffects().filter(item=>item.id!==clip.id);state.timelineEffectId=timelineEffects()[0]?.id||null;changed('已删除特效实例“'+clip.name+'”');});
   for(const [button,step] of [['tl-effect-up',1],['tl-effect-down',-1]])bind(button,'click',()=>{const clip=selectedTimelineEffect(),effects=timelineEffects(),index=effects.indexOf(clip),target=index+step;if(index<0||target<0||target>=effects.length)return;history();effects.splice(index,1);effects.splice(target,0,clip);changed('已调整特效上下顺序');});
   bind('tl-effect-name','change',e=>{const clip=selectedTimelineEffect(),name=e.target.value.trim().slice(0,80);if(!clip||!name)return renderTimelineEffectInspector();if(name===clip.name)return;history();clip.name=name;changed('特效实例已改名为“'+name+'”');});
-  bind('tl-effect-asset','change',e=>{const clip=selectedTimelineEffect(),asset=state.assets[e.target.value];if(!clip||asset?.kind!=='timeline_effect')return;history();clip.assetId=asset.id;changed('已更换特效素材');});
+  bind('tl-effect-asset','change',e=>{const clip=selectedTimelineEffect(),asset=state.assets[e.target.value];if(!clip||!isEffectAsset(asset))return;history();clip.assetId=asset.id;changed('已更换特效素材');});
+  bind('tl-effect-asset-toggle','click',()=>{if(!selectedTimelineEffect()||state.playing||state.blocked)return;setTimelineEffectLibraryOpen(true,{mode:'replace'});});
   bind('tl-effect-anchor','change',e=>{
     const clip=selectedTimelineEffect(),frame=selectedTimelineEffectFrame(),anchor=e.target.value,context=state.timelineEffectPreviewContext;
     if(!frame||!['actor','target','path'].includes(anchor)||anchor===(frame.anchor||clip.anchor))return;
@@ -2897,35 +3307,335 @@
   });
   q('tl-effect-track').addEventListener('dblclick',e=>{const marker=e.target.closest('[data-tl-effect-frame]');if(marker){const clip=timelineEffects().find(item=>item.id===marker.dataset.tlEffectFrame),frame=clip?.frames.find(item=>item.u===Number(marker.dataset.tlEffectU));if(!frame)return;modal('调整特效帧时间',`<label>百分比<input name="percent" type="number" min="0" max="100" step="0.01" value="${(frame.u/100).toFixed(2)}" required></label>`,[{value:'move',label:'移动',primary:true},cancel]).then(answer=>{if(answer.result!=='move')return;history();if(moveTimelineEffectFrame(clip,frame,Number(answer.values.percent)*100))changed('特效关键帧已移动');});return;}const lane=e.target.closest('[data-tl-effect-clip]');if(lane){state.timelineEffectId=lane.dataset.tlEffectClip;renderTimelineEffectInspector();q('tl-effect-name').focus();q('tl-effect-name').select();}});
   q('tl-effect-track').addEventListener('contextmenu',e=>{const lane=e.target.closest('[data-tl-effect-clip]');if(!lane||state.playing||state.blocked)return;e.preventDefault();const clip=timelineEffects().find(item=>item.id===lane.dataset.tlEffectClip);if(!clip)return;state.timelineEffectId=clip.id;const marker=e.target.closest('[data-tl-effect-frame]'),rect=lane.getBoundingClientRect(),u=marker?Number(marker.dataset.tlEffectU):Math.round(C.clamp((e.clientX-rect.left)/Math.max(1,rect.width),0,1)*C.TIMELINE_BASIS);seekU(u);const frame=clip.frames.find(item=>item.u===u);showTimelineContextMenu(e,{kind:frame?'effect-frame':'effect-empty',clipId:clip.id,u,endpoint:frame===clip.frames[0]||frame===clip.frames.at(-1)});});
-  function setTimelineEffectLibraryOpen(open){const panel=q('tl-effect-library');panel.hidden=!open;q('tl-effect-library-toggle').setAttribute('aria-expanded',String(open));if(open){renderTimelineEffectLibrary();q('tl-effect-search').focus();}}
-  bind('tl-effect-library-toggle','click',()=>setTimelineEffectLibraryOpen(q('tl-effect-library').hidden));
-  bind('tl-effect-library-close','click',()=>setTimelineEffectLibraryOpen(false));
+  function setTimelineEffectLibraryOpen(open,options={}){
+    const panel=q('tl-effect-library'),toggle=q('tl-effect-library-toggle'),assetToggle=q('tl-effect-asset-toggle'),poseGalleryBtn=q('effect-gallery-open'),poseAssetToggle=q('effect-asset-toggle');
+    const allowedModes=['add','replace','pose-add','pose-replace'];
+    const mode=allowedModes.includes(options.mode)?options.mode:'add';
+    const isPoseMode=mode==='pose-add'||mode==='pose-replace';
+    if(open){
+      if(state.playing||state.blocked)return;
+      if(isPoseMode&&state.viewMode!=='skeleton')return;
+      if(!isPoseMode&&state.viewMode!=='timeline')return;
+      if(mode==='replace'&&!selectedTimelineEffect())return;
+      if(mode==='pose-replace'&&!selectedEffect())return;
+    }
+    const wasHidden=panel.hidden,prevMode=tlEffectLibraryMode;
+    if(open){
+      tlEffectLibraryMode=mode;
+      const titles={add:'特效素材库',replace:'更换特效 SVG 素材','pose-add':'特效素材库 · 添加到姿势','pose-replace':'更换姿势特效素材'};
+      const title=q('tl-effect-library-title');
+      if(title)title.textContent=titles[mode];
+      panel.setAttribute('aria-label',titles[mode]);
+      if(mode==='replace'||mode==='pose-replace'){
+        const curAssetId=mode==='replace'?selectedTimelineEffect()?.assetId:selectedEffect()?.assetId;
+        const curItem=timelineEffectCatalog().items.find(item=>item.assetId===curAssetId);
+        const validParent=curItem?.groupId&&timelineEffectCatalog().groups.some(group=>group.id===curItem.groupId);
+        tlEffectFolderId=validParent?curItem.groupId:null;
+      }else if(tlEffectFolderId&&!timelineEffectCatalog().groups.some(group=>group.id===tlEffectFolderId)){
+        tlEffectFolderId=null;
+      }
+      if(wasHidden)q('tl-effect-search').value='';
+    }else{
+      tlEffectLibraryMode='add';
+      hideTlEffectContextMenu();
+      disconnectTlEffectThumbObserver();
+      q('tl-effect-search').value='';
+    }
+    panel.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open&&tlEffectLibraryMode==='add'));
+    if(assetToggle)assetToggle.setAttribute('aria-expanded',String(open&&tlEffectLibraryMode==='replace'));
+    if(poseGalleryBtn)poseGalleryBtn.setAttribute('aria-expanded',String(open&&tlEffectLibraryMode==='pose-add'));
+    if(poseAssetToggle)poseAssetToggle.setAttribute('aria-expanded',String(open&&tlEffectLibraryMode==='pose-replace'));
+    if(open){
+      renderTimelineEffectLibrary();
+      if(wasHidden)requestAnimationFrame(()=>q('tl-effect-search').focus());
+    }else if(options.restoreFocus){
+      const focusTarget=prevMode==='replace'?assetToggle:prevMode==='pose-add'?poseGalleryBtn:prevMode==='pose-replace'?poseAssetToggle:toggle;
+      if(focusTarget&&!focusTarget.disabled&&!focusTarget.hidden)focusTarget.focus();
+    }
+  }
+  function selectTimelineEffectAsset(assetId){
+    const asset=state.assets[assetId];
+    if(tlEffectLibraryMode==='replace'){
+      const clip=selectedTimelineEffect();
+      setTimelineEffectLibraryOpen(false,{restoreFocus:true});
+      if(!clip||!isEffectAsset(asset))return;
+      if(clip.assetId===asset.id)return;
+      const select=q('tl-effect-asset');
+      if(select){select.value=asset.id;select.dispatchEvent(new Event('change',{bubbles:true}));}
+      else{history();clip.assetId=asset.id;changed('已更换特效素材');}
+    }else if(tlEffectLibraryMode==='pose-add'){
+      setTimelineEffectLibraryOpen(false,{restoreFocus:true});
+      if(isEffectAsset(asset))addEffectAsset(asset);
+    }else if(tlEffectLibraryMode==='pose-replace'){
+      const item=selectedEffect();
+      setTimelineEffectLibraryOpen(false,{restoreFocus:true});
+      if(!item||!isEffectAsset(asset)||item.assetId===asset.id)return;
+      const select=q('effect-asset');
+      if(select){select.value=asset.id;select.dispatchEvent(new Event('change',{bubbles:true}));}
+      else{history();item.assetId=asset.id;state.effectAssetId=asset.id;if(asset.pivot)item.pivot=C.copy(asset.pivot);edited();}
+    }else{
+      createTimelineEffect(assetId);
+      setTimelineEffectLibraryOpen(false,{restoreFocus:true});
+    }
+  }
+  bind('tl-effect-library-toggle','click',()=>setTimelineEffectLibraryOpen(q('tl-effect-library').hidden||tlEffectLibraryMode!=='add',{mode:'add'}));
+  bind('tl-effect-library-close','click',()=>setTimelineEffectLibraryOpen(false,{restoreFocus:true}));
   bind('tl-effect-search','input',renderTimelineEffectLibrary);
   bind('tl-effect-import','click',()=>q('tl-effect-file').click());
   bind('tl-effect-file','change',async e=>{
     const file=e.target.files?.[0];e.target.value='';if(!file)return;
-    if(!/\.svg$/i.test(file.name)||(file.type&&file.type!=='image/svg+xml'))throw new Error('时间轴特效素材只接受 SVG 文件');
+    if(!/\.svg$/i.test(file.name)||(file.type&&file.type!=='image/svg+xml'))throw new Error('特效素材只接受 SVG 文件');
     if(file.size===0||file.size>10*1024*1024)throw new Error('SVG 文件必须大于 0 且不超过 10 MB');
-    const svgText=await file.text(),suggested=file.name.replace(/\.svg$/i,'').slice(0,80)||'时间轴特效',url=URL.createObjectURL(file);
-    let saved;try{const answer=await modal('导入时间轴特效 SVG',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(url)}" alt="SVG 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(suggested)}"></label><p class="sf-hint">只供时间轴特效轴使用，可在多个动作中复用。</p>`,[{value:'save',label:'加入特效库',primary:true},cancel]);if(answer.result!=='save')return;const name=String(answer.values.name||'').trim();if(!name)throw new Error('请输入素材名称');saved=await native.savePaperdoll2Asset({kind:'timeline_effect',name,svg:svgText,pivot:{x:.5,y:.5}});if(saved?.error)throw new Error(saved.error);}finally{URL.revokeObjectURL(url);}
-    const id=saved?.asset?.id;if(!id)throw new Error('导入后未取得素材编号');const loaded=await native.loadPaperdoll2Asset(id,'timeline_effect');if(loaded?.error)throw new Error(loaded.error);
-    state.assets[id]={...saved.asset,...loaded,kind:'timeline_effect'};state.undo=[];state.redo=[];const catalog=timelineEffectCatalog();if(!catalog.items.some(item=>item.assetId===id)){catalog.items.push({assetId:id,groupId:null});changed('已将“'+state.assets[id].name+'”加入时间轴特效素材库');}else{renderTimelineEffectLibrary();syncStatus();notice('该 SVG 已在时间轴特效素材库中，可直接选择使用');}
-    setTimelineEffectLibraryOpen(true);
+    const svgText=await file.text(),suggested=file.name.replace(/\.svg$/i,'').slice(0,80)||'特效素材',url=URL.createObjectURL(file);
+    let saved,targetGroupId=tlEffectFolderId||null;
+    try{
+      const promise=modal('导入特效 SVG',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(url)}" alt="SVG 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(suggested)}"></label><label>放入分组<select name="groupId">${tlEffectGroupOptions()}</select></label><p class="sf-hint">统一特效素材库：可在时间轴特效轴与骨骼特效层中通用复用。</p>`,[{value:'save',label:'加入特效库',primary:true},cancel]);
+      const groupSelect=q('dialog-body').querySelector('select[name="groupId"]');
+      if(groupSelect)groupSelect.value=targetGroupId||'';
+      const answer=await promise;
+      if(answer.result!=='save')return;
+      const name=String(answer.values.name||'').trim();if(!name)throw new Error('请输入素材名称');
+      targetGroupId=answer.values.groupId||null;
+      if(targetGroupId&&!timelineEffectCatalog().groups.some(group=>group.id===targetGroupId))targetGroupId=null;
+      saved=await native.savePaperdoll2Asset({kind:'effect',name,svg:svgText,pivot:{x:.5,y:.5}});if(saved?.error)throw new Error(saved.error);
+    }finally{URL.revokeObjectURL(url);}
+    const id=saved?.asset?.id;if(!id)throw new Error('导入后未取得素材编号');const loaded=await native.loadPaperdoll2Asset(id,'effect');if(loaded?.error)throw new Error(loaded.error);
+    state.assets[id]={...saved.asset,...loaded,kind:'effect'};state.undo=[];state.redo=[];const catalog=timelineEffectCatalog();
+    if(!catalog.items.some(item=>item.assetId===id)){
+      catalog.items.push({assetId:id,groupId:targetGroupId});
+      tlEffectFolderId=targetGroupId;
+      changed('已将“'+state.assets[id].name+'”加入特效素材库');
+    }else{
+      renderTimelineEffectLibrary();renderWeapons();syncStatus();notice('该 SVG 已在特效素材库中，可直接选择使用');
+    }
+    setTimelineEffectLibraryOpen(true,{mode:tlEffectLibraryMode});
   });
-  bind('tl-effect-new-group','click',async()=>{const catalog=timelineEffectCatalog();let name='新分组',index=2;while(catalog.groups.some(group=>group.name===name))name='新分组 '+index++;const answer=await modal('新建时间轴特效分组',`<label>分组名称<input name="name" maxlength="80" required value="${esc(name)}"></label>`,[{value:'create',label:'创建分组',primary:true},cancel]);if(answer.result!=='create')return;name=String(answer.values.name||'').trim();if(!name||catalog.groups.some(group=>group.name===name))return notice('分组名称不能为空或重复',true);history();catalog.groups.push({id:uid('effect_group'),name,expanded:true});changed('已创建时间轴特效分组“'+name+'”');setTimelineEffectLibraryOpen(true);});
-  async function renameTimelineEffectAsset(id){const asset=state.assets[id];if(!asset)return;const answer=await modal('时间轴特效素材改名',`<label>素材名称<input name="name" maxlength="80" required value="${esc(asset.name)}"></label>`,[{value:'rename',label:'保存名称',primary:true},cancel]);if(answer.result!=='rename')return;const name=String(answer.values.name||'').trim();if(!name||name===asset.name)return;const result=await native.renamePaperdoll2Asset({kind:'timeline_effect',id,name});if(result?.error)throw new Error(result.error);state.assets[id]={...asset,...result.asset,name};renderTimelineEffectLibrary();renderTimelineEffectInspector();notice('素材已改名为“'+name+'”');}
-  async function deleteTimelineEffectAsset(id){const asset=state.assets[id];if(!asset)return;const actions=[...state.lib.timelineActions.map(action=>action.timeline),state.lib.timeline],uses=actions.reduce((n,timeline)=>n+(timeline.effects||[]).filter(clip=>clip.assetId===id).length,0);if(uses)return notice('该素材仍被动作特效引用；请先删除这些实例并保存动作，再删除素材',true);const answer=await modal('删除时间轴特效素材',`<p>删除 SVG 素材“${esc(asset.name)}”？此操作会从专用素材库移除文件，不能通过撤销恢复。</p>`,[{value:'delete',label:'删除素材',primary:true},cancel]);if(answer.result!=='delete')return;const result=await native.deletePaperdoll2Asset(id,'timeline_effect');if(result?.error)throw new Error(result.error);state.undo=[];state.redo=[];delete state.assets[id];timelineEffectCatalog().items=timelineEffectCatalog().items.filter(item=>item.assetId!==id);changed('已删除时间轴特效素材“'+asset.name+'”');}
-  function renameTimelineEffectGroup(id){const group=timelineEffectCatalog().groups.find(item=>item.id===id);if(!group)return;return modal('时间轴特效分组改名',`<label>分组名称<input name="name" maxlength="80" required value="${esc(group.name)}"></label>`,[{value:'rename',label:'保存名称',primary:true},cancel]).then(answer=>{if(answer.result!=='rename')return;const name=String(answer.values.name||'').trim();if(!name||name===group.name)return;if(timelineEffectCatalog().groups.some(other=>other.id!==id&&other.name===name))return notice('已有同名分组',true);history();group.name=name;changed('分组已改名为“'+name+'”');});}
-  async function deleteTimelineEffectGroup(id){const catalog=timelineEffectCatalog(),group=catalog.groups.find(item=>item.id===id);if(!group)return;const count=catalog.items.filter(item=>item.groupId===id).length,answer=await modal('删除时间轴特效分组',`<p>删除分组“${esc(group.name)}”？${count} 个素材会移到未分组，SVG 文件仍保留。</p>`,[{value:'delete',label:'删除分组',primary:true},cancel]);if(answer.result!=='delete')return;history();catalog.groups=catalog.groups.filter(item=>item.id!==id);catalog.items.forEach(item=>{if(item.groupId===id)item.groupId=null;});changed('已删除分组，素材已移到未分组');}
-  q('tl-effect-library-tree').addEventListener('click',e=>{const target=e.target;const use=target.closest('[data-tl-effect-use]'),fold=target.closest('[data-tl-effect-group-toggle]'),renameAsset=target.closest('[data-tl-effect-asset-rename]'),deleteAsset=target.closest('[data-tl-effect-asset-delete]'),renameGroup=target.closest('[data-tl-effect-group-rename]'),deleteGroup=target.closest('[data-tl-effect-group-delete]');if(use){createTimelineEffect(use.dataset.tlEffectUse);setTimelineEffectLibraryOpen(false);}else if(fold){const group=timelineEffectCatalog().groups.find(item=>item.id===fold.dataset.tlEffectGroupToggle);if(group){history();group.expanded=!group.expanded;changed();}}else if(renameAsset)renameTimelineEffectAsset(renameAsset.dataset.tlEffectAssetRename).catch(error=>notice(error.message,true));else if(deleteAsset)deleteTimelineEffectAsset(deleteAsset.dataset.tlEffectAssetDelete).catch(error=>notice(error.message,true));else if(renameGroup)renameTimelineEffectGroup(renameGroup.dataset.tlEffectGroupRename).catch(error=>notice(error.message,true));else if(deleteGroup)deleteTimelineEffectGroup(deleteGroup.dataset.tlEffectGroupDelete).catch(error=>notice(error.message,true));});
+  async function createTimelineEffectGroup(defaultParentId=tlEffectFolderId){
+    const catalog=timelineEffectCatalog();
+    const initialParent=defaultParentId&&catalog.groups.some(group=>group.id===defaultParentId)?defaultParentId:null;
+    const siblingNames=parentId=>new Set(catalog.groups.filter(group=>tlEffectGroupParent(group)===parentId).map(group=>group.name));
+    let name='新分组',index=2;const existing=siblingNames(initialParent);while(existing.has(name))name='新分组 '+index++;
+    const promise=modal('新建时间轴特效分组',`<label>分组名称<input name="name" maxlength="80" required value="${esc(name)}"></label><label>放入分组<select name="parentId">${tlEffectGroupOptions()}</select></label>`,[{value:'create',label:'创建分组',primary:true},cancel]);
+    const parentSelect=q('dialog-body').querySelector('select[name="parentId"]');
+    if(parentSelect)parentSelect.value=initialParent||'';
+    const answer=await promise;
+    if(answer.result!=='create')return;
+    name=String(answer.values.name||'').trim();
+    const parentId=answer.values.parentId||null;
+    if(parentId&&!catalog.groups.some(group=>group.id===parentId))return notice('目标父分组不存在',true);
+    if(parentId&&tlEffectGroupDepth(parentId)>=32)return notice('分组最多支持 32 层',true);
+    if(!name||siblingNames(parentId).has(name))return notice('同级分组名称不能为空或重复',true);
+    history();catalog.groups.push({id:uid('effect_group'),name,parentId,expanded:true});
+    changed('已创建时间轴特效分组“'+name+'”');
+    setTimelineEffectLibraryOpen(true,{mode:tlEffectLibraryMode});
+  }
+  bind('tl-effect-new-group','click',()=>createTimelineEffectGroup(tlEffectFolderId).catch(error=>notice(error.message,true)));
+  async function renameTimelineEffectAsset(id){const asset=state.assets[id];if(!asset)return;const answer=await modal('特效素材改名',`<label>素材名称<input name="name" maxlength="80" required value="${esc(asset.name)}"></label>`,[{value:'rename',label:'保存名称',primary:true},cancel]);if(answer.result!=='rename')return;const name=String(answer.values.name||'').trim();if(!name||name===asset.name)return;const result=await native.renamePaperdoll2Asset({kind:'effect',id,name});if(result?.error)throw new Error(result.error);state.assets[id]={...asset,...result.asset,name,kind:'effect'};renderTimelineEffectLibrary();renderTimelineEffectInspector();renderWeapons();notice('素材已改名为“'+name+'”');}
+  async function moveTimelineEffectAsset(id){
+    const asset=state.assets[id],catalog=timelineEffectCatalog();if(!asset)return;
+    let item=catalog.items.find(entry=>entry.assetId===id);
+    const currentGroupId=item?.groupId||null;
+    const promise=modal('移动特效素材到分组',`<p>${esc(asset.name)}</p><label>目标分组<select name="groupId">${tlEffectGroupOptions()}</select></label>`,[{value:'move',label:'移动',primary:true},cancel]);
+    const select=q('dialog-body').querySelector('select[name="groupId"]');if(select)select.value=currentGroupId||'';
+    const answer=await promise;if(answer.result!=='move')return;
+    const nextGroupId=answer.values.groupId||null;
+    if(nextGroupId&&!catalog.groups.some(group=>group.id===nextGroupId))return notice('目标分组不存在',true);
+    if(nextGroupId===currentGroupId)return;
+    history();
+    item=catalog.items.find(entry=>entry.assetId===id);
+    if(!item)catalog.items.push({assetId:id,groupId:nextGroupId});
+    else item.groupId=nextGroupId;
+    changed('已移动到 '+(nextGroupId?tlEffectGroupPathName(nextGroupId):'根目录'));
+  }
+  async function deleteTimelineEffectAsset(id){
+    const asset=state.assets[id];if(!asset)return;
+    const actions=[...state.lib.timelineActions.map(action=>action.timeline),state.lib.timeline];
+    const tlUses=actions.reduce((n,timeline)=>n+(timeline.effects||[]).filter(clip=>clip.assetId===id).length,0);
+    const snapshots=[state.lib.draft,...(state.lib.nodes||[]).filter(node=>node.type==='pose').map(node=>node.snapshot),...actions.flatMap(timeline=>timeline.frames||[])];
+    const poseUses=snapshots.reduce((n,snapshot)=>n+(snapshot?.attachments||[]).filter(att=>attachmentKind(att)==='effect'&&att.assetId===id).length,0);
+    if(tlUses||poseUses)return notice('该素材仍被动作特效或骨骼姿势引用；请先移除对应特效实例并保存，再删除素材',true);
+    const answer=await modal('删除特效素材',`<p>删除 SVG 素材“${esc(asset.name)}”？此操作会从统一特效素材库移除文件，不能通过撤销恢复。</p>`,[{value:'delete',label:'删除素材',primary:true},cancel]);
+    if(answer.result!=='delete')return;
+    const result=await native.deletePaperdoll2Asset(id,'effect');if(result?.error)throw new Error(result.error);
+    state.undo=[];state.redo=[];delete state.assets[id];timelineEffectCatalog().items=timelineEffectCatalog().items.filter(item=>item.assetId!==id);
+    changed('已删除特效素材“'+asset.name+'”');
+  }
+  async function renameTimelineEffectGroup(id){
+    const catalog=timelineEffectCatalog(),group=catalog.groups.find(item=>item.id===id);if(!group)return;
+    const answer=await modal('时间轴特效分组改名',`<label>分组名称<input name="name" maxlength="80" required value="${esc(group.name)}"></label>`,[{value:'rename',label:'保存名称',primary:true},cancel]);
+    if(answer.result!=='rename')return;
+    const name=String(answer.values.name||'').trim();if(!name||name===group.name)return;
+    const parentId=tlEffectGroupParent(group);
+    if(catalog.groups.some(other=>other.id!==id&&tlEffectGroupParent(other)===parentId&&other.name===name))return notice('同级已有同名分组',true);
+    history();group.name=name;changed('分组已改名为“'+name+'”');
+  }
+  async function moveTimelineEffectGroup(id){
+    const catalog=timelineEffectCatalog(),group=catalog.groups.find(item=>item.id===id);if(!group)return;
+    const currentParentId=tlEffectGroupParent(group);
+    const promise=modal('移动分组到',`<p>${esc(group.name)}</p><label>目标父分组<select name="parentId">${tlEffectGroupOptions(id)}</select></label>`,[{value:'move',label:'移动',primary:true},cancel]);
+    const select=q('dialog-body').querySelector('select[name="parentId"]');if(select)select.value=currentParentId||'';
+    const answer=await promise;if(answer.result!=='move')return;
+    const nextParentId=answer.values.parentId||null;
+    if(nextParentId===currentParentId)return;
+    const descendants=tlEffectGroupDescendantIds(id);
+    if(nextParentId&&(descendants.has(nextParentId)||!catalog.groups.some(other=>other.id===nextParentId)))return notice('不能将分组移动到自身或其子分组内',true);
+    if(nextParentId&&tlEffectGroupDepth(nextParentId)+1+tlEffectGroupMaxSubtreeHeight(id)>32)return notice('分组最多支持 32 层',true);
+    if(catalog.groups.some(other=>other.id!==id&&tlEffectGroupParent(other)===nextParentId&&other.name===group.name))return notice('目标位置已有同名分组',true);
+    history();group.parentId=nextParentId;
+    changed('分组已移动到 '+(nextParentId?tlEffectGroupPathName(nextParentId):'根目录'));
+  }
+  async function deleteTimelineEffectGroup(id){
+    const catalog=timelineEffectCatalog(),group=catalog.groups.find(item=>item.id===id);if(!group)return;
+    const parentId=tlEffectGroupParent(group);
+    const assetCount=catalog.items.filter(item=>item.groupId===id).length;
+    const childGroupCount=catalog.groups.filter(other=>tlEffectGroupParent(other)===id).length;
+    const targetDesc=parentId?'上级分组“'+tlEffectGroupPathName(parentId)+'”':'根目录（未分组）';
+    const summaryParts=[];
+    if(childGroupCount)summaryParts.push(childGroupCount+' 个子分组');
+    if(assetCount)summaryParts.push(assetCount+' 个素材');
+    const moveHint=summaryParts.length?`${summaryParts.join('和')}会移到${esc(targetDesc)}，SVG 文件仍保留。`:'该分组当前为空。';
+    const answer=await modal('删除时间轴特效分组',`<p>删除分组“${esc(group.name)}”？${moveHint}</p>`,[{value:'delete',label:'删除分组',primary:true},cancel]);
+    if(answer.result!=='delete')return;
+    history();
+    catalog.groups=catalog.groups.filter(item=>item.id!==id);
+    catalog.groups.forEach(other=>{if(tlEffectGroupParent(other)===id)other.parentId=parentId;});
+    catalog.items.forEach(item=>{if(item.groupId===id)item.groupId=parentId;});
+    if(tlEffectFolderId===id)tlEffectFolderId=parentId;
+    changed('已删除分组，原有内容已移到'+(parentId?'上级分组':'未分组'));
+  }
+  q('tl-effect-library').addEventListener('click',e=>{
+    hideTlEffectContextMenu();
+    if(e.target===q('tl-effect-library')){setTimelineEffectLibraryOpen(false,{restoreFocus:true});return;}
+    const folderBtn=e.target.closest('[data-tl-effect-folder]');
+    if(folderBtn){
+      tlEffectFolderId=folderBtn.dataset.tlEffectFolder||null;
+      q('tl-effect-search').value='';
+      renderTimelineEffectLibrary();
+      return;
+    }
+    const use=e.target.closest('[data-tl-effect-use]');
+    if(use)selectTimelineEffectAsset(use.dataset.tlEffectUse);
+  });
+  q('tl-effect-library-tree').addEventListener('contextmenu',e=>{
+    if(state.playing||state.blocked)return;
+    e.preventDefault();e.stopPropagation();
+    const assetCard=e.target.closest('[data-tl-effect-asset-row]');
+    if(assetCard){showTlEffectContextMenu(e,{kind:'asset',id:assetCard.dataset.tlEffectAssetRow});return;}
+    const groupCard=e.target.closest('[data-tl-effect-group-row]');
+    if(groupCard){showTlEffectContextMenu(e,{kind:'group',id:groupCard.dataset.tlEffectGroupRow});return;}
+    showTlEffectContextMenu(e,{kind:'space'});
+  });
+  q('tl-effect-library-tree').addEventListener('scroll',hideTlEffectContextMenu);
+  q('tl-effect-context-menu').addEventListener('click',e=>{
+    const button=e.target.closest('[data-tl-effect-menu-action]');if(!button||!tlEffectContext)return;
+    const action=button.dataset.tlEffectMenuAction,context=tlEffectContext;
+    hideTlEffectContextMenu();
+    if(action==='asset-use')selectTimelineEffectAsset(context.id);
+    else if(action==='asset-rename')renameTimelineEffectAsset(context.id).catch(error=>notice(error.message,true));
+    else if(action==='asset-move')moveTimelineEffectAsset(context.id).catch(error=>notice(error.message,true));
+    else if(action==='asset-delete')deleteTimelineEffectAsset(context.id).catch(error=>notice(error.message,true));
+    else if(action==='group-open'){tlEffectFolderId=context.id;q('tl-effect-search').value='';renderTimelineEffectLibrary();}
+    else if(action==='group-new-child')createTimelineEffectGroup(context.id).catch(error=>notice(error.message,true));
+    else if(action==='group-rename')renameTimelineEffectGroup(context.id).catch(error=>notice(error.message,true));
+    else if(action==='group-move')moveTimelineEffectGroup(context.id).catch(error=>notice(error.message,true));
+    else if(action==='group-delete')deleteTimelineEffectGroup(context.id).catch(error=>notice(error.message,true));
+    else if(action==='space-import')q('tl-effect-file').click();
+    else if(action==='space-new-group')createTimelineEffectGroup(tlEffectFolderId).catch(error=>notice(error.message,true));
+  });
+  q('tl-effect-library').addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      e.preventDefault();e.stopPropagation();
+      if(!q('tl-effect-context-menu').hidden){hideTlEffectContextMenu();return;}
+      setTimelineEffectLibraryOpen(false,{restoreFocus:true});return;
+    }
+    if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    if(document.activeElement===q('tl-effect-search'))return;
+    const items=[...q('tl-effect-library-tree').querySelectorAll('[data-tl-effect-folder],[data-tl-effect-use]')],index=items.indexOf(document.activeElement);
+    if(!items.length)return;e.preventDefault();
+    const next=e.key==='Home'?0:e.key==='End'?items.length-1:(e.key==='ArrowDown'||e.key==='ArrowRight')?Math.min(index+1,items.length-1):Math.max(index-1,0);items[next].focus();
+  });
+  q('tl-effect-search').addEventListener('keydown',e=>{if(e.key==='Enter'){const first=q('tl-effect-library-tree').querySelector('[data-tl-effect-use]')||q('tl-effect-library-tree').querySelector('[data-tl-effect-folder]');if(first){e.preventDefault();first.click();}}});
   let effectLibraryDropTarget=null;
   function clearEffectLibraryDrop(){effectLibraryDropTarget?.classList.remove('sf-drop-before','sf-drop-after','sf-drop-inside','sf-drop-root');effectLibraryDropTarget=null;}
-  q('tl-effect-library').addEventListener('dragstart',e=>{const asset=e.target.closest('[data-tl-effect-asset-row]'),group=e.target.closest('[data-tl-effect-group-row]');if(q('tl-effect-search').value.trim()){e.preventDefault();return notice('请先清空搜索，再拖动排序');}const kind=asset?'asset':group?'group':null,id=asset?.dataset.tlEffectAssetRow||group?.dataset.tlEffectGroupRow;if(!kind)return;state.timelineEffectLibraryDrag={kind,id};e.dataTransfer.setData('text/plain',kind+':'+id);e.dataTransfer.effectAllowed='move';});
-  q('tl-effect-library').addEventListener('dragover',e=>{const drag=state.timelineEffectLibraryDrag;if(!drag)return;const row=e.target.closest('[data-tl-effect-asset-row],[data-tl-effect-group-row]'),root=e.target.closest('[data-tl-effect-root-drop]');clearEffectLibraryDrop();if(root&&drag.kind==='asset'){e.preventDefault();effectLibraryDropTarget=root;root.classList.add('sf-drop-root');return;}if(!row)return;if(drag.kind==='group'&&!row.dataset.tlEffectGroupRow||drag.kind==='asset'&&row.dataset.tlEffectAssetRow===drag.id||drag.kind==='group'&&row.dataset.tlEffectGroupRow===drag.id)return;e.preventDefault();const ratio=(e.clientY-row.getBoundingClientRect().top)/Math.max(1,row.getBoundingClientRect().height),placement=drag.kind==='asset'&&row.dataset.tlEffectGroupRow?'inside':ratio<.5?'before':'after';effectLibraryDropTarget=row;row.classList.add('sf-drop-'+placement);e.dataTransfer.dropEffect='move';});
-  q('tl-effect-library').addEventListener('drop',e=>{const drag=state.timelineEffectLibraryDrag;if(!drag)return;e.preventDefault();const catalog=timelineEffectCatalog(),row=e.target.closest('[data-tl-effect-asset-row],[data-tl-effect-group-row]'),root=e.target.closest('[data-tl-effect-root-drop]'),placement=effectLibraryDropTarget?.classList.contains('sf-drop-inside')?'inside':effectLibraryDropTarget?.classList.contains('sf-drop-before')?'before':'after';clearEffectLibraryDrop();state.timelineEffectLibraryDrag=null;if(!row&&!root)return;history();if(drag.kind==='group'){const groups=catalog.groups,from=groups.findIndex(group=>group.id===drag.id),to=groups.findIndex(group=>group.id===row?.dataset.tlEffectGroupRow);if(from<0||to<0)return;const [group]=groups.splice(from,1);let target=groups.findIndex(item=>item.id===row.dataset.tlEffectGroupRow);if(target<0)return;if(placement==='after')target++;groups.splice(target,0,group);}else{const items=catalog.items,from=items.findIndex(item=>item.assetId===drag.id);if(from<0)return;const [item]=items.splice(from,1);if(root){item.groupId=null;items.push(item);}else if(row.dataset.tlEffectGroupRow){item.groupId=row.dataset.tlEffectGroupRow;items.push(item);}else{const to=items.findIndex(other=>other.assetId===row.dataset.tlEffectAssetRow);if(to<0)return;item.groupId=items[to].groupId;items.splice(to+(placement==='after'?1:0),0,item);}}changed('已调整特效素材顺序或分组');});
+  q('tl-effect-library').addEventListener('dragstart',e=>{const asset=e.target.closest('[data-tl-effect-asset-row]'),group=e.target.closest('[data-tl-effect-group-row]');if(q('tl-effect-search').value.trim()){e.preventDefault();return notice('请先清空搜索，再拖动排序');}const kind=asset?'asset':group?'group':null,id=asset?.dataset.tlEffectAssetRow||group?.dataset.tlEffectGroupRow;if(!kind)return;hideTlEffectContextMenu();state.timelineEffectLibraryDrag={kind,id};e.dataTransfer.setData('text/plain',kind+':'+id);e.dataTransfer.effectAllowed='move';});
+  q('tl-effect-library').addEventListener('dragover',e=>{
+    const drag=state.timelineEffectLibraryDrag;if(!drag)return;
+    const bcTarget=e.target.closest('#sf-tl-effect-breadcrumb [data-tl-effect-folder]');
+    const row=e.target.closest('[data-tl-effect-asset-row],[data-tl-effect-group-row]');
+    clearEffectLibraryDrop();
+    if(bcTarget){
+      const targetId=bcTarget.dataset.tlEffectFolder||null;
+      if(drag.kind==='group'&&(targetId===drag.id||(targetId&&tlEffectGroupDescendantIds(drag.id).has(targetId))))return;
+      e.preventDefault();effectLibraryDropTarget=bcTarget;bcTarget.classList.add('sf-drop-inside');e.dataTransfer.dropEffect='move';return;
+    }
+    if(!row)return;
+    if(drag.kind==='group'&&!row.dataset.tlEffectGroupRow||drag.kind==='asset'&&row.dataset.tlEffectAssetRow===drag.id||drag.kind==='group'&&row.dataset.tlEffectGroupRow===drag.id)return;
+    if(drag.kind==='group'&&row.dataset.tlEffectGroupRow&&tlEffectGroupDescendantIds(drag.id).has(row.dataset.tlEffectGroupRow))return;
+    e.preventDefault();
+    const rect=row.getBoundingClientRect();
+    const xRatio=(e.clientX-rect.left)/Math.max(1,rect.width);
+    let placement;
+    if(drag.kind==='asset'&&row.dataset.tlEffectGroupRow)placement='inside';
+    else if(drag.kind==='group'&&row.dataset.tlEffectGroupRow)placement=xRatio<.28?'before':xRatio>.72?'after':'inside';
+    else placement=xRatio<.5?'before':'after';
+    effectLibraryDropTarget=row;row.classList.add('sf-drop-'+placement);e.dataTransfer.dropEffect='move';
+  });
+  q('tl-effect-library').addEventListener('drop',e=>{
+    const drag=state.timelineEffectLibraryDrag;if(!drag)return;e.preventDefault();
+    const catalog=timelineEffectCatalog();
+    const bcTarget=e.target.closest('#sf-tl-effect-breadcrumb [data-tl-effect-folder]');
+    const row=e.target.closest('[data-tl-effect-asset-row],[data-tl-effect-group-row]');
+    const placement=effectLibraryDropTarget?.classList.contains('sf-drop-inside')?'inside':effectLibraryDropTarget?.classList.contains('sf-drop-before')?'before':'after';
+    clearEffectLibraryDrop();state.timelineEffectLibraryDrag=null;
+    if(!bcTarget&&!row)return;
+    if(bcTarget){
+      const targetId=bcTarget.dataset.tlEffectFolder||null;
+      if(drag.kind==='group'){
+        const group=catalog.groups.find(item=>item.id===drag.id);if(!group||tlEffectGroupParent(group)===targetId)return;
+        if(targetId&&(tlEffectGroupDescendantIds(drag.id).has(targetId)||tlEffectGroupDepth(targetId)+1+tlEffectGroupMaxSubtreeHeight(drag.id)>32))return notice('无法移动到该分组（防止循环或超过 32 层）',true);
+        if(catalog.groups.some(other=>other.id!==drag.id&&tlEffectGroupParent(other)===targetId&&other.name===group.name))return notice('目标位置已有同名分组',true);
+        history();group.parentId=targetId;changed('已调整特效分组位置');return;
+      }else{
+        const items=catalog.items,from=items.findIndex(item=>item.assetId===drag.id);if(from<0)return;
+        history();const [item]=items.splice(from,1);item.groupId=targetId;items.push(item);changed('已移动特效素材分组');return;
+      }
+    }
+    if(drag.kind==='group'){
+      const targetGroupId=row.dataset.tlEffectGroupRow;if(!targetGroupId||targetGroupId===drag.id)return;
+      const groups=catalog.groups,from=groups.findIndex(group=>group.id===drag.id),targetGroup=groups.find(group=>group.id===targetGroupId);
+      if(from<0||!targetGroup)return;
+      if(placement==='inside'){
+        if(tlEffectGroupDescendantIds(drag.id).has(targetGroupId)||tlEffectGroupDepth(targetGroupId)+1+tlEffectGroupMaxSubtreeHeight(drag.id)>32)return notice('无法移入该分组（防止循环或超过 32 层）',true);
+        if(groups.some(other=>other.id!==drag.id&&tlEffectGroupParent(other)===targetGroupId&&other.name===groups[from].name))return notice('目标分组内已有同名子分组',true);
+        history();groups[from].parentId=targetGroupId;changed('已将分组移入“'+targetGroup.name+'”');return;
+      }
+      history();
+      const [group]=groups.splice(from,1);
+      let target=groups.findIndex(item=>item.id===targetGroupId);if(target<0)return;
+      if(placement==='after')target++;
+      group.parentId=tlEffectGroupParent(targetGroup);
+      groups.splice(target,0,group);
+      changed('已调整特效分组顺序');
+    }else{
+      const items=catalog.items,from=items.findIndex(item=>item.assetId===drag.id);if(from<0)return;
+      history();
+      const [item]=items.splice(from,1);
+      if(row.dataset.tlEffectGroupRow){
+        item.groupId=row.dataset.tlEffectGroupRow;items.push(item);
+      }else{
+        const to=items.findIndex(other=>other.assetId===row.dataset.tlEffectAssetRow);if(to<0)return;
+        item.groupId=items[to].groupId;items.splice(to+(placement==='after'?1:0),0,item);
+      }
+      changed('已调整特效素材顺序或分组');
+    }
+  });
   q('tl-effect-library').addEventListener('dragend',()=>{state.timelineEffectLibraryDrag=null;clearEffectLibraryDrop();});
-  document.addEventListener('pointerdown',e=>{if(!q('tl-effect-library').hidden&&!q('tl-effect-axis').contains(e.target)&&!q('tl-effect-library-toggle').contains(e.target)&&!q('dialog').open)setTimelineEffectLibraryOpen(false);});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!q('tl-effect-library').hidden&&!q('dialog').open){e.preventDefault();setTimelineEffectLibraryOpen(false);}});
+  document.addEventListener('pointerdown',e=>{if(!q('tl-effect-context-menu').hidden&&!e.target?.closest?.('#sf-tl-effect-context-menu'))hideTlEffectContextMenu();});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!q('tl-effect-context-menu').hidden){e.preventDefault();e.stopPropagation();hideTlEffectContextMenu();return;}
+    if(e.key==='Escape'&&!q('tl-effect-library').hidden&&!q('dialog').open){e.preventDefault();e.stopPropagation();setTimelineEffectLibraryOpen(false,{restoreFocus:true});}
+  });
   for(const [kind,label] of [['weapon','武器'],['effect','特效']])bind(kind+'-collapse','click',()=>{
     const button=q(kind+'-collapse'),expanded=button.getAttribute('aria-expanded')!=='true';
     button.setAttribute('aria-expanded',String(expanded));
@@ -3014,7 +3724,9 @@
   q('effects').addEventListener('click',e=>{const remove=e.target.closest('[data-effect-delete]'),eyeButton=e.target.closest('[data-effect-eye]'),select=e.target.closest('[data-effect-select]');if(remove){deleteAttachmentInstance('effect',remove.dataset.effectDelete);return;}if(eyeButton){const item=weaponById(eyeButton.dataset.effectEye);if(!item||attachmentKind(item)!=='effect')return;clearSocketFlash();history();item.visible=!item.visible;state.weaponId=item.id;state.effectAssetId=item.assetId;state.nodeFocus=null;edited();}else if(select){clearSocketFlash();state.weaponId=select.dataset.effectSelect;state.effectAssetId=selectedEffect()?.assetId||state.effectAssetId;state.nodeFocus=null;state.weaponTransformSnapshot=null;state.weaponTransformMode=false;state.effectGradientDrawMode=false;renderWeapons();syncNodeFocus();draw();}});
   bind('effect-eye','click',()=>{const effects=(state.lib.draft.attachments||[]).filter(item=>attachmentKind(item)==='effect');if(!effects.length)return;state.nodeFocus=null;history();const value=!effects.every(item=>item.visible);for(const item of effects)item.visible=value;edited();});
   bind('effect-library','change',e=>{state.effectAssetId=e.target.value||null;});
-  bind('effect-add','click',()=>{const asset=state.assets[q('effect-library').value];if(asset?.kind==='effect')addEffectAsset(asset);});
+  bind('effect-gallery-open','click',()=>setTimelineEffectLibraryOpen(q('tl-effect-library').hidden||tlEffectLibraryMode!=='pose-add',{mode:'pose-add'}));
+  bind('effect-asset-toggle','click',()=>{if(!selectedEffect()||state.playing||state.blocked)return;setTimelineEffectLibraryOpen(true,{mode:'pose-replace'});});
+  bind('effect-add','click',()=>{const asset=state.assets[q('effect-library').value];if(isEffectAsset(asset))addEffectAsset(asset);});
   bind('effect-rename-asset','click',async()=>{
     const asset=state.assets[q('effect-library').value];if(!asset)return;
     const answer=await modal('素材改名',`<label>素材名称<input name="name" maxlength="80" required value="${esc(asset.name||asset.id)}"></label><p class="sf-hint">这里修改特效素材库名称。姿势里的实例名称和摆放位置会保留。</p>`,[{value:'rename',label:'保存名称',primary:true},cancel]);
@@ -3042,7 +3754,7 @@
     addEffectAsset(asset,saved.reused?'已复用素材“'+asset.name+'”并添加到当前姿势':'已导入素材“'+asset.name+'”并添加到当前姿势');
   });
   bind('effect-name','change',e=>{const item=selectedEffect();if(!item)return;const name=e.target.value.trim().slice(0,80);if(!name){e.target.value=item.name;return;}history();item.name=name;edited();});
-  bind('effect-asset','change',e=>{const item=selectedEffect(),asset=state.assets[e.target.value];if(!item||asset?.kind!=='effect')return;history();item.assetId=asset.id;state.effectAssetId=item.assetId;if(asset.pivot)item.pivot=C.copy(asset.pivot);edited();});
+  bind('effect-asset','change',e=>{const item=selectedEffect(),asset=state.assets[e.target.value];if(!item||!isEffectAsset(asset))return;history();item.assetId=asset.id;state.effectAssetId=item.assetId;if(asset.pivot)item.pivot=C.copy(asset.pivot);edited();});
   bind('effect-transform','click',()=>{if(state.weaponTransformMode){commitWeaponTransform();notice('已应用特效变换');}else if(enterWeaponTransform())notice('已进入特效自由变换模式 · 可拖动边角、旋转点和枢轴');});
   async function saveAttachmentDefaultPivot(kind){
     const item=kind==='effect'?selectedEffect():selectedWeapon();
@@ -3092,7 +3804,7 @@
     const file=e.target.files?.[0];e.target.value='';if(!file)return;
     if(!/\.svg$/i.test(file.name)||(file.type&&file.type!=='image/svg+xml'))throw new Error('武器资源只接受 .svg / image/svg+xml');
     if(file.size===0||file.size>10*1024*1024)throw new Error('SVG 文件必须大于 0 且不超过 10 MB');
-    if(!native?.savePaperdoll2Asset||!native?.loadPaperdoll2Asset)throw new Error('当前环境不支持纸娃娃系统 PRO 武器资源保存');
+    if(!native?.savePaperdoll2Asset||!native?.loadPaperdoll2Asset)throw new Error('当前环境不支持纸娃娃系统武器资源保存');
     const svgText=await file.text(),fileName=file.name.replace(/\.svg$/i,'').slice(0,80)||'武器素材';
     const previewUrl=URL.createObjectURL(file);let name=fileName,saved,errorText='';
     try{
@@ -3158,6 +3870,7 @@
     apply([{type:'editor.update',patch}],source==='pose'?'已显示姿势参考：'+C.pathName(state.lib,id)+' · 保留原动作和朝向，脚底对齐地面':'已显示默认参考，随当前人物转向');
   });
   bind('reference-pose','change',e=>apply([{type:'editor.update',patch:{referenceSource:'pose',referencePoseId:e.target.value,showReference:true}}],'已显示姿势参考：'+C.pathName(state.lib,e.target.value)+' · 当前编辑姿势保持不变'));
+  bind('reference-pose-toggle','click',()=>setFramePosePickerOpen(q('frame-pose-picker').hidden||framePosePickerMode!=='reference',false,'reference'));
   bind('curve','pointerdown',()=>{stop();history();});bind('curve','keydown',e=>{if(e.key.startsWith('Arrow'))history();});
   bind('curve','input',e=>{C.setCurve(current(),state.bone,C.clamp(Number(e.target.value)/100,-.3,.3));state.timeDirty=true;draw();syncInputs();syncStatus();});bind('curve','change',edited);
   bind('curve-natural','click',()=>{history();C.setCurve(current(),state.bone,state.bone[0]==='l' ? .04 : -.04);edited();});
@@ -3189,7 +3902,7 @@
   bind('attack-point-melee-torso','click',()=>toggleAttackPoint('melee','torso'));
   bind('attack-point-melee-lower','click',()=>toggleAttackPoint('melee','lower'));
   bind('attack-point-ranged','click',()=>toggleAttackPoint('ranged'));
-  bind('frame-pose-picker-toggle','click',()=>setFramePosePickerOpen(q('frame-pose-picker').hidden));
+  bind('frame-pose-picker-toggle','click',()=>setFramePosePickerOpen(q('frame-pose-picker').hidden||framePosePickerMode!=='keyframe',false,'keyframe'));
   bind('frame-pose-close','click',()=>setFramePosePickerOpen(false,true));
   bind('frame-pose-search','input',renderFramePoseTree);
   q('frame-pose-picker').addEventListener('click',e=>{
@@ -3202,6 +3915,12 @@
       return;
     }
     const choice=e.target.closest('[data-frame-pose-select]');if(!choice)return;
+    if(framePosePickerMode==='reference'){
+      const poseId=choice.dataset.framePoseSelect;
+      if(!poseId||!poseNodeFor(poseId)||state.viewMode!=='skeleton'||state.blocked){setFramePosePickerOpen(false);return;}
+      const select=q('reference-pose');select.value=poseId;setFramePosePickerOpen(false,true);select.dispatchEvent(new Event('change',{bubbles:true}));
+      return;
+    }
     if(q('frame-pose-picker-toggle').disabled||state.playing||!exactFrameAt()){setFramePosePickerOpen(false);return;}
     const select=q('frame-pose');select.value=choice.dataset.framePoseSelect;setFramePosePickerOpen(false,true);select.dispatchEvent(new Event('change',{bubbles:true}));
   });
@@ -3549,9 +4268,15 @@
   async function loadAttachmentAssets(){
     if(!native?.listPaperdoll2Assets||!native?.loadPaperdoll2Asset)return;
     const listed=await native.listPaperdoll2Assets('all');if(listed?.error)throw new Error(listed.error);const assets=listed?.assets||{};
-    state.assets={};for(const item of Array.isArray(assets)?assets:[]){const kind=item.kind==='effect'?'effect':'weapon',loaded=await native.loadPaperdoll2Asset(item.id,kind);if(!loaded?.error)state.assets[item.id]={...item,...loaded,kind};}
-    const effectList=await native.listPaperdoll2Assets('timeline_effect');if(effectList?.error)throw new Error(effectList.error);
-    for(const item of effectList?.assets||[]){const loaded=await native.loadPaperdoll2Asset(item.id,'timeline_effect');if(!loaded?.error)state.assets[item.id]={...item,...loaded,kind:'timeline_effect'};}
+    state.assets={};for(const item of Array.isArray(assets)?assets:[]){const kind=item.kind==='effect'||item.kind==='timeline_effect'?'effect':'weapon',loaded=await native.loadPaperdoll2Asset(item.id,kind);if(!loaded?.error)state.assets[item.id]={...item,...loaded,kind};}
+    const effectList=await native.listPaperdoll2Assets('timeline_effect');
+    if(!effectList?.error){
+      for(const item of effectList?.assets||[]){
+        if(state.assets[item.id])continue;
+        const loaded=await native.loadPaperdoll2Asset(item.id,'effect');
+        if(!loaded?.error)state.assets[item.id]={...item,...loaded,kind:'effect'};
+      }
+    }
     const catalog=timelineEffectCatalog();for(const asset of timelineEffectAssets())if(!catalog.items.some(item=>item.assetId===asset.id))catalog.items.push({assetId:asset.id,groupId:null});
   }
   bind('retry','click',async()=>{const loaded=await native.loadPaperdoll2();if(loaded.error)throw new Error(loaded.error);if(loaded.revision!==state.revision){const answer=await modal('火柴人库有更新','<p>其他操作已更新此库。可导出当前草稿后重新读取，或明确用当前窗口内容覆盖新版本。</p>',[{value:'reload',label:'读取磁盘版本',primary:true},{value:'overwrite',label:'用当前内容覆盖'},{value:'export',label:'导出当前草稿'},cancel]);if(answer.result==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify(state.lib,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='火柴人草稿.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}if(answer.result==='reload'){state.lib=loaded.library;state.poseDraftBeforePreview=state.viewMode==='timeline'?C.copy(state.lib.draft):null;invalidateTimelineSample();state.timelineActionId=state.lib.activeTimelineId;await loadAttachmentAssets();state.generation++;state.savedGeneration=state.generation;}else if(answer.result!=='overwrite')return;state.revision=loaded.revision;}state.blocked=false;await flush();render();});
@@ -3560,6 +4285,6 @@
   let effectTrackWidth=0;const effectTrackObserver=new ResizeObserver(entries=>{const width=entries[0]?.contentRect.width||0;if(state.viewMode==='timeline'&&width>0&&Math.abs(width-effectTrackWidth)>=1){effectTrackWidth=width;renderTimelineEffectAxis();}});effectTrackObserver.observe(q('tl-effect-track'));
   window.addEventListener('beforeunload',e=>{if(state.savedGeneration<state.generation||state.persisting){e.preventDefault();e.returnValue='火柴人数据尚未写入磁盘，请稍候';flush();}});
   native?.onPaperdoll2Changed?.(async revision=>{if(revision===state.revision)return;if(state.persisting)return;if(state.savedGeneration<state.generation){state.blocked=true;notice('火柴人库被其他操作更新；当前草稿已保留，请点击重试保存选择处理方式',true);syncStatus();return;}const loaded=await native.loadPaperdoll2();if(!loaded.error&&loaded.revision!==state.revision){state.lib=loaded.library;state.poseDraftBeforePreview=state.viewMode==='timeline'?C.copy(state.lib.draft):null;state.timelineActionId=state.lib.activeTimelineId;state.revision=loaded.revision;state.undo=[];state.redo=[];state.selected=state.lib.draft.sourceId;invalidateTimelineSample();await loadAttachmentAssets();render();notice('已同步最新火柴人库');}});
-  async function init(){try{if(!native?.loadPaperdoll2||!native?.executePaperdoll2)throw new Error('需要通过 MUD 策划工具打开此编辑器');const loaded=await native.loadPaperdoll2();if(loaded.error)throw new Error(loaded.error);C.validateLibrary(loaded.library);state.lib=loaded.library;state.poseDraftBeforePreview=state.viewMode==='timeline'?C.copy(state.lib.draft):null;invalidateTimelineSample();state.timelineActionId=state.lib.activeTimelineId;state.revision=loaded.revision;await loadAttachmentAssets();state.ready=true;state.selected=state.lib.draft.sourceId;render();}catch(error){state.blocked=true;notice(error.message,true);syncStatus();}}
+  async function init(){try{if(!native?.loadPaperdoll2||!native?.executePaperdoll2)throw new Error('需要通过 MUD 策划工具打开此编辑器');const loaded=await native.loadPaperdoll2();if(loaded.error)throw new Error(loaded.error);C.validateLibrary(loaded.library);state.lib=loaded.library;state.poseDraftBeforePreview=state.viewMode==='timeline'?C.copy(state.lib.draft):null;invalidateTimelineSample();state.timelineActionId=state.lib.activeTimelineId;state.revision=loaded.revision;await loadAttachmentAssets();state.ready=true;state.selected=state.lib.draft.sourceId;render();if(state.viewMode==='timeline')requestAnimationFrame(drawTimelinePreview);}catch(error){state.blocked=true;notice(error.message,true);syncStatus();}}
   render();init();
 })();

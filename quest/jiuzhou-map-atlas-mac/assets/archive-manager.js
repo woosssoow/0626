@@ -25,6 +25,9 @@
   const deleteSelectedBtn = document.getElementById('archive-delete-selected');
   const pruneBtn = document.getElementById('archive-prune-now');
   const refreshBtn = document.getElementById('archive-refresh');
+  const directoryPathEl = document.getElementById('archive-directory-path');
+  const openDirectoryBtn = document.getElementById('archive-open-directory');
+  const chooseDirectoryBtn = document.getElementById('archive-choose-directory');
 
   const confirmTextEl = document.getElementById('archive-confirm-text');
   const confirmListEl = document.getElementById('archive-confirm-list');
@@ -52,7 +55,7 @@
   function renderRules() {
     if (activeTab === 'paperdoll2') {
       const r = data.paperdoll2.rules || {todayLimit: 10, pastDayLimit: 1, retentionDays: 30, migrationRetentionDays: 30};
-      rulesEl.innerHTML = `<strong>纸娃娃系统 PRO 自动备份与清理规则</strong>
+      rulesEl.innerHTML = `<strong>纸娃娃系统自动备份与清理规则</strong>
         <ul>
           <li><strong>当日限制</strong>：每天最多保留 <strong>${r.todayLimit}</strong> 个最新备份，超出后最新备份自动覆盖删除当日最旧备份（支持当日最近 ${r.todayLimit} 步撤销）。</li>
           <li><strong>历史日折叠</strong>：非当天的历史自然日每天仅保留当日最新 <strong>${r.pastDayLimit}</strong> 个备份。</li>
@@ -134,8 +137,20 @@
       const res = await window.jiuzhouNative.listArchives();
       data = {
         paperdoll2: res?.paperdoll2 || data.paperdoll2,
-        planning: res?.planning || data.planning
+        planning: res?.planning || data.planning,
+        directory: res?.directory || '',
+        isEnvOverride: Boolean(res?.isEnvOverride)
       };
+      if (directoryPathEl) {
+        directoryPathEl.textContent = data.directory || '—';
+        directoryPathEl.title = data.directory || '';
+      }
+      if (chooseDirectoryBtn) {
+        chooseDirectoryBtn.disabled = Boolean(data.isEnvOverride);
+        chooseDirectoryBtn.title = data.isEnvOverride
+          ? '当前由环境变量 MUD_PLANNING_DIR 指定'
+          : '选择本地 Git 仓库中的「quest/策划编辑器存档」目录，切换后自动重新载入';
+      }
       render();
       if (!silent) setStatus('');
     } catch (error) {
@@ -193,6 +208,32 @@
   });
 
   refreshBtn?.addEventListener('click', () => refresh());
+
+  openDirectoryBtn?.addEventListener('click', async () => {
+    if (!window.jiuzhouNative?.openArchiveDirectory) return;
+    try {
+      await window.jiuzhouNative.openArchiveDirectory();
+    } catch (error) {
+      setStatus('打开目录失败：' + (error?.message || String(error)), true);
+    }
+  });
+
+  chooseDirectoryBtn?.addEventListener('click', async () => {
+    if (!window.jiuzhouNative?.chooseArchiveDirectory) return;
+    try {
+      window.__mudCombatFlushPending?.();
+      window.__mudFlushItemEditor?.();
+      setStatus('请选择存档目录…');
+      const res = await window.jiuzhouNative.chooseArchiveDirectory();
+      if (res?.canceled) {
+        setStatus('');
+        return;
+      }
+      setStatus(`已切换存档目录至：${res?.directory || ''}，正在重新载入…`);
+    } catch (error) {
+      setStatus('切换存档目录失败：' + (error?.message || String(error)), true);
+    }
+  });
 
   pruneBtn?.addEventListener('click', async () => {
     if (!window.jiuzhouNative?.pruneArchives) return;

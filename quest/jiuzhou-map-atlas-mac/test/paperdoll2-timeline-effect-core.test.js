@@ -221,17 +221,19 @@ test('特效轴拒绝重复实例、缺失攻击点及早于结算帧的结果�
   assert.throws(() => Core.validateTimeline(missing), /攻击点不存在/);
 });
 
-test('时间轴 SVG 素材库独立于骨骼特效且有引用时不能删除', async t => {
+test('时间轴与骨骼特效共享统一特效 SVG 素材库，双端引用时均不可删除', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'paperdoll2-timeline-effect-'));
   t.after(() => fs.rm(directory, {recursive:true,force:true}));
   const store = new Paperdoll2Storage(directory);
   const poseAsset = await store.saveAsset({kind:'effect',name:'同名火花',svg});
   const timelineAsset = await store.saveAsset({kind:'timeline_effect',name:'同名火花',svg});
-  assert.notEqual(poseAsset.asset.id, timelineAsset.asset.id);
+  assert.equal(poseAsset.asset.id, timelineAsset.asset.id);
+  assert.equal(timelineAsset.reused, true);
   assert.equal((await store.listAssets('all')).length, 1);
   assert.equal((await store.listAssets('timeline_effect')).length, 1);
+  assert.equal((await store.listAssets('effect')).length, 1);
   assert.equal((await store.loadAsset(timelineAsset.asset.id, 'timeline_effect')).svg, svg);
-  await assert.rejects(() => store.loadAsset(timelineAsset.asset.id, 'effect'), /不存在/);
+  assert.equal((await store.loadAsset(timelineAsset.asset.id, 'effect')).svg, svg);
   const lib = Core.defaultLibrary();
   lib.timeline.effects = [clip('saved_clip', timelineAsset.asset.id)];
   lib.timeline.effects[0].exit = {mode:'shrink',start:.7};
@@ -241,20 +243,66 @@ test('时间轴 SVG 素材库独立于骨骼特效且有引用时不能删除', 
   lib.timelineActions[0].timeline.effects = Core.copy(lib.timeline.effects);
   lib.timelineEffectCatalog.groups.push({id:'group_fx',name:'攻击特效',expanded:true});
   lib.timelineEffectCatalog.items.push({assetId:timelineAsset.asset.id,groupId:'group_fx'});
+  lib.nodes.push({
+    id:'pose_with_fx', type:'pose', name:'带特效姿势', parentId:null, visible:true,
+    snapshot:Core.snapshot(Core.base, Core.defaultVisibility(), [Core.normalizeAttachment({id:'att_fx', kind:'effect', assetId:timelineAsset.asset.id})])
+  });
   Core.validateLibrary(lib);
   const saved = await store.execute({expectedRevision:0,requestId:'save_effect_action',operations:[{type:'library.replace',library:lib}]});
   assert.equal(saved.revision, 1);
   assert.deepEqual((await store.load()).library.timeline.effects[0].exit,{mode:'shrink',start:.7});
   assert.deepEqual((await store.load()).library.timeline.effects[0].frames.map(frame => frame.anchor), ['actor','target']);
   await assert.rejects(() => store.deleteAsset(timelineAsset.asset.id, 'timeline_effect'), /正在被动作使用/);
-  const updated = Core.copy(saved.library);
-  updated.timeline.effects = [];
-  updated.timelineActions[0].timeline.effects = [];
+  const noTimelineRef = Core.copy(saved.library);
+  noTimelineRef.timeline.effects = [];
+  noTimelineRef.timelineActions[0].timeline.effects = [];
+  await store.execute({expectedRevision:1,requestId:'remove_effect_action',operations:[{type:'library.replace',library:noTimelineRef}]});
+  await assert.rejects(() => store.deleteAsset(timelineAsset.asset.id, 'effect'), /正在被骨骼姿势使用/);
+  const updated = Core.copy(noTimelineRef);
+  updated.nodes = [];
   updated.timelineEffectCatalog.items = [];
-  await store.execute({expectedRevision:1,requestId:'remove_effect_action',operations:[{type:'library.replace',library:updated}]});
-  await store.deleteAsset(timelineAsset.asset.id, 'timeline_effect');
+  await store.execute({expectedRevision:2,requestId:'remove_pose_effect',operations:[{type:'library.replace',library:updated}]});
+  await store.deleteAsset(timelineAsset.asset.id, 'effect');
   assert.equal((await store.listAssets('timeline_effect')).length, 0);
-  assert.equal((await store.listAssets('effect')).length, 1);
+  assert.equal((await store.listAssets('effect')).length, 0);
+});
+
+test('旧版 timeline-effects 与 effects 双库读取时自动无损合并到统一特效库，原骨骼特效归入根目录', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'paperdoll2-unified-effects-'));
+  t.after(() => fs.rm(directory, {recursive:true,force:true}));
+  const effectsDir = path.join(directory, 'assets', 'effects');
+  const tlDir = path.join(directory, 'assets', 'timeline-effects');
+  await fs.mkdir(effectsDir, {recursive:true});
+  await fs.mkdir(tlDir, {recursive:true});
+  const svgA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/></svg>';
+  const svgB = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><rect width="30" height="30"/></svg>';
+  await fs.writeFile(path.join(effectsDir, 'effect_asset_old.svg'), svgA);
+  await fs.writeFile(path.join(effectsDir, 'manifest.json'), JSON.stringify([{id:'effect_asset_old', kind:'effect', name:'受击特效', fileName:'effect_asset_old.svg'}]));
+  await fs.writeFile(path.join(tlDir, 'timeline_effect_asset_old.svg'), svgB);
+  await fs.writeFile(path.join(tlDir, 'manifest.json'), JSON.stringify([{id:'timeline_effect_asset_old', kind:'timeline_effect', name:'剑特效', fileName:'timeline_effect_asset_old.svg'}]));
+  const lib = Core.defaultLibrary();
+  lib.timelineEffectCatalog.groups.push({id:'g_sword', name:'剑特效组', parentId:null, expanded:true});
+  lib.timelineEffectCatalog.items.push({assetId:'timeline_effect_asset_old', groupId:'g_sword'});
+  lib.timeline.effects = [clip('c1', 'timeline_effect_asset_old')];
+  lib.timelineActions[0].timeline.effects = Core.copy(lib.timeline.effects);
+  Core.validateLibrary(lib);
+  await fs.writeFile(path.join(directory, 'paperdoll2-library.json'), JSON.stringify({schemaVersion:1, revision:3, library:lib, requests:[], audit:[]}));
+
+  const store = new Paperdoll2Storage(directory);
+  const migrated = await store.load();
+  assert.equal(migrated.revision, 4);
+  const items = migrated.library.timelineEffectCatalog.items;
+  assert.equal(items.find(i => i.assetId === 'timeline_effect_asset_old')?.groupId, 'g_sword');
+  assert.equal(items.find(i => i.assetId === 'effect_asset_old')?.groupId, null);
+  assert.equal((await store.listAssets('effect')).length, 2);
+  assert.equal((await store.loadAsset('timeline_effect_asset_old', 'effect')).svg, svgB);
+  assert.equal((await store.loadAsset('effect_asset_old', 'timeline_effect')).svg, svgA);
+  const backups = (await fs.readdir(path.join(directory, 'history'))).filter(n => n.startsWith('unified-effects-v1-'));
+  assert.equal(backups.length, 1);
+
+  const again = await store.load();
+  assert.equal(again.revision, 4);
+  assert.equal((await fs.readdir(path.join(directory, 'history'))).filter(n => n.startsWith('unified-effects-v1-')).length, 1);
 });
 
 test('旧动作 target.facing=1 迁移为面朝我方(-1)并保持受击者参照特效在编辑器与战斗中坐标一致', () => {
@@ -285,4 +333,33 @@ test('旧动作 target.facing=1 迁移为面朝我方(-1)并保持受击者参�
   };
   const world = Core.resolveTimelineEffectPosition(Core.sampleTimelineEffect(upgraded.effects[0], 2000), combatCtx);
   approx(world.x, 880 - 0.82 * 165);
+});
+
+test('时间轴特效素材库支持多级嵌套分组并拦截循环与超深引用', () => {
+  const lib = Core.defaultLibrary();
+  lib.timelineEffectCatalog.groups.push(
+    {id:'g_root', name:'剑系特效', expanded:true},
+    {id:'g_sub', name:'重剑', parentId:'g_root', expanded:true},
+    {id:'g_leaf', name:'斩击', parentId:'g_sub', expanded:true}
+  );
+  lib.timelineEffectCatalog.items.push({assetId:'fx_slash', groupId:'g_leaf'});
+  const upgraded = Core.upgradeLibrary(Core.copy(lib));
+  assert.equal(upgraded.timelineEffectCatalog.groups[0].parentId, null);
+  assert.equal(upgraded.timelineEffectCatalog.groups[1].parentId, 'g_root');
+  assert.equal(upgraded.timelineEffectCatalog.groups[2].parentId, 'g_sub');
+  Core.validateLibrary(upgraded);
+
+  const cycle = Core.copy(upgraded);
+  cycle.timelineEffectCatalog.groups[0].parentId = 'g_leaf';
+  assert.throws(() => Core.validateLibrary(cycle), /循环嵌套/);
+
+  const missingParent = Core.copy(upgraded);
+  missingParent.timelineEffectCatalog.groups[1].parentId = 'nonexistent';
+  assert.throws(() => Core.validateLibrary(missingParent), /引用无效/);
+
+  const deep = Core.defaultLibrary();
+  for (let i = 0; i < 33; i++) {
+    deep.timelineEffectCatalog.groups.push({id:'d_'+i, name:'层'+i, parentId:i ? 'd_'+(i-1) : null, expanded:true});
+  }
+  assert.throws(() => Core.validateLibrary(deep), /最多支持 32 层/);
 });

@@ -79,47 +79,87 @@ app.whenReady().then(async () => {
       $('sf-undo').click();await wait(80);
       check((await window.jiuzhouNative.listPaperdoll2Assets('timeline_effect')).assets.length===2,
         'undo cannot discard an imported SVG catalog entry while leaving its file');
-      check((await window.jiuzhouNative.listPaperdoll2Assets('all')).assets.length===0,
-        'timeline SVG assets are excluded from skeleton weapon/effect libraries');
+      check((await window.jiuzhouNative.listPaperdoll2Assets('weapon')).assets.length===0,
+        'effect SVG assets are excluded from weapon library');
+      check((await window.jiuzhouNative.listPaperdoll2Assets('effect')).assets.length===2,
+        'timeline and skeleton share unified effect library');
       const firstId=assets.find(a=>a.name==='轴效果甲').id,secondId=assets.find(a=>a.name==='轴效果乙').id;
       const newGroup=async name=>{click('sf-tl-effect-new-group');await wait(70);check($('sf-dialog').open,'group dialog opens');submit('name',name);await wait(440);};
       await newGroup('第一组');await newGroup('第二组');
       let lib=await current();check(lib.timelineEffectCatalog.groups.length===2,'groups persist');
       const g1=lib.timelineEffectCatalog.groups[0].id,g2=lib.timelineEffectCatalog.groups[1].id;
-      const drag=(source,target,yRatio)=>{
+      const drag=(source,target,xRatio=.5,yRatio=.5)=>{
         const dataTransfer=new DataTransfer(),a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
         source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer,clientX:a.left+10,clientY:a.top+10}));
-        target.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer,clientX:b.left+10,clientY:b.top+b.height*yRatio}));
-        target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer,clientX:b.left+10,clientY:b.top+b.height*yRatio}));
+        target.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer,clientX:b.left+b.width*xRatio,clientY:b.top+b.height*yRatio}));
+        target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer,clientX:b.left+b.width*xRatio,clientY:b.top+b.height*yRatio}));
         source.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer}));
       };
+      const openMenu=(el)=>{
+        const r=el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+12,clientY:r.top+12}));
+      };
       drag(document.querySelector('[data-tl-effect-asset-row="'+firstId+'"]'),
-        document.querySelector('[data-tl-effect-group-row="'+g1+'"]'),.5);await wait(500);
+        document.querySelector('[data-tl-effect-group-row="'+g1+'"]'));await wait(500);
       drag(document.querySelector('[data-tl-effect-asset-row="'+secondId+'"]'),
-        document.querySelector('[data-tl-effect-group-row="'+g2+'"]'),.5);await wait(500);
+        document.querySelector('[data-tl-effect-group-row="'+g2+'"]'));await wait(500);
       lib=await current();
       check(lib.timelineEffectCatalog.items.find(i=>i.assetId===firstId)?.groupId===g1&&
         lib.timelineEffectCatalog.items.find(i=>i.assetId===secondId)?.groupId===g2,
         'cross-group asset drag persists');
-      // Move a visible row between groups, then reorder it before another asset.
+      // Verify 2x2 mosaic preview on folder card, then enter g1 and move firstId into g2 via right-click context menu.
+      check(document.querySelector('[data-tl-effect-group-row="'+g1+'"] .sf-tl-effect-mosaic'),
+        'folder card renders 2x2 mosaic preview');
+      document.querySelector('[data-tl-effect-folder="'+g1+'"]').click();await wait(120);
+      openMenu(document.querySelector('[data-tl-effect-asset-row="'+firstId+'"]'));await wait(70);
+      document.querySelector('#sf-tl-effect-context-menu [data-tl-effect-menu-action="asset-move"]').click();await wait(70);
+      check($('sf-dialog').open,'asset move dialog opens');submit('groupId',g2);await wait(500);
+      // Navigate to root, enter g2, reorder firstId before secondId, and rename via right-click context menu.
+      document.querySelector('#sf-tl-effect-breadcrumb [data-tl-effect-folder=""]').click();await wait(100);
+      document.querySelector('[data-tl-effect-folder="'+g2+'"]').click();await wait(120);
       drag(document.querySelector('[data-tl-effect-asset-row="'+firstId+'"]'),
-        document.querySelector('[data-tl-effect-group-row="'+g2+'"]'),.5);await wait(500);
-      drag(document.querySelector('[data-tl-effect-asset-row="'+firstId+'"]'),
-        document.querySelector('[data-tl-effect-asset-row="'+secondId+'"]'),.1);await wait(500);
+        document.querySelector('[data-tl-effect-asset-row="'+secondId+'"]'),.1,.5);await wait(500);
       lib=await current();
       const ordered=lib.timelineEffectCatalog.items.filter(i=>i.groupId===g2).map(i=>i.assetId);
       check(ordered[0]===firstId&&ordered[1]===secondId,'asset order within group persists');
 
-      document.querySelector('[data-tl-effect-asset-rename="'+firstId+'"]').click();await wait(70);
+      openMenu(document.querySelector('[data-tl-effect-asset-row="'+firstId+'"]'));await wait(70);
+      document.querySelector('#sf-tl-effect-context-menu [data-tl-effect-menu-action="asset-rename"]').click();await wait(70);
       check($('sf-dialog').open,'asset rename dialog opens');submit('name','轴效果甲改名');await wait(450);
       assets=(await window.jiuzhouNative.listPaperdoll2Assets('timeline_effect')).assets;
       check(assets.find(a=>a.id===firstId)?.name==='轴效果甲改名','asset rename persists on disk');
+
+      // Also verify nested subfolder creation inside g2 via folder right-click menu.
+      document.querySelector('#sf-tl-effect-breadcrumb [data-tl-effect-folder=""]').click();await wait(100);
+      openMenu(document.querySelector('[data-tl-effect-group-row="'+g1+'"]'));await wait(70);
+      document.querySelector('#sf-tl-effect-context-menu [data-tl-effect-menu-action="group-new-child"]').click();await wait(70);
+      check($('sf-dialog').open,'nested child group dialog opens');submit('name','子分组甲');await wait(450);
+      lib=await current();
+      const childGroup=lib.timelineEffectCatalog.groups.find(g=>g.name==='子分组甲');
+      check(childGroup&&childGroup.parentId===g1,'nested child group persists under parent');
+      // Delete the empty nested child group via context menu after navigating into g1 so group count stays 2.
+      document.querySelector('[data-tl-effect-folder="'+g1+'"]').click();await wait(100);
+      openMenu(document.querySelector('[data-tl-effect-group-row="'+childGroup.id+'"]'));await wait(70);
+      document.querySelector('#sf-tl-effect-context-menu [data-tl-effect-menu-action="group-delete"]').click();await wait(70);
+      check($('sf-dialog').open,'child group delete confirmation opens');$('sf-dialog-form').requestSubmit();await wait(450);
+      document.querySelector('#sf-tl-effect-breadcrumb [data-tl-effect-folder=""]').click();await wait(100);
+      document.querySelector('[data-tl-effect-folder="'+g2+'"]').click();await wait(100);
 
       $('sf-time').value='900';$('sf-time').dispatchEvent(new Event('input',{bubbles:true}));
       $('sf-time').dispatchEvent(new Event('change',{bubbles:true}));await wait(120);
       document.querySelector('[data-tl-effect-use="'+firstId+'"]').click();await wait(500);
       let clip=(await current()).timeline.effects[0];
       check(clip&&clip.assetId===firstId&&clip.frames[0].u===6000,'asset click creates clip at cursor');
+      check($('sf-tl-effect-library').hidden,'gallery modal closes after clicking asset');
+      // Test inspector SVG asset picker opens gallery in replace mode with active badge and swaps asset & back.
+      $('sf-tl-effect-asset-toggle').click();await wait(120);
+      check(!$('sf-tl-effect-library').hidden&&$('sf-tl-effect-library-title').textContent.includes('更换'),'inspector opens gallery in replace mode');
+      check(document.querySelector('[data-tl-effect-use="'+firstId+'"].sf-selected'),'current asset card highlighted in replace mode');
+      document.querySelector('[data-tl-effect-use="'+secondId+'"]').click();await wait(450);
+      check((await current()).timeline.effects[0].assetId===secondId,'replace mode updates clip asset');
+      $('sf-tl-effect-asset-toggle').click();await wait(120);
+      document.querySelector('[data-tl-effect-use="'+firstId+'"]').click();await wait(450);
+      check((await current()).timeline.effects[0].assetId===firstId,'replace mode restores clip asset');
       $('sf-tl-effect-name').value='挥剑光尾';$('sf-tl-effect-name').dispatchEvent(new Event('change',{bubbles:true}));await wait(120);
       $('sf-tl-effect-outcome').value='hit';$('sf-tl-effect-outcome').dispatchEvent(new Event('change',{bubbles:true}));await wait(500);
       clip=(await current()).timeline.effects[0];
@@ -218,6 +258,7 @@ app.whenReady().then(async () => {
 
       $('sf-time').value='975';$('sf-time').dispatchEvent(new Event('input',{bubbles:true}));
       $('sf-time').dispatchEvent(new Event('change',{bubbles:true}));await wait(100);
+      $('sf-tl-effect-library-toggle').click();await wait(80);
       document.querySelector('[data-tl-effect-use="'+secondId+'"]').click();await wait(450);
       const effects=(await current()).timeline.effects,second=effects[1],secondIdClip=second?.id;
       check(effects.length===2&&second.frames[0].u===6500&&second.frames.at(-1).u===7500,
@@ -303,16 +344,15 @@ app.whenReady().then(async () => {
       axis.scrollIntoView({block:'center'});await wait(250);
       const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();
         return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
-      const library=box('#sf-tl-effect-library'),preview=box('#sf-timeline-preview'),axisBox=box('#sf-tl-effect-axis');
+      const library=box('#sf-tl-effect-library .sf-tl-effect-modal'),preview=box('#sf-timeline-preview'),axisBox=box('#sf-tl-effect-axis');
       const inspector=document.getElementById('sf-tl-effect-inspector');
       const fields=inspector.querySelector('.sf-tl-effect-fields');
-      const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
       if(innerWidth<1280||innerWidth>1440||
         document.documentElement.scrollWidth>innerWidth+2||
         fields.scrollWidth>fields.clientWidth+2||
         inspector.scrollWidth>inspector.clientWidth+2||
-        overlap(library,preview)||library.top<axisBox.top)
-        throw new Error('narrow timeline layout overflow or library covers preview');
+        library.left<0||library.right>innerWidth+2||library.top<0||library.bottom>innerHeight+2)
+        throw new Error('narrow timeline layout overflow or modal exceeds viewport');
       return {viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,
         inspectorWidth:inspector.clientWidth,inspectorScrollWidth:inspector.scrollWidth,
         fieldsWidth:fields.clientWidth,fieldsScrollWidth:fields.scrollWidth,library,preview};
@@ -368,9 +408,12 @@ app.whenReady().then(async () => {
       if(document.getElementById('sf-save-timeline').textContent.includes('*'))
         throw new Error('reopened action incorrectly marked dirty');
       document.getElementById('sf-view-skeleton').click();await wait(100);
-      for(const selector of ['#sf-effect-library','#sf-weapon-library'])
-        if(document.querySelector(selector+' [value="${first.firstId}"]'))
-          throw new Error('timeline SVG leaked into skeletal material picker');
+      if(document.querySelector('#sf-weapon-library [value="${first.firstId}"]'))
+        throw new Error('effect SVG leaked into weapon picker');
+      if(!document.getElementById('sf-effect-body').hidden)
+        throw new Error('skeleton effect layer should default to collapsed');
+      if(!document.querySelector('#sf-effect-library [value="${first.firstId}"]'))
+        throw new Error('unified effect SVG missing from skeleton effect library');
       return {frames:clip.frames.map(f=>f.u),anchors:clip.frames.map(f=>f.anchor),condition:clip.condition,groups:saved.timelineEffectCatalog.groups.length};
     })()`);
 
@@ -378,13 +421,19 @@ app.whenReady().then(async () => {
       const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms));
       const check=(v,m)=>{if(!v)throw new Error(m)};
       $('sf-view-timeline').click();await wait(120);$('sf-tl-effect-library-toggle').click();await wait(100);
-      document.querySelector('[data-tl-effect-asset-delete="${first.firstId}"]').click();await wait(100);
-      check(!$('sf-dialog').open&&$('sf-status').textContent.includes('仍被动作特效引用'),
+      const openMenu=(el)=>{const r=el.getBoundingClientRect();el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+12,clientY:r.top+12}));};
+      document.querySelector('[data-tl-effect-folder="${first.g2}"]').click();await wait(100);
+      openMenu(document.querySelector('[data-tl-effect-asset-row="${first.firstId}"]'));await wait(80);
+      document.querySelector('#sf-tl-effect-context-menu [data-tl-effect-menu-action="asset-delete"]').click();await wait(100);
+      check(!$('sf-dialog').open&&$('sf-status').textContent.includes('仍被动作特效'),
         'referenced SVG cannot be deleted through editor');
+      $('sf-tl-effect-library-close').click();await wait(80);
       document.querySelector('[data-tl-effect-clip="${first.secondClipId}"]').click();await wait(90);
       $('sf-tl-effect-remove').click();await wait(320);
       $('sf-save-timeline').click();await wait(600);
-      document.querySelector('[data-tl-effect-asset-delete="${first.secondId}"]').click();await wait(100);
+      $('sf-tl-effect-library-toggle').click();await wait(100);
+      openMenu(document.querySelector('[data-tl-effect-asset-row="${first.secondId}"]'));await wait(80);
+      document.querySelector('#sf-tl-effect-context-menu [data-tl-effect-menu-action="asset-delete"]').click();await wait(100);
       check($('sf-dialog').open,'unreferenced SVG deletion asks confirmation');
       $('sf-dialog-form').requestSubmit();await wait(600);
       check($('sf-undo').disabled,'external SVG deletion clears stale undo history');

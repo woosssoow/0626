@@ -83,16 +83,24 @@
     if (!entry || typeof entry !== 'object') return null;
     const sourceId=String(entry.id||'');
     const dataUrl=typeof entry.dataUrl==='string'?entry.dataUrl:'';
-    if (!/^[A-Za-z0-9_-]+$/.test(sourceId)||!dataUrl) return null;
-    return {id:sourceId,dataUrl,fingerprint:String(entry.fingerprint||iconSourceFingerprint(dataUrl)),originalName:String(entry.originalName||''),createdAt:String(entry.createdAt||new Date().toISOString()),updatedAt:String(entry.updatedAt||entry.createdAt||new Date().toISOString())};
+    const fileName=typeof entry.fileName==='string'?entry.fileName:'';
+    if (!/^[A-Za-z0-9_-]+$/.test(sourceId)||(!dataUrl&&!fileName)) return null;
+    const normalized={id:sourceId,fingerprint:String(entry.fingerprint||(dataUrl?iconSourceFingerprint(dataUrl):'')),originalName:String(entry.originalName||''),createdAt:String(entry.createdAt||new Date().toISOString()),updatedAt:String(entry.updatedAt||entry.createdAt||new Date().toISOString())};
+    if (dataUrl) normalized.dataUrl=dataUrl;
+    if (fileName) normalized.fileName=fileName;
+    if (typeof entry.mime==='string'&&entry.mime) normalized.mime=entry.mime;
+    return normalized;
   }
   function normalizeIconEntry(entry) {
     if (!entry || typeof entry !== 'object') return null;
     const iconId = String(entry.id || '');
     if (!/^\d+$/.test(iconId)) return null;
+    const dataUrl = typeof entry.dataUrl === 'string' ? entry.dataUrl : '';
+    const fileName = typeof entry.fileName === 'string' ? entry.fileName : '';
     const normalized = {
       id: iconId,
-      dataUrl: typeof entry.dataUrl === 'string' ? entry.dataUrl : '',
+      ...(dataUrl ? {dataUrl} : (!fileName ? {dataUrl: ''} : {})),
+      ...(fileName ? {fileName} : {}),
       sourceId: String(entry.sourceId || ''),
       cropTransform: normalizeCropTransform(entry.cropTransform),
       originalName: String(entry.originalName || ''),
@@ -147,16 +155,23 @@
     iconObjectUrlCache.forEach(entry=>{if(entry?.url)globalThis.URL?.revokeObjectURL?.(entry.url);});
     iconObjectUrlCache.clear();
   }
+  function iconEntryUrl(entry) {
+    if (!entry) return '';
+    if (entry.dataUrl) return iconObjectUrl(String(entry.id),entry.dataUrl);
+    if (entry.id && window.__mudItemStore?.iconUrl) return window.__mudItemStore.iconUrl(entry);
+    return '';
+  }
   function iconUrl(item) {
     const entry=iconEntry(item?.iconId);
-    if (entry?.dataUrl) return iconObjectUrl(String(entry.id),entry.dataUrl);
+    const resolved=iconEntryUrl(entry);
+    if (resolved) return resolved;
     return item?.icon ? iconObjectUrl(`legacy:${item.id}`,item.icon) : '';
   }
   function iconSource(entry) { return iconSourceEntry(entry?.sourceId)?.dataUrl || entry?.sourceDataUrl || entry?.dataUrl || ''; }
   function findIconSource(dataUrl) {
     if (!dataUrl) return null;
     const fingerprint=iconSourceFingerprint(dataUrl),payload=iconSourcePayload(dataUrl);
-    return (data.iconSources||[]).find(source=>source.fingerprint===fingerprint&&iconSourcePayload(source.dataUrl)===payload)||null;
+    return (data.iconSources||[]).find(source=>source.fingerprint===fingerprint&&(!source.dataUrl||iconSourcePayload(source.dataUrl)===payload))||null;
   }
   function ensureIconSource(dataUrl,originalName='') {
     if (!dataUrl) return '';
@@ -201,7 +216,18 @@
       entry.sourceId=sourceId;
       source=iconSourceEntry(sourceId);
     }
-    try { await window.jiuzhouNative.saveIcon({id:entry.id,dataUrl:entry.dataUrl,sourceId:source?.id||'',sourceDataUrl:source?.dataUrl||''}); }
+    try {
+      const saved=await window.jiuzhouNative.saveIcon({id:entry.id,dataUrl:entry.dataUrl,sourceId:source?.id||'',sourceDataUrl:source?.dataUrl||''});
+      if (saved?.fileName && typeof window.jiuzhouNative?.loadIconSource === 'function') {
+        entry.fileName=saved.fileName;
+        delete entry.dataUrl;
+        delete entry.sourceDataUrl;
+        if (source) {
+          source.fileName=saved.sourceFileName||source.fileName||`${source.id}.source`;
+          if (source.dataUrl) delete source.dataUrl;
+        }
+      }
+    }
     catch (error) { console.warn(`图标 ${entry.id} 保存失败：${error.message || error}`); }
   }
   function migrateIcons() {
@@ -418,8 +444,18 @@
     });
     return changed;
   }
+  let itemMetricsCache = new WeakMap();
+  let itemMetricsEpoch = 0;
+  let lastFormulaParamsRef = null;
+  let filterSearchTimer = 0;
+  let itemsPageDirty = false;
+  function invalidateItemMetricsCache() { itemMetricsEpoch += 1; }
+  function isItemsPageActive() {
+    const page = document.getElementById('item-simulation-page');
+    return !page || page.classList.contains('active');
+  }
   const active = () => data.items.find(item => item.id === selectedId) || null;
-  const save = () => { data.activeItemId=selectedId; window.__mudItemStore?.save?.(data); };
+  const save = () => { invalidateItemMetricsCache(); data.activeItemId=selectedId; window.__mudItemStore?.save?.(data); };
   const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const clamp = (value,min,max) => Math.min(max,Math.max(min,value));
   const isRandomEquipment = item => item?.equipmentMode === 'random';
@@ -657,8 +693,30 @@
     const setBonus=activeNumericSetTiers().reduce((sum,tier)=>sum+scoreSetTier(tier),0);
     return total+setBonus;
   }
+  function resolvedEquippedItem(slot, itemId = data.equipped?.[slot]) {
+    if (!itemId) return null;
+    const template = data.items.find(x => x.id === itemId) || null;
+    const inst = data.equippedInstances?.[slot];
+    const useInst = Boolean(inst && typeof inst === 'object' && (inst.templateId === itemId || inst.id === itemId) && (!template || isRandomEquipment(template)));
+    if (useInst) {
+      return template ? {
+        ...inst,
+        name: template.name || inst.name,
+        iconId: template.iconId ?? inst.iconId,
+        equipmentMode: template.equipmentMode,
+        slot: template.slot ?? inst.slot,
+        setId: template.setId ?? inst.setId,
+        levelReq: template.levelReq ?? inst.levelReq,
+        handType: template.handType ?? inst.handType,
+        equipType: template.equipType ?? inst.equipType,
+        weaponCategory: template.weaponCategory ?? inst.weaponCategory,
+        combatProfile: template.combatProfile ?? inst.combatProfile
+      } : inst;
+    }
+    return template;
+  }
   function equippedItemsList() {
-    return Object.entries(data.equipped||{}).map(([slot,itemId])=>data.equippedInstances?.[slot]||data.items.find(x=>x.id===itemId)).filter(Boolean);
+    return Object.entries(data.equipped||{}).map(([slot,itemId])=>resolvedEquippedItem(slot,itemId)).filter(Boolean);
   }
   function equippedItems() { return equippedItemsList(); }
   function finalStats() {
@@ -702,20 +760,34 @@
     };
   }
   function currentFormulaParams() {
-    try { return window.__mudFormulaStore?.get?.() || null; } catch (_) { return null; }
+    try { return window.__mudFormulaStore?.peek?.() || window.__mudFormulaStore?.get?.() || null; } catch (_) { return null; }
+  }
+  function cachedItemRowMetrics(item) {
+    if (!item || typeof item !== 'object') return {score: null, dps: null};
+    const fp = currentFormulaParams();
+    if (fp !== lastFormulaParamsRef) {
+      lastFormulaParamsRef = fp;
+      itemMetricsEpoch += 1;
+    }
+    const existing = itemMetricsCache.get(item);
+    if (existing && existing.epoch === itemMetricsEpoch) return existing;
+    const score = isRandomEquipment(item) ? null : scoreItem(item).total;
+    const dps = isWeaponSlot(item.slot) && window.MudCombatEquipment?.estimateItemTheoreticalDps
+      ? window.MudCombatEquipment.estimateItemTheoreticalDps(item, fp)
+      : null;
+    const entry = {epoch: itemMetricsEpoch, score, dps};
+    itemMetricsCache.set(item, entry);
+    return entry;
   }
   function itemTheoreticalDps(item) {
     if (!item || !isWeaponSlot(item.slot)) return null;
-    if (window.MudCombatEquipment?.estimateItemTheoreticalDps) {
-      return window.MudCombatEquipment.estimateItemTheoreticalDps(item, currentFormulaParams());
-    }
-    return null;
+    return cachedItemRowMetrics(item).dps;
   }
   function roleBasicDps(stats) {
     if (!window.MudCombatEquipment?.estimateCharacterBasicDps) return null;
     const equippedBySlot = {};
     Object.entries(data.equipped || {}).forEach(([slot, itemId]) => {
-      const resolved = data.equippedInstances?.[slot] || data.items.find(x => x.id === itemId);
+      const resolved = resolvedEquippedItem(slot, itemId);
       if (resolved) equippedBySlot[slot] = resolved;
     });
     return window.MudCombatEquipment.estimateCharacterBasicDps(
@@ -774,8 +846,8 @@
     const dir=sortDir==='asc'?1:-1;
     const scoreCache=new Map();
     const dpsCache=new Map();
-    const cachedScore=it=>{if(!scoreCache.has(it.id))scoreCache.set(it.id,isRandomEquipment(it)?-1:scoreItem(it).total);return scoreCache.get(it.id);};
-    const cachedDps=it=>{if(!dpsCache.has(it.id))dpsCache.set(it.id,num(itemTheoreticalDps(it)?.dps,-1));return dpsCache.get(it.id);};
+    const cachedScore=it=>{if(!scoreCache.has(it.id)){const m=cachedItemRowMetrics(it);scoreCache.set(it.id,m.score===null?-1:m.score);}return scoreCache.get(it.id);};
+    const cachedDps=it=>{if(!dpsCache.has(it.id))dpsCache.set(it.id,num(cachedItemRowMetrics(it).dps?.dps,-1));return dpsCache.get(it.id);};
     return list.sort((a,b)=>{
       const newDiff=Number(isUntouchedNewEquipment(b))-Number(isUntouchedNewEquipment(a));
       if (newDiff) return newDiff;
@@ -810,10 +882,11 @@
   function itemRowMarkup(x) {
     const catLabel=x.weaponCategory?`${x.weaponCategory}${x.handType?`·${x.handType}`:''}`:(x.handType?`${x.handType}武器`:SLOT_DEFS.find(s=>s[0]===x.slot)?.[1]||'未分类');
     const cp=x.combatProfile;
-    const dpsInfo=isWeaponSlot(x.slot)?itemTheoreticalDps(x):null;
+    const metrics=cachedItemRowMetrics(x);
+    const dpsInfo=metrics.dps;
     const dpsText=dpsInfo?`${dpsInfo.isApproximate?'≈':''}${fmt(Math.round(dpsInfo.dps*10)/10)}/s`:'';
     const combatBrief=isWeaponSlot(x.slot)&&cp?` · ${fmt(cp.interval??1.5)}s·距${fmt(cp.range??1)}`:'';
-    const scoreVal=isRandomEquipment(x)?'':fmt(Math.round(scoreItem(x).total));
+    const scoreVal=metrics.score===null?'':fmt(Math.round(metrics.score));
     const rightBadge=sortBy==='dps'&&dpsText
       ? `<span class="item-row-dps" title="LV40基准理论普攻DPS（单体·不含会心）">${dpsText}</span>`
       : (isRandomEquipment(x)?`<span class="item-row-random-badge" title="随机装备模板${dpsText?` · 参考DPS ${dpsText}`:''}">${dpsText?`随机·${dpsText}`:'随机'}</span>`:`<span class="item-row-score" title="装备评分${dpsText?` · 理论DPS ${dpsText}`:''}">${scoreVal}</span>`);
@@ -863,7 +936,7 @@
     const assigned=data.icons.filter(entry=>iconUsage(entry.id).length>0).length;
     const cards=data.icons.map(entry=>{
       const users=iconUsage(entry.id);
-      const thumbnail=iconObjectUrl(String(entry.id),entry.dataUrl);
+      const thumbnail=iconEntryUrl(entry);
       return `<article class="icon-library-card"><span class="icon-library-thumb" style="background-image:url('${esc(thumbnail)}')"></span><div class="icon-library-card-info"><b>${esc(entry.id)}</b><small>${users.length?`已分配 ${users.length} 件装备`:'未分配'}</small></div><div class="icon-library-card-actions"><button data-item-action="use-icon" data-icon-id="${esc(entry.id)}" ${active()?'':'disabled'}>使用</button><button data-item-action="recrop-icon" data-icon-id="${esc(entry.id)}">重新裁剪</button><button data-item-action="delete-icon" data-icon-id="${esc(entry.id)}" class="danger">删除</button></div></article>`;
     }).join('') || '<p class="item-empty">暂无图标，点击“新增图标”开始建立图标库。</p>';
     return `<dialog id="item-icon-library-dialog" class="item-icon-library-dialog" open><div class="icon-library-box"><div class="icon-library-head"><div><h2>图标库</h2><div class="icon-library-stats"><span>图标总数 <b>${total}</b></span><span>已分配 <b>${assigned}</b></span><span>未分配 <b>${total-assigned}</b></span></div></div><div class="icon-library-head-actions"><button class="item-create-button" data-item-action="new-icon">＋ 新增图标</button><button data-item-action="open-icon-folder">打开文件夹</button><button data-item-action="close-icon-library">关闭</button></div></div><div class="icon-library-grid">${cards}</div></div></dialog>`;
@@ -1124,7 +1197,7 @@
   const ROLE_SLOT_MONOGRAM = {mainWeapon:'主',offWeapon:'副',head:'头',chest:'衣',inner:'甲',wrists:'腕',waist:'腰',legs:'裤',feet:'鞋',bracelet:'镯',necklace:'链',ring1:'戒',ring2:'戒'};
   function characterSlotMarkup(slot,name,{isWeapon=false,blockedByTwoHand=false}={}) {
     const equippedId=data.equipped?.[slot];
-    const item=data.equippedInstances?.[slot]||data.items.find(candidate=>candidate.id===equippedId);
+    const item=resolvedEquippedItem(slot,equippedId);
     const icon=item?iconUrl(item):'';
     const qualityColor=COLORS[item?.quality]||COLORS.白;
     const itemLabel=item?displayName(item):(blockedByTwoHand?'双手占用':'空槽');
@@ -1156,7 +1229,7 @@
   }
   function rolePanel(stats) {
     const equippedCount=equippedItemsList().length;
-    const mainItem=data.equippedInstances?.mainWeapon||data.items.find(c=>c.id===data.equipped?.mainWeapon)||null;
+    const mainItem=resolvedEquippedItem('mainWeapon',data.equipped?.mainWeapon);
     const offBlocked=Boolean(mainItem&&(mainItem.handType==='双手'||mainItem.equipType==='双手'));
     const leftSlots=ROLE_LEFT_SLOTS.map(([slot,name])=>characterSlotMarkup(slot,name)).join('');
     const rightSlots=ROLE_RIGHT_SLOTS.map(([slot,name])=>characterSlotMarkup(slot,name)).join('');
@@ -1182,10 +1255,36 @@
     return `<div class="slot-overview character-equipment-panel">${kpiStrip}<div class="slot-overview-head"><h3>13 槽装备总览 <em class="role-slot-count">${equippedCount}/13</em></h3><div class="slot-overview-actions"><span>点空槽选装 · 点已穿槽查看</span>${equippedCount?`<button type="button" class="role-clear-btn" data-item-action="unequip-all" title="卸下全部已穿装备">全卸</button>`:''}</div></div><div class="character-stage" aria-label="模拟角色装备槽位"><div class="role-paperdoll-body"><div class="role-slot-col is-left">${leftSlots}</div><div class="role-avatar-lane"><div class="character-avatar" aria-hidden="true"></div></div><div class="role-slot-col is-right">${rightSlots}${setTile}</div></div><div class="role-weapon-row">${weaponSlots}</div></div></div><div class="stats-panel">${characterEditor()}<div class="stat-head"><span>四维属性</span><span>基础</span><span>装备/套装</span><span>最终</span></div><div class="native-stat-group">${nativeRows}</div><div class="stat-head"><span>衍生属性</span><span>基础</span><span>装备/套装</span><span>最终</span></div><div class="derived-stat-group">${ATTRS.map(a=>`<div class="stat-row"><span>${a}</span><span>${fmt(stats.base[a])}</span><span class="${(stats.add[a]||0)>=0?'positive':'negative'}">${(stats.add[a]||0)>=0?'+':''}${fmt(stats.add[a]||0)}</span><b>${fmt(stats.final[a])}</b></div>`).join('')}</div>${modBlock}${ratingBaselineMarkup()}</div>`;
   }
   function characterEditor(){const c={...DEFAULT_CHARACTER,...(data.character||{})};return `<div class="role-stats-head"><h3>角色属性</h3><label class="manual-toggle"><input data-char="manual" type="checkbox" ${c.manual?'checked':''}><span>手动基础值模式</span></label></div><div class="character-grid"><label>等级<input data-char="level" type="number" value="${num(c.level)}"></label><label>力道<input data-char="force" type="number" value="${num(c.force)}"></label><label>气劲<input data-char="qi" type="number" value="${num(c.qi)}"></label><label>根骨<input data-char="bone" type="number" value="${num(c.bone)}"></label><label>身法<input data-char="dex" type="number" value="${num(c.dex)}"></label></div>${c.manual?`<div class="role-manual-grid">${ATTRS.map(a=>`<label>${a}<input data-char-base="${a}" type="number" value="${num(c.base?.[a])}"></label>`).join('')}</div>`:''}`;}
+  function middlePreviewMarkup(item, displayItem) {
+    return displayItem
+      ? `<div class="middle-preview-head"><h2>物品预览</h2><div class="preview-head-actions">${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成</button>':''}<button data-item-action="edit">编辑装备</button><button data-item-action="template">查看模板</button></div></div>${card(displayItem)}`
+      : '<div class="item-empty">选择左侧装备查看物品卡片</div>';
+  }
   function selectItemPreview(itemId,{force=true,menuPoint=null}={}) {
+    const hadOpenFilter=Boolean(openFilterKey);
     openFilterKey=''; selectedId=itemId; viewMode='preview';
     const item=active();
     if (isRandomEquipment(item)) previewItem(item,force);
+    const middle=root.querySelector?.('.item-middle-panel');
+    const workspace=root.querySelector?.('.item-workspace');
+    if (!hadOpenFilter && !setManagerOpen && !iconLibraryOpen && !iconChoiceOpen && middle && workspace) {
+      workspace.classList.remove('is-editing');
+      root.querySelectorAll('.item-row.active').forEach(el=>el.classList.remove('active'));
+      const escapedId=typeof CSS!=='undefined'&&CSS.escape?CSS.escape(String(itemId)):String(itemId).replace(/"/g,'\\"');
+      root.querySelector(`.item-row[data-item-id="${escapedId}"]`)?.classList.add('active');
+      const displayItem=currentDisplayItem(item);
+      middle.innerHTML=middlePreviewMarkup(item,displayItem);
+      middle.scrollTop=0;
+      middle.querySelectorAll('[data-item-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.itemAction,b)));
+      const menu=root.querySelector('#item-context-menu');
+      if (menu) {
+        menu.hidden=true;
+        menu.innerHTML=`<button data-item-action="edit">编辑装备</button><button data-item-action="preview">查看预览</button><button data-item-action="template">查看模板</button>${isRandomEquipment(item)?'<button data-item-action="regenerate">重新生成实例</button>':''}`;
+        menu.querySelectorAll('[data-item-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.itemAction,b)));
+      }
+      if (menuPoint) requestAnimationFrame(()=>showItemMenu(menuPoint.x,menuPoint.y));
+      return;
+    }
     render({resetMiddle:true});
     if (menuPoint) requestAnimationFrame(()=>showItemMenu(menuPoint.x,menuPoint.y));
   }
@@ -1286,8 +1385,13 @@
       filterDismissBound=true;
     }
     root.querySelector('#item-filter-text')?.addEventListener('input',event=>{
-      filters.text=event.target.value;
-      render({resetLibrary:true,filterFocus:'text',selection:[event.target.selectionStart,event.target.selectionEnd]});
+      const value=event.target.value;
+      const selStart=event.target.selectionStart, selEnd=event.target.selectionEnd;
+      filters.text=value;
+      clearTimeout(filterSearchTimer);
+      filterSearchTimer=setTimeout(()=>{
+        render({resetLibrary:true,filterFocus:'text',selection:[selStart,selEnd]});
+      },120);
     });
     root.querySelectorAll('[data-filter-toggle]').forEach(button=>button.addEventListener('click',()=>render({filterOpen:openFilterKey===button.dataset.filterToggle?'':button.dataset.filterToggle,filterFocus:button.dataset.filterToggle})));
     root.querySelectorAll('[data-filter-option]').forEach(input=>input.addEventListener('change',event=>{
@@ -1406,7 +1510,7 @@
     }
     root.querySelectorAll('[data-random-attr-mode]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;const [group,key]=input.dataset.randomAttrMode.split(':');const config=ensureRandomConfig(item);const previous=config.attributes[group]?.[key]||{};config.attributes[group][key]={mode:input.value,baseChance:num(previous.baseChance),min:num(previous.min),max:num(previous.max)};invalidatePreview(item.id);save();render();}));
     root.querySelectorAll('[data-random-attr-chance],[data-random-attr-min],[data-random-attr-max]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;const source=input.dataset.randomAttrChance||input.dataset.randomAttrMin||input.dataset.randomAttrMax;const [group,key]=source.split(':');const config=ensureRandomConfig(item);const rule=config.attributes[group][key]||{mode:'none',baseChance:0,min:0,max:0};if(input.dataset.randomAttrChance!==undefined)rule.baseChance=clamp(num(input.value),0,100);if(input.dataset.randomAttrMin!==undefined)rule.min=num(input.value);if(input.dataset.randomAttrMax!==undefined)rule.max=num(input.value);config.attributes[group][key]=rule;invalidatePreview(item.id);save();render();}));
-    root.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('change',()=>{const item=active();const field=input.dataset.field;const value=input.type==='number'?num(input.value):input.value;if(field==='setId'){data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==item.id);});item.setId=value;const target=data.sets.find(set=>set.id===value);if(target&&!target.itemIds.includes(item.id))target.itemIds.push(item.id);}else item[field]=value;if(field==='equipmentMode'){item.equipmentMode=value==='random'?'random':'fixed';if(item.equipmentMode==='random')ensureRandomConfig(item);}if(field==='weaponCategory'){item.weaponCategory=WEAPON_CATEGORY_OPTIONS.includes(value)?value:'';delete item.legacyWeaponCategory;}if(field==='slot'&&!isWeaponSlot(value))item.weaponCategory='';if(field==='maxDurability')item.durability=item.maxDurability;if(field==='handType'){item.equipType=input.value==='双手'?'双手':'普通';}invalidatePreview(item.id);save();render();}));
+    root.querySelectorAll('[data-field]').forEach(input=>input.addEventListener('change',()=>{const item=active();const field=input.dataset.field;const value=input.type==='number'?num(input.value):input.value;if(field==='setId'){data.sets.forEach(set=>{set.itemIds=set.itemIds.filter(itemId=>itemId!==item.id);});item.setId=value;const target=data.sets.find(set=>set.id===value);if(target&&!target.itemIds.includes(item.id))target.itemIds.push(item.id);}else item[field]=value;if(field==='equipmentMode'){item.equipmentMode=value==='random'?'random':'fixed';if(item.equipmentMode==='random'){ensureRandomConfig(item);}else if(data.equippedInstances){Object.keys(data.equippedInstances).forEach(slot=>{const inst=data.equippedInstances[slot];if(inst&&(inst.templateId===item.id||inst.id===item.id))delete data.equippedInstances[slot];});}}if(field==='weaponCategory'){item.weaponCategory=WEAPON_CATEGORY_OPTIONS.includes(value)?value:'';delete item.legacyWeaponCategory;}if(field==='slot'&&!isWeaponSlot(value))item.weaponCategory='';if(field==='maxDurability')item.durability=item.maxDurability;if(field==='handType'){item.equipType=input.value==='双手'?'双手':'普通';}invalidatePreview(item.id);save();render();}));
     root.querySelectorAll('[data-special-attribute]').forEach(button=>button.addEventListener('click',()=>{const item=active();if(!item||isRandomEquipment(item))return;item.specialAttributes=item.specialAttributes||{};const key=button.dataset.specialAttribute;if(item.specialAttributes[key])delete item.specialAttributes[key];else item.specialAttributes[key]=true;save();render();}));
     root.querySelectorAll('[data-value]').forEach(input=>input.addEventListener('change',()=>{const item=active();if(!item)return;const amount=Math.max(0,Math.floor(num(input.value)));const value={...(item.value&&typeof item.value==='object'?item.value:{})};if(amount>0)value.silver=amount;else delete value.silver;if(Object.keys(value).length)item.value=value;else delete item.value;save();render();}));
     root.querySelectorAll('[data-stat]').forEach(input=>input.addEventListener('change',()=>{const item=active();item.stats[input.dataset.stat]=num(input.value);save();render();}));
@@ -1517,7 +1621,7 @@
     if(type==='choose-new-icon'){startIconUpload('item');return;}
     if(type==='new-icon'){startIconUpload('library');return;}
     if(type==='use-icon'){if(item&&button.dataset.iconId){item.iconId=button.dataset.iconId;iconChoiceOpen=false;iconLibraryOpen=false;save();render();}return;}
-    if(type==='recrop-icon'){const entry=iconEntry(button.dataset.iconId);if(entry){cropTarget={type:'existing',iconId:entry.id};cropSource=iconSource(entry);openCrop();}return;}
+    if(type==='recrop-icon'){const entry=iconEntry(button.dataset.iconId);if(entry){openCropForIcon(entry);}return;}
     if(type==='delete-icon'){const entry=iconEntry(button.dataset.iconId);if(entry){const users=iconUsage(entry.id);const detail=users.length?`\n\n${users.map(user=>`· ${displayName(user)}`).join('\n')}\n\n删除后这些装备将不再显示图标。`:'';if(confirm(`确认删除图标 ${entry.id}？${detail}`)){users.forEach(user=>{user.iconId='';});releaseIconObjectUrl(entry.id);data.icons=data.icons.filter(candidate=>candidate.id!==entry.id);const removedSources=pruneUnusedIconSources();window.jiuzhouNative?.deleteIcon?.(entry.id);removedSources.forEach(source=>window.jiuzhouNative?.deleteIconSource?.(source.id));save();render();}}return;}
     if(type==='close-set-manager'){setManagerOpen=false;render();return;}
     if(type==='new-set'){const set={id:setId(),name:'新套装',itemIds:[],tiers:[]};data.sets.push(set);setManagerEditingId=set.id;setManagerOpen=true;save();render();return;}
@@ -1541,7 +1645,7 @@
     if(type==='crop-save'){saveCrop();return;}
     if(type==='crop-mirror-horizontal'){toggleCropMirror('horizontal');return;}
     if(type==='crop-mirror-vertical'){toggleCropMirror('vertical');return;}
-    if(type==='recrop'){const entry=iconEntry(item?.iconId);if(entry){cropTarget={type:'existing',iconId:entry.id};cropSource=iconSource(entry);openCrop();}}
+    if(type==='recrop'){const entry=iconEntry(item?.iconId);if(entry){openCropForIcon(entry);}}
   }
   function equip(item){
     const isWeapon=isWeaponSlot(item.slot);
@@ -1559,6 +1663,22 @@
     save();render();
   }
   function startIconUpload(target){iconUploadTarget=target;iconChoiceOpen=false;iconLibraryOpen=false;render();requestAnimationFrame(()=>root.querySelector('#item-icon-file')?.click());}
+  async function openCropForIcon(entry){
+    if(!entry)return;
+    cropTarget={type:'existing',iconId:entry.id};
+    let source=iconSource(entry);
+    if(!source&&window.jiuzhouNative?.loadIconSource){
+      try {
+        const loaded=await window.jiuzhouNative.loadIconSource({sourceId:entry.sourceId||'',iconId:entry.id});
+        source=loaded?.dataUrl||'';
+      } catch (error) {
+        console.warn(`读取图标原图失败：${error.message||error}`);
+      }
+    }
+    if(!source){cropTarget=null;return;}
+    cropSource=source;
+    openCrop();
+  }
   function openCrop(){
     const dialog=root.querySelector('#item-crop-dialog');
     if(!dialog)return;
@@ -1690,7 +1810,21 @@
     // Random templates need the numeric helpers to be initialized before migration.
     return [migrateIcons(),migrateSets(),removeMigratedWeaponPresets(),seedWeaponPresets(),cleanMigratedCombatFields(),migrateWeaponSlots(),migrateWeaponCategories(),migrateValueData(),migrateScoringData(),migrateRandomData()].some(Boolean);
   }
-  window.addEventListener('mud:planning-loaded',()=>{const latest=window.__mudItemStore?.get?.();if(!latest)return;clearIconObjectUrlCache();data=latest;selectedId=data.activeItemId||data.items[0]?.id||'';const migrated=runMigrations();if(migrated)save();data.icons.forEach(entry=>{persistIcon(entry);});render();});
+  function renderItemsIfActive() {
+    if (isItemsPageActive()) {
+      itemsPageDirty = false;
+      render();
+    } else {
+      itemsPageDirty = true;
+    }
+  }
+  window.addEventListener('mud:planning-loaded',()=>{const latest=window.__mudItemStore?.get?.();if(!latest)return;clearIconObjectUrlCache();invalidateItemMetricsCache();data=latest;selectedId=data.activeItemId||data.items[0]?.id||'';const migrated=runMigrations();if(migrated)save();data.icons.forEach(entry=>{persistIcon(entry);});renderItemsIfActive();});
+  window.__mudOnItemsPageActivated = () => {
+    if (itemsPageDirty || !root.firstElementChild) {
+      itemsPageDirty = false;
+      render();
+    }
+  };
   const migrated = runMigrations();
   if (migrated) window.__mudItemStore?.save?.(data);
   data.icons.forEach(entry => { persistIcon(entry); });
@@ -1715,7 +1849,7 @@
     const Equipment=window.MudCombatEquipment;
     if (!Picker) return;
     const currentId=data.equipped?.[slotKey]||'';
-    const currentItem=data.equippedInstances?.[slotKey]||data.items.find(x=>x.id===currentId)||null;
+    const currentItem=resolvedEquippedItem(slotKey,currentId);
     const charLv=num(data.character?.level,1);
     if (slotKey==='offWeapon') {
       const mainItem=data.items.find(x=>x.id===data.equipped?.mainWeapon);
@@ -1741,9 +1875,19 @@
       }
     });
   }
+  window.__mudFlushItemEditor = () => {
+    const focused = document.activeElement;
+    if (focused && root.contains(focused)) {
+      if (focused.matches?.('input, select, textarea')) {
+        focused.dispatchEvent(new Event('change', {bubbles: true}));
+      }
+      if (typeof focused.blur === 'function') focused.blur();
+    }
+  };
   window.__mudOpenItemInEditor = itemId => {
     const target=data.items.find(x=>x.id===String(itemId||''));
     if (!target) return false;
+    itemsPageDirty=false;
     selectedId=target.id;
     viewMode='edit';
     if (!filteredItems().some(x=>x.id===target.id)) {
@@ -1758,5 +1902,5 @@
     return true;
   };
   window.addEventListener('beforeunload',clearIconObjectUrlCache);
-  render();
+  renderItemsIfActive();
 })();

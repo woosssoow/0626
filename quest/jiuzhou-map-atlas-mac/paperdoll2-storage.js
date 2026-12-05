@@ -180,6 +180,7 @@ class Paperdoll2Storage {
       }
       loaded = await this.migrateHitReactions(loaded, raw.library);
       loaded = await this.migrateLegacyEffectAssets(loaded);
+      loaded = await this.migrateUnifiedEffectAssets(loaded);
       loaded = await this.migratePoseLinkedWeapons(loaded);
       loaded = await this.migrateAttachmentDepthLayers(loaded);
       await this.pruneBackups();
@@ -277,6 +278,12 @@ class Paperdoll2Storage {
         effects.push(asset);
       }
       for (const attachment of attachments) attachment.assetId = asset.id;
+      if (!library.timelineEffectCatalog || typeof library.timelineEffectCatalog !== 'object') {
+        library.timelineEffectCatalog = {groups: [], items: []};
+      }
+      if (!library.timelineEffectCatalog.items.some(item => item?.assetId === asset.id)) {
+        library.timelineEffectCatalog.items.push({assetId: asset.id, groupId: null});
+      }
     }
     const migrated = await this.transaction({
       expectedRevision:loaded.revision,
@@ -285,6 +292,131 @@ class Paperdoll2Storage {
       operations:[{type:'library.replace',library}]
     });
     return {revision:migrated.revision,library:migrated.library};
+  }
+  async migrateUnifiedEffectAssets(loaded) {
+    let legacyEntries = [];
+    try {
+      const dirEntries = await fs.readdir(this.timelineEffectAssetsDirectory, {withFileTypes: true});
+      legacyEntries = dirEntries.filter(item => item.isFile() && /\.svg$/i.test(item.name));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const existingEffects = await this.listAssets('effect');
+    const catalogItems = loaded.library?.timelineEffectCatalog?.items || [];
+    const catalogIds = new Set(catalogItems.map(item => item?.assetId));
+    const missingFromCatalog = existingEffects.filter(asset => !catalogIds.has(asset.id));
+    if (!legacyEntries.length && !missingFromCatalog.length) return loaded;
+
+    await fs.mkdir(this.historyDirectory, {recursive: true});
+    const backup = path.join(this.historyDirectory, `unified-effects-v1-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.json`);
+    await fs.copyFile(this.target, backup, fsConstants.COPYFILE_EXCL);
+
+    await fs.mkdir(this.effectAssetsDirectory, {recursive: true});
+    const manifest = await this.readAssetManifest('effect');
+    const byId = new Map(existingEffects.map(asset => [asset.id, asset]));
+    const bySha = new Map(existingEffects.map(asset => [asset.sha256, asset]));
+    const usedNames = new Set(existingEffects.map(asset => asset.name));
+    const remap = new Map();
+
+    if (legacyEntries.length) {
+      let legacyManifest = [];
+      try {
+        const parsed = JSON.parse(await fs.readFile(this.timelineEffectAssetManifest, 'utf8'));
+        if (Array.isArray(parsed)) legacyManifest = parsed;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      const legacyMeta = new Map(legacyManifest.filter(item => item && ASSET_ID_PATTERN.test(item.id)).map(item => [item.id, item]));
+      let manifestDirty = false;
+      for (const entry of legacyEntries) {
+        const oldId = entry.name.slice(0, -4);
+        if (!ASSET_ID_PATTERN.test(oldId)) continue;
+        const srcPath = path.join(this.timelineEffectAssetsDirectory, entry.name);
+        let svg;
+        try { svg = sanitizeSvg(await fs.readFile(srcPath, 'utf8')); }
+        catch (_) { continue; }
+        const hash = sha256(svg);
+        const sameId = byId.get(oldId);
+        const sameSha = bySha.get(hash);
+        if (sameId) {
+          // Already present in unified store under the same id.
+        } else if (sameSha) {
+          remap.set(oldId, sameSha.id);
+        } else {
+          const known = legacyMeta.get(oldId) || {};
+          const rawName = typeof known.name === 'string' && known.name.trim() ? known.name.trim().slice(0, 80) : oldId;
+          let name = rawName;
+          let suffix = 2;
+          while (usedNames.has(name)) {
+            const end = ` (${suffix++})`;
+            name = rawName.slice(0, 80 - end.length) + end;
+          }
+          usedNames.add(name);
+          const targetFile = path.join(this.effectAssetsDirectory, oldId + '.svg');
+          await atomicWriteFile(targetFile, svg);
+          const nextEntry = {
+            id: oldId,
+            kind: 'effect',
+            name,
+            fileName: oldId + '.svg',
+            viewBox: Array.isArray(known.viewBox) ? known.viewBox : svgViewBox(svg),
+            pivot: normalizedPivot(known.pivot),
+            sha256: hash,
+            updatedAt: Date.now()
+          };
+          const idx = manifest.findIndex(item => item?.id === oldId);
+          if (idx >= 0) manifest[idx] = nextEntry; else manifest.push(nextEntry);
+          byId.set(oldId, nextEntry);
+          bySha.set(hash, nextEntry);
+          manifestDirty = true;
+        }
+        await fs.rm(srcPath, {force: true});
+      }
+      if (manifestDirty) {
+        await atomicWriteFile(this.effectAssetManifest, JSON.stringify(manifest.filter(item => item && ASSET_ID_PATTERN.test(item.id))));
+      }
+      try { await fs.rm(this.timelineEffectAssetManifest, {force: true}); } catch (_) {}
+    }
+
+    const library = JSON.parse(JSON.stringify(loaded.library));
+    if (!library.timelineEffectCatalog || typeof library.timelineEffectCatalog !== 'object') {
+      library.timelineEffectCatalog = {groups: [], items: []};
+    }
+    if (remap.size) {
+      const timelines = [library.timeline, ...(library.timelineActions || []).map(action => action?.timeline)];
+      for (const timeline of timelines) {
+        for (const clip of timeline?.effects || []) {
+          if (remap.has(clip.assetId)) clip.assetId = remap.get(clip.assetId);
+        }
+      }
+      const dedupedItems = [];
+      const seenItems = new Set();
+      for (const item of library.timelineEffectCatalog.items || []) {
+        const mappedId = remap.get(item.assetId) || item.assetId;
+        if (seenItems.has(mappedId)) continue;
+        seenItems.add(mappedId);
+        dedupedItems.push({...item, assetId: mappedId});
+      }
+      library.timelineEffectCatalog.items = dedupedItems;
+    }
+    const finalEffects = await this.listAssets('effect');
+    const seenCatalog = new Set((library.timelineEffectCatalog.items || []).map(item => item?.assetId));
+    let libraryChanged = remap.size > 0;
+    for (const asset of finalEffects) {
+      if (!seenCatalog.has(asset.id)) {
+        library.timelineEffectCatalog.items.push({assetId: asset.id, groupId: null});
+        seenCatalog.add(asset.id);
+        libraryChanged = true;
+      }
+    }
+    if (!libraryChanged) return loaded;
+    const migrated = await this.transaction({
+      expectedRevision: loaded.revision,
+      requestId: `unified_effects_v1_migration_r${loaded.revision}`,
+      source: 'migration',
+      operations: [{type: 'library.replace', library}]
+    });
+    return {revision: migrated.revision, library: migrated.library};
   }
   async migratePoseLinkedWeapons(loaded) {
     let raw;
@@ -459,8 +591,7 @@ class Paperdoll2Storage {
   }
   assetLocation(kind = 'weapon') {
     const category = assetKind(kind);
-    if (category === 'effect') return {kind:category, directory:this.effectAssetsDirectory, manifest:this.effectAssetManifest};
-    if (category === 'timeline_effect') return {kind:category, directory:this.timelineEffectAssetsDirectory, manifest:this.timelineEffectAssetManifest};
+    if (category === 'effect' || category === 'timeline_effect') return {kind:'effect', directory:this.effectAssetsDirectory, manifest:this.effectAssetManifest};
     if (category === 'scene') return {kind:category, directory:this.sceneAssetsDirectory, manifest:this.sceneAssetManifest};
     return {kind:category, directory:this.assetsDirectory, manifest:this.assetManifest};
   }
@@ -518,11 +649,17 @@ class Paperdoll2Storage {
   }
   async saveAssetNow(payload) {
     const svg = sanitizeSvg(payload?.svg);
+    const contentHash = sha256(svg);
     const location = this.assetLocation(payload?.kind);
     const explicitId = !!payload?.id;
-    const prefix = {weapon:'asset_', effect:'effect_asset_', timeline_effect:'timeline_effect_asset_', scene:'scene_asset_'}[location.kind];
-    const baseId = explicitId ? safeAssetId(payload.id) : prefix + sha256(svg);
-    const others = ASSET_KINDS.filter(kind => kind !== location.kind).map(kind => this.assetLocation(kind));
+    const prefix = {weapon:'asset_', effect:'effect_asset_', scene:'scene_asset_'}[location.kind];
+    const baseId = explicitId ? safeAssetId(payload.id) : prefix + contentHash;
+    const seenDirs = new Set([location.directory]);
+    const others = [];
+    for (const kind of ASSET_KINDS) {
+      const other = this.assetLocation(kind);
+      if (!seenDirs.has(other.directory)) { seenDirs.add(other.directory); others.push(other); }
+    }
     let safeId = baseId;
     let suffix = 1;
     while (await Promise.all(others.map(other => fs.access(path.join(other.directory, safeId + '.svg')).then(() => true, error => {
@@ -535,19 +672,27 @@ class Paperdoll2Storage {
     await fs.mkdir(location.directory, {recursive: true});
     const manifest = await this.readAssetManifest(location.kind);
     const index = manifest.findIndex(item => item?.id === safeId);
-    const target = path.join(location.directory, safeId + '.svg');
-    if (!explicitId && index >= 0) {
+    const reuseIndex = !explicitId
+      ? (index >= 0
+          ? index
+          : (location.kind === 'effect'
+              ? manifest.findIndex(item => item?.id === 'timeline_effect_asset_' + contentHash)
+              : -1))
+      : -1;
+    if (reuseIndex >= 0) {
+      const known = manifest[reuseIndex];
+      const reusePath = path.join(location.directory, known.id + '.svg');
       let existingSvg;
-      try { existingSvg = sanitizeSvg(await fs.readFile(target, 'utf8')); }
+      try { existingSvg = sanitizeSvg(await fs.readFile(reusePath, 'utf8')); }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
       if (existingSvg === svg) {
-        const known = manifest[index];
-        const entry = {id:safeId,kind:location.kind,name:assetName(known.name || safeId),fileName:safeId + '.svg',
+        const entry = {id:known.id,kind:location.kind,name:assetName(known.name || known.id),fileName:known.id + '.svg',
           viewBox:Array.isArray(known.viewBox)?known.viewBox:svgViewBox(svg),pivot:normalizedPivot(known.pivot),
-          sha256:sha256(svg),updatedAt:known.updatedAt};
+          sha256:contentHash,updatedAt:known.updatedAt};
         return {ok:true,reused:true,asset:{...entry,bytes:Buffer.byteLength(svg, 'utf8')}};
       }
     }
+    const target = path.join(location.directory, safeId + '.svg');
     const name = assetName(payload?.name || safeId);
     assertUniqueAssetName(manifest, name, safeId);
     const result = await atomicWriteFile(target, svg);
@@ -613,11 +758,19 @@ class Paperdoll2Storage {
   async deleteAssetNow(id, kind = 'weapon') {
     const safeId = safeAssetId(id);
     const location = this.assetLocation(kind);
-    if (location.kind === 'timeline_effect') {
+    if (location.kind === 'effect') {
       const {library} = await this.read();
       const timelines = [library.timeline, ...(library.timelineActions || []).map(action => action.timeline)];
       if (timelines.some(timeline => (timeline?.effects || []).some(clip => clip.assetId === safeId))) {
-        throw new Error('时间轴特效素材正在被动作使用，请先移除对应特效实例');
+        throw new Error('特效素材正在被动作使用，请先移除对应特效实例');
+      }
+      const snapshots = [
+        library.draft,
+        ...(library.nodes || []).filter(node => node?.type === 'pose').map(node => node.snapshot),
+        ...timelines.flatMap(timeline => timeline?.frames || [])
+      ];
+      if (snapshots.some(snapshot => (snapshot?.attachments || []).some(att => att?.kind === 'effect' && att.assetId === safeId))) {
+        throw new Error('特效素材正在被骨骼姿势使用，请先移除对应特效实例');
       }
     }
     await fs.rm(path.join(location.directory, safeId + '.svg'), {force:true});

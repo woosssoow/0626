@@ -1,6 +1,6 @@
 {
   "name": "jiuzhou-map-atlas",
-  "version": "6.90.0",
+  "version": "6.90.9",
   "description": "MUD 策划工具（Mac 版）",
   "main": "main.js",
   "scripts": {
@@ -14,6 +14,8 @@
     "files": [
       "main.js",
       "planning-backup.js",
+      "planning-directory.js",
+      "planning-icons.js",
       "planning-storage.js",
       "ai-audit-storage.js",
       "ai-api-contract.js",

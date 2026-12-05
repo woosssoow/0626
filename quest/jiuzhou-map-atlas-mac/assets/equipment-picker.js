@@ -81,7 +81,8 @@
 
   function itemIconUrl(item, iconMap) {
     if (!item?.iconId) return '';
-    return iconMap.get(String(item.iconId))?.dataUrl || '';
+    const entry = iconMap.get(String(item.iconId));
+    return entry?.dataUrl || window.__mudItemStore?.iconUrl?.(entry || item.iconId) || '';
   }
 
   function isWeaponSlotKey(slotKey) {

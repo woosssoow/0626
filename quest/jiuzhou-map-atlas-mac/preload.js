@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld('jiuzhouNative', {
   savePlanning: (payload) => ipcRenderer.invoke('planning:save', payload),
   importPlanning: () => ipcRenderer.invoke('planning:import'),
   saveIcon: (payload) => ipcRenderer.invoke('icons:save', payload),
+  getIconBaseUrl: () => ipcRenderer.invoke('icons:base-url'),
+  loadIconSource: (payload) => ipcRenderer.invoke('icons:load-source', payload),
   deleteIcon: (iconId) => ipcRenderer.invoke('icons:delete', iconId),
   deleteIconSource: (sourceId) => ipcRenderer.invoke('icons:delete-source', sourceId),
   openIconFolder: () => ipcRenderer.invoke('icons:open-folder'),
@@ -74,6 +76,9 @@ contextBridge.exposeInMainWorld('jiuzhouNative', {
   restoreAiCheckpoint: (payload) => ipcRenderer.invoke('ai:restore-checkpoint', payload),
   deleteAiCheckpoint: (id) => ipcRenderer.invoke('ai:delete-checkpoint', id),
   listArchives: () => ipcRenderer.invoke('archives:list'),
+  getArchiveDirectory: () => ipcRenderer.invoke('archives:get-directory'),
+  chooseArchiveDirectory: () => ipcRenderer.invoke('archives:choose-directory'),
+  openArchiveDirectory: () => ipcRenderer.invoke('archives:open-directory'),
   deleteArchives: (targets) => ipcRenderer.invoke('archives:delete', {targets}),
   pruneArchives: () => ipcRenderer.invoke('archives:prune')
 });

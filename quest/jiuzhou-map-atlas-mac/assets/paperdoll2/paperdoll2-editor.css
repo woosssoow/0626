@@ -71,6 +71,12 @@
 #paperdoll2-root .sf-reference-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%;min-width:0}
 #paperdoll2-root .sf-stage-tools select{width:auto;max-width:100%;min-width:0;min-height:26px;padding:3px 5px;background:#fffffff2;color:#41535f;border:1px solid #cdd3d5;border-radius:5px;font-size:11px;line-height:1.4}
 #paperdoll2-root #sf-reference-pose{max-width:200px;text-overflow:ellipsis}
+#paperdoll2-root button.sf-reference-pose-toggle{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;max-width:210px;min-width:104px;min-height:26px;padding:3px 8px;background:#fffffff2;color:#41535f;border:1px solid #cdd3d5;border-radius:5px;font-size:11px;line-height:1.4;text-align:left}
+#paperdoll2-root button.sf-reference-pose-toggle:hover:not(:disabled){border-color:#417c9a;background:#fff;color:#1f303a}
+#paperdoll2-root button.sf-reference-pose-toggle:focus-visible{outline:2px solid #417c9a;outline-offset:1px}
+#paperdoll2-root button.sf-reference-pose-toggle[hidden]{display:none}
+#paperdoll2-root #sf-reference-pose-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#paperdoll2-root button.sf-reference-pose-toggle .sf-action-picker-arrow{color:#6f838e}
 #paperdoll2-root .sf-stage-tools select:focus-visible{outline:2px solid #417c9a;outline-offset:1px}
 #paperdoll2-root .sf-bone-line:not(.sf-silhouette-shape){fill:none;stroke:var(--sf-character-color);stroke-linecap:round;pointer-events:none}
 #paperdoll2-root .sf-bone-line.sf-side-left:not(.sf-silhouette-shape){stroke:var(--sf-side-left)}
@@ -162,6 +168,12 @@
 #paperdoll2-root .sf-weapon-library{display:flex;align-items:end;gap:6px;margin:7px 0}
 #paperdoll2-root .sf-weapon-library label{flex:1;min-width:0}
 #paperdoll2-root .sf-weapon-library button{flex:none;padding:6px 7px;font-size:11px}
+#paperdoll2-root .sf-effect-unified-bar{align-items:center}
+#paperdoll2-root .sf-effect-unified-bar .sf-effect-gallery-btn{flex:1;min-width:0;border-color:#35695f;background:#1a2f2c;color:#9ff3e3;font-weight:600}
+#paperdoll2-root .sf-effect-unified-bar .sf-effect-gallery-btn:hover:not(:disabled){border-color:#38e8cc;background:#23423d;color:#fff}
+#paperdoll2-root .sf-effect-unified-bar button[hidden]{display:none}
+#paperdoll2-root .sf-effect-asset-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:var(--muted-foreground)}
+#paperdoll2-root #sf-effect-asset-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--foreground)}
 #paperdoll2-root .sf-weapon-tools{display:flex;gap:6px;align-items:center;margin:7px 0}
 #paperdoll2-root .sf-weapon-tools button{flex:1;min-width:0;padding:5px 3px;font-size:11px}
 #paperdoll2-root .sf-weapon-import-preview{display:grid;place-items:center;height:148px;margin:10px 0;border:1px solid var(--border);background:var(--background);overflow:hidden}
@@ -372,7 +384,7 @@
 #paperdoll2-root .sf-tl-effect-toolbar button{font-size:10px;min-height:21px;padding:1px 7px;border:1px solid #323c42;border-radius:3px;background:#242b2f;color:#c9d8dc}
 #paperdoll2-root .sf-tl-effect-toolbar button:hover:not(:disabled){background:#2f393e;color:#fff;border-color:#4f646d}
 #paperdoll2-root .sf-tl-effect-toolbar button:disabled{opacity:.38}
-#paperdoll2-root .sf-tl-effect-inspector button,#paperdoll2-root .sf-tl-effect-library button{font-size:10px;min-height:26px;padding:3px 7px}
+#paperdoll2-root .sf-tl-effect-inspector button{font-size:10px;min-height:26px;padding:3px 7px}
 #paperdoll2-root .sf-nle-effect-viewport{position:relative;max-height:260px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;background:var(--sf-nle-bg);border-radius:0 0 7px 7px}
 #paperdoll2-root .sf-nle-effect-scroll-inner{position:relative;min-width:0}
 #paperdoll2-root .sf-tl-effect-track{display:flex;flex-direction:column;gap:0;min-height:30px}
@@ -437,8 +449,10 @@
 #paperdoll2-root .sf-tl-effect-first-toggle:has(input:checked){border-color:#a779c3;color:#e2c6f3}
 #paperdoll2-root .sf-tl-effect-first-toggle:has(input:disabled){opacity:.5;cursor:default}
 #paperdoll2-root .sf-tl-effect-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px}
-#paperdoll2-root .sf-tl-effect-fields label{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:10px;color:var(--muted-foreground)}
+#paperdoll2-root .sf-tl-effect-fields label,#paperdoll2-root .sf-tl-effect-asset-field{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:10px;color:var(--muted-foreground)}
 #paperdoll2-root .sf-tl-effect-fields input,#paperdoll2-root .sf-tl-effect-fields select{width:100%;min-width:0;min-height:27px;padding:3px 5px;font-size:11px}
+#paperdoll2-root button.sf-tl-effect-asset-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;min-height:27px;padding:3px 7px;font-size:11px;text-align:left;background:var(--background);color:var(--foreground)}
+#paperdoll2-root #sf-tl-effect-asset-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--foreground)}
 #paperdoll2-root .sf-tl-effect-fields input[type=range]{padding:0;min-height:18px}
 #paperdoll2-root #sf-tl-effect-path-wrap[hidden]{display:none}
 #paperdoll2-root .sf-tl-effect-inspector>.sf-hint{font-size:10px;margin:6px 0 0;color:var(--muted-foreground)}
@@ -446,16 +460,26 @@
 #paperdoll2-root .sf-tl-effect-frame-fields{margin-top:7px;padding-top:6px;border-top:1px solid var(--border)}
 #paperdoll2-root .sf-tl-effect-frame-fields>strong{display:block;margin-bottom:5px;font-size:11px}
 #paperdoll2-root .sf-tl-effect-frame-fields .sf-hint{margin:5px 0 0;font-size:10px}
-#paperdoll2-root .sf-tl-effect-library{position:absolute;top:28px;right:8px;left:auto;z-index:30;width:min(420px,calc(100vw - 32px));max-height:380px;display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--foreground);box-shadow:0 10px 28px #0006}
-#paperdoll2-root .sf-tl-effect-library-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-#paperdoll2-root .sf-tl-effect-library-head strong{flex:1 1 120px;font-size:11px}
-#paperdoll2-root #sf-tl-effect-search{min-height:30px}
-#paperdoll2-root .sf-tl-effect-library-tree{min-height:32px;max-height:300px;overflow-y:auto;scrollbar-width:thin}
-#paperdoll2-root .sf-tl-effect-library-tree .sf-tree-row{min-width:0}
-#paperdoll2-root .sf-tl-effect-library-tree .sf-node-label{flex:1;text-align:left}
-#paperdoll2-root .sf-tl-effect-library-tree .sf-tl-effect-row-actions{display:flex;gap:2px}
-#paperdoll2-root .sf-tl-effect-root-drop{padding:5px 7px;border:1px dashed var(--border);font-size:10px;color:var(--muted-foreground)}
-#paperdoll2-root .sf-tl-effect-root-drop.sf-drop-root{border-color:var(--viz-series-1);background:color-mix(in srgb,var(--viz-series-1) 13%,transparent)}
+#paperdoll2-root #sf-tl-effect-search{flex:1;min-width:0;width:auto;min-height:32px;padding:5px 10px;border-color:#323d43;background:#111416;font-size:12px}
+#paperdoll2-root .sf-tl-effect-tool-btn{flex:none;min-height:32px;padding:5px 11px;border:1px solid #344148;border-radius:6px;background:#21282d;color:#cfe0e5;font-size:12px}
+#paperdoll2-root .sf-tl-effect-tool-btn:hover:not(:disabled){border-color:#38e8cc;background:#1d403b;color:#7af5df}
+#paperdoll2-root .sf-tl-effect-folder-preview{padding:0}
+#paperdoll2-root .sf-tl-effect-mosaic{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;width:100%;height:100%;padding:5px;box-sizing:border-box}
+#paperdoll2-root .sf-tl-effect-mosaic-cell{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;border-radius:4px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);padding:2px}
+#paperdoll2-root .sf-tl-effect-mosaic-cell.sf-empty-slot{background:rgba(255,255,255,.012);border-style:dashed;border-color:rgba(255,255,255,.05)}
+#paperdoll2-root .sf-tl-effect-card-thumb{padding:8px;box-sizing:border-box}
+#paperdoll2-root .sf-tl-effect-thumb-svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;pointer-events:none}
+#paperdoll2-root .sf-tl-effect-thumb-missing{font-size:11px;font-weight:600;color:#6f838a;letter-spacing:.04em}
+#paperdoll2-root .sf-tl-effect-folder-text{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+#paperdoll2-root .sf-tl-effect-library-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid #262e33;background:#181d20}
+#paperdoll2-root .sf-tl-effect-library-hint{font-size:11px;color:#7d929a}
+#paperdoll2-root .sf-tl-effect-folder-card.sf-drop-inside,#paperdoll2-root #sf-tl-effect-breadcrumb .sf-drop-inside{border-color:#38e8cc!important;background:#1c3d38!important;color:#fff!important;box-shadow:0 0 0 2px #38e8cc55}
+#paperdoll2-root .sf-tl-effect-folder-card.sf-drop-before,#paperdoll2-root .sf-tl-effect-card.sf-drop-before{box-shadow:-3px 0 0 0 #38e8cc}
+#paperdoll2-root .sf-tl-effect-folder-card.sf-drop-after,#paperdoll2-root .sf-tl-effect-card.sf-drop-after{box-shadow:3px 0 0 0 #38e8cc}
+#paperdoll2-root .sf-tl-effect-context-menu{z-index:95;min-width:172px}
+#paperdoll2-root .sf-context-menu-sep{height:1px;margin:4px 6px;background:var(--border);opacity:.7}
+#paperdoll2-root .sf-context-menu button.sf-menu-danger{color:#f87171}
+#paperdoll2-root .sf-context-menu button.sf-menu-danger:hover:not(:disabled){background:rgba(239,68,68,.16);color:#fecaca}
 #paperdoll2-root .sf-tl-effect-canvas-item{cursor:grab;touch-action:none}
 #paperdoll2-root .sf-tl-effect-canvas-item.sf-selected{filter:drop-shadow(0 0 5px #b779daaa)}
 #paperdoll2-root .sf-tl-effect-first-frame-reference,#paperdoll2-root .sf-tl-effect-first-frame-reference *{pointer-events:none!important}
@@ -734,6 +758,7 @@
 #paperdoll2-root .sf-frame-pose-picker-tools{display:flex;align-items:center;gap:8px}
 #paperdoll2-root #sf-frame-pose-search{flex:1;min-width:0;width:auto;min-height:32px;padding:5px 10px;border-color:#323d43;background:#111416;font-size:12px}
 #paperdoll2-root .sf-frame-pose-draft-btn{flex:none;min-height:32px;padding:5px 11px;border:1px solid #344148;border-radius:6px;background:#21282d;color:#cfe0e5;font-size:12px}
+#paperdoll2-root .sf-frame-pose-draft-btn[hidden]{display:none}
 #paperdoll2-root .sf-frame-pose-draft-btn:hover,#paperdoll2-root .sf-frame-pose-draft-btn.sf-active{border-color:#38e8cc;background:#1d403b;color:#7af5df}
 #paperdoll2-root .sf-frame-pose-gallery{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
 #paperdoll2-root .sf-pose-folder-grid,#paperdoll2-root .sf-pose-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
