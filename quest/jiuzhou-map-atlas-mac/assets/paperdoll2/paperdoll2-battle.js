@@ -502,7 +502,9 @@
         const state = unit?.runtime?.state;
         const dead = state === 'dead' || unit?.runtime?.alive === false || unit?.runtime?.hp <= 0;
         const downed = !dead && state === 'downed';
-        const controlled = !dead && !downed && unit?.config?.stunned === true;
+        const dynamicControlled = Array.isArray(unit?.runtime?.statuses) && unit.runtime.statuses.some(inst =>
+          Array.isArray(inst?.effects) && inst.effects.some(e => e && e.type === 'control' && (e.controlKind === 'stun' || e.controlKind === 'knockdown')));
+        const controlled = !dead && !downed && (unit?.config?.stunned === true || dynamicControlled);
         const statusRole = dead ? 'dead' : downed ? 'downed' : controlled ? 'controlled' : '';
         if (actor.statusRole !== statusRole) {
           actor.statusRole = statusRole;
@@ -510,8 +512,10 @@
           actor.signature = '';
           if (statusRole) {
             actor.active = null;
-            actor.reaction = null;
-            actor.reactionQueue.length = 0;
+            if (statusRole !== 'controlled') {
+              actor.reaction = null;
+              actor.reactionQueue.length = 0;
+            }
           }
         }
         actor.node.classList.toggle('dead', dead);
@@ -1032,7 +1036,13 @@
     }
 
     function sample(actor, now) {
-      if (actor.reaction && now - actor.reaction.startedAt >= clipDuration(core, actor.reaction.clip)) actor.reaction = null;
+      if (actor.reaction && now - actor.reaction.startedAt >= clipDuration(core, actor.reaction.clip)) {
+        actor.reaction = null;
+        if (actor.statusRole === 'controlled') {
+          actor.statusStartedAt = now;
+          actor.signature = '';
+        }
+      }
       if (actor.active && (actor.active.clip || actor.active.sequence) && !actor.active.syncedToPresentation) {
         const expectedMs = positiveFinite(actor.active.attackDurationMs,
           actor.active.sequence ? actor.active.sequence.baseDurationMs : clipDuration(core, actor.active.clip));
@@ -1057,8 +1067,10 @@
       }
       const unitId = actor.node.getAttribute('data-paperdoll-unit');
       const statusClip = actor.statusRole ? actionFor(unitId, actor.statusRole, actor.statusRole) : null;
-      const visibleReaction=actor.reaction&&now>=actor.reaction.startedAt?actor.reaction:null;
-      const playback = statusClip ? null : visibleReaction || (actor.active && (actor.active.clip || actor.active.sequence) ? actor.active : null);
+      const visibleReaction = actor.reaction && now >= actor.reaction.startedAt ? actor.reaction : null;
+      const reactionOverridesStatus = Boolean(visibleReaction && actor.statusRole === 'controlled');
+      const usingStatusClip = Boolean(statusClip && !reactionOverridesStatus);
+      const playback = usingStatusClip ? null : visibleReaction || (actor.active && (actor.active.clip || actor.active.sequence) ? actor.active : null);
       if (playback?.kind === 'attack' && playback.sequence) {
         const playbackElapsed = Number.isFinite(playback.attackElapsedMs)
           ? playback.attackElapsedMs : Math.max(0, now - (playback.startedAt || 0));
@@ -1067,7 +1079,7 @@
         const composed = sampleComposedAttack(actor, playback, playbackElapsed * timeScale, context);
         if (composed) return composed;
       }
-      let clip = statusClip || playback?.clip || actionFor(unitId, 'stance', 'stance');
+      let clip = usingStatusClip ? statusClip : (playback?.clip || actionFor(unitId, 'stance', 'stance'));
       if (!clip) return {pose:core.base,
         visibility:DEFAULT_VISIBILITY(), attachments:[],
         attachmentTransforms:[], rootPosition:{x:actor.anchor.x, y:actor.anchor.y},
@@ -1077,10 +1089,10 @@
       const playbackElapsed = playback?.kind === 'attack' && Number.isFinite(playback.attackElapsedMs)
         ? playback.attackElapsedMs : Math.max(0, now - (playback?.startedAt || 0));
       const timeScale = playback?.kind === 'attack' ? attackTimeScale(core, playback) : 1;
-      let authoredTime = statusClip ? Math.max(0, now - actor.statusStartedAt)
+      let authoredTime = usingStatusClip ? Math.max(0, now - actor.statusStartedAt)
         : playback ? playbackElapsed * timeScale : now;
       const end = Math.max(1, core.lastKeyframeTime(clip.timeline));
-      if ((!playback && !statusClip) || (statusClip && clip.timeline?.playback?.loop === 'loop')) authoredTime %= end;
+      if ((!playback && !usingStatusClip) || (usingStatusClip && clip.timeline?.playback?.loop === 'loop')) authoredTime %= end;
       authoredTime = clamp(authoredTime, 0, end);
       const context = timelineContext(actor, playback);
       let data = core.evaluateTimeline(clip.timeline, authoredTime, context);
@@ -1110,7 +1122,7 @@
           groundPosition={x:(from.groundPosition?.x??groundPosition.x)+(groundPosition.x-(from.groundPosition?.x??groundPosition.x))*blend,
             y:(from.groundPosition?.y??groundPosition.y)+(groundPosition.y-(from.groundPosition?.y??groundPosition.y))*blend};
         }
-      } else if (!playback && !statusClip && actor.stanceBlendFrom) {
+      } else if (!playback && !usingStatusClip && actor.stanceBlendFrom) {
         const sb = actor.stanceBlendFrom;
         const blend = clamp((now - sb.startedAt) / Math.max(1, sb.durationMs || STANCE_RETURN_BLEND_MS), 0, 1);
         if (blend < 1) {

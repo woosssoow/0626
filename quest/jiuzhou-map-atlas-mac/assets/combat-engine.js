@@ -503,7 +503,14 @@
     merged.interrupt = Boolean(action.interrupt);
     merged.threatMultiplier = clamp(finite(action.threatMultiplier, 1), 0, 5);
     merged.segments = Array.isArray(action.segments) && action.segments.length
-      ? action.segments.slice(0, 8).map(seg => ({powerRatio: Math.max(0.05, finite(seg?.powerRatio, 1)), label: String(seg?.label || '')}))
+      ? action.segments.slice(0, 8).map(seg => {
+        const markerId = String(seg?.markerId || '');
+        return {
+          powerRatio: Math.max(0.05, finite(seg?.powerRatio, 1)),
+          label: String(seg?.label || ''),
+          ...(markerId ? {markerId} : {})
+        };
+      })
       : null;
     merged.statusApplications = Array.isArray(action.statusApplications)
       ? action.statusApplications.filter(a => a && a.buffId).map(a => ({
@@ -2201,7 +2208,10 @@
       const segments = basic
         ? this.resolveBasicSegments(descriptor.actor, descriptor.executionId)
         : (Array.isArray(descriptor.action.segments) && descriptor.action.segments.length
-          ? descriptor.action.segments.map(s => ({power: nonNegative(s?.powerRatio, 1), markerId: ''}))
+          ? descriptor.action.segments.map(s => ({
+            power: nonNegative(s?.powerRatio ?? s?.power, 1),
+            markerId: String(s?.markerId || '')
+          }))
           : [{power: 1, markerId: ''}]);
       const fallbackMs = typeof this.options.presentationPlanner === 'function' ? 600 : 0;
       const intervalMs = basic ? Math.max(1, Math.round(this.intervalFor(descriptor.actor) * 1000)) : null;
@@ -2310,7 +2320,12 @@
         ...descriptor,
         action: descriptor.source === 'basic_main'
           ? {...descriptor.action, power: descriptor.action.power * segment.power}
-          : (plan.segments.length > 1 ? {...descriptor.action, power: descriptor.action.power * segment.power} : descriptor.action),
+          : (plan.segments.length > 1 ? {
+            ...descriptor.action,
+            power: descriptor.action.power * segment.power,
+            fixedValue: descriptor.action.fixedValue * segment.power,
+            percentMax: descriptor.action.percentMax * segment.power
+          } : descriptor.action),
         segmentIndex: impact.segmentIndex,
         segmentCount: plan.segments.length,
         impactAtMs: current.elapsedMs,

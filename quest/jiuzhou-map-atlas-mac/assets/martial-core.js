@@ -411,10 +411,14 @@
     const segmentsRaw = Array.isArray(overrides.segments) && overrides.segments.length
       ? overrides.segments
       : [{ powerRatio: 1, label: '主段' }];
-    const segments = segmentsRaw.slice(0, 8).map((seg, i) => ({
-      powerRatio: Math.max(0.05, num(seg?.powerRatio, 1)),
-      label: str(seg?.label, `第${i + 1}段`)
-    }));
+    const segments = segmentsRaw.slice(0, 8).map((seg, i) => {
+      const markerId = str(seg?.markerId, '');
+      return {
+        powerRatio: Math.max(0.05, num(seg?.powerRatio, 1)),
+        label: str(seg?.label, segmentsRaw.length === 1 ? '主段' : `第${i + 1}段`),
+        ...(markerId ? { markerId } : {})
+      };
+    });
 
     const statusApps = Array.isArray(overrides.statusApplications)
       ? overrides.statusApplications.map(app => ({
@@ -1589,12 +1593,204 @@
   }
 
   // =========================================================================
+  // 4.5. Multi-Segment & Paperdoll Impact Sync Helpers
+  // =========================================================================
+  function round2(v) {
+    return Math.round(num(v, 0) * 100) / 100;
+  }
+
+  function extractClipImpactMarkers(clip, rawTimeline = null) {
+    if (!clip && !rawTimeline) return [];
+    const rawTl = rawTimeline || clip?.timeline || null;
+    const rawDuration = num(rawTl?.duration, 0);
+    const clipDurationMs = num(clip?.durationMs, rawDuration);
+    let source = [];
+    if (Array.isArray(clip?.markers)) {
+      source = clip.markers;
+    } else if (Array.isArray(rawTl?.markers)) {
+      const frames = Array.isArray(rawTl.frames) ? rawTl.frames : [];
+      const lastU = frames.length ? Math.max(...frames.map(f => num(f?.u, 0))) : 10000;
+      source = rawTl.markers.filter(m => m && m.kind === 'impact' && num(m.u, 0) <= lastU);
+    }
+    const basisMs = rawDuration > 0 ? rawDuration : clipDurationMs;
+    return source
+      .filter(m => m && typeof m === 'object')
+      .map((m, idx) => {
+        const u = num(m.u, 0);
+        const atMs = basisMs > 0 ? Math.round(basisMs * u / 10000) : 0;
+        const attackType = m.attackType || m.payload?.attackType || (m.payload?.point ? 'melee' : '');
+        const hitRegion = m.hitRegion || m.payload?.hitRegion || (attackType === 'melee' ? 'torso' : '');
+        return {
+          id: str(m.id, `marker_${idx + 1}`),
+          name: str(m.name, `攻击点 ${idx + 1}`),
+          u,
+          atMs,
+          attackType,
+          hitRegion
+        };
+      })
+      .sort((a, b) => a.u - b.u);
+  }
+
+  function buildEvenSegments(count, totalRatio = 1) {
+    const n = clamp(Math.round(num(count, 1)), 1, 8);
+    const total = round2(Math.max(0.05 * n, num(totalRatio, 1)));
+    if (n === 1) {
+      return [{ powerRatio: total, label: '主段' }];
+    }
+    const base = Math.max(0.05, Math.floor((total / n) * 100) / 100);
+    const result = [];
+    let acc = 0;
+    for (let i = 0; i < n; i += 1) {
+      const ratio = i === n - 1
+        ? Math.max(0.05, round2(total - acc))
+        : base;
+      acc = round2(acc + ratio);
+      result.push({
+        powerRatio: ratio,
+        label: `第${i + 1}段`
+      });
+    }
+    return result;
+  }
+
+  function resizeMoveSegments(currentSegments, targetCount, options = {}) {
+    const n = clamp(Math.round(num(targetCount, 1)), 1, 8);
+    const existing = Array.isArray(currentSegments) && currentSegments.length
+      ? currentSegments.map((seg, i) => ({
+        powerRatio: Math.max(0.05, num(seg?.powerRatio, 1)),
+        label: str(seg?.label, `第${i + 1}段`),
+        ...(str(seg?.markerId, '') ? { markerId: str(seg.markerId, '') } : {})
+      }))
+      : [{ powerRatio: 1, label: '主段' }];
+    const prevTotal = round2(existing.reduce((s, seg) => s + seg.powerRatio, 0)) || 1;
+    const clearMarkerIds = Boolean(options.clearMarkerIds);
+    const forceEven = Boolean(options.forceEven);
+
+    if (forceEven || existing.length === 1) {
+      const even = buildEvenSegments(n, prevTotal);
+      if (!clearMarkerIds) {
+        even.forEach((seg, i) => {
+          if (existing[i]?.markerId) seg.markerId = existing[i].markerId;
+        });
+      }
+      return even;
+    }
+    if (n === 1) {
+      return [{
+        powerRatio: prevTotal,
+        label: '主段',
+        ...(!clearMarkerIds && existing[0]?.markerId ? { markerId: existing[0].markerId } : {})
+      }];
+    }
+    // Check if existing ratios are essentially uniform; if so, keep them evenly split preserving total
+    const first = existing[0].powerRatio;
+    const isUniform = existing.every(seg => Math.abs(seg.powerRatio - first) <= 0.02);
+    if (isUniform) {
+      const even = buildEvenSegments(n, prevTotal);
+      return even.map((seg, i) => ({
+        powerRatio: seg.powerRatio,
+        label: existing[i]?.label && existing[i].label !== '主段' ? existing[i].label : seg.label,
+        ...(!clearMarkerIds && existing[i]?.markerId ? { markerId: existing[i].markerId } : {})
+      }));
+    }
+    const next = existing.slice(0, n).map((seg, i) => ({
+      powerRatio: seg.powerRatio,
+      label: seg.label && seg.label !== '主段' ? seg.label : `第${i + 1}段`,
+      ...(!clearMarkerIds && seg.markerId ? { markerId: seg.markerId } : {})
+    }));
+    const fallbackRatio = existing[existing.length - 1]?.powerRatio || round2(1 / n);
+    while (next.length < n) {
+      next.push({
+        powerRatio: Math.max(0.05, round2(fallbackRatio)),
+        label: `第${next.length + 1}段`
+      });
+    }
+    return next;
+  }
+
+  function inspectMoveSegmentClipSync(move, clip, rawTimeline = null) {
+    const segments = Array.isArray(move?.segments) && move.segments.length
+      ? move.segments
+      : [{ powerRatio: 1, label: '主段' }];
+    const segmentCount = segments.length;
+    const presMode = move?.presentation?.mode || 'svg';
+    const pbMode = move?.presentation?.paperdollBinding?.mode === 'combo' ? 'combo' : 'full';
+    if (presMode === 'svg' || pbMode !== 'full' || !clip) {
+      return {
+        hasClip: false,
+        clipId: '',
+        clipName: '',
+        segmentCount,
+        markerCount: 0,
+        markers: [],
+        status: 'no_clip',
+        message: ''
+      };
+    }
+    const markers = extractClipImpactMarkers(clip, rawTimeline);
+    const markerCount = markers.length;
+    const clipName = str(clip.name, clip.id || '未命名动作');
+    if (markerCount === 0) {
+      return {
+        hasClip: true,
+        clipId: str(clip.id, ''),
+        clipName,
+        segmentCount,
+        markerCount: 0,
+        markers,
+        status: 'no_markers',
+        message: `已绑定动作「${clipName}」暂未标记攻击点，战斗时将按时间轴均匀分布触发 ${segmentCount} 段结算。`
+      };
+    }
+    if (segmentCount < markerCount) {
+      const skipped = markerCount - segmentCount;
+      return {
+        hasClip: true,
+        clipId: str(clip.id, ''),
+        clipName,
+        segmentCount,
+        markerCount,
+        markers,
+        status: 'fewer_segments',
+        message: `动作「${clipName}」包含 ${markerCount} 个攻击点，但招式当前仅配置了 ${segmentCount} 段：后 ${skipped} 个攻击点在战斗中不会结算伤害，也不会触发受击动作。`
+      };
+    }
+    if (segmentCount > markerCount) {
+      const extra = segmentCount - markerCount;
+      return {
+        hasClip: true,
+        clipId: str(clip.id, ''),
+        clipName,
+        segmentCount,
+        markerCount,
+        markers,
+        status: 'more_segments',
+        message: `招式当前配置了 ${segmentCount} 段，但动作「${clipName}」仅包含 ${markerCount} 个攻击点：多出的 ${extra} 段将按时间轴均分位置兜底结算。`
+      };
+    }
+    const times = markers.map(m => `${m.atMs}ms`).join(' / ');
+    return {
+      hasClip: true,
+      clipId: str(clip.id, ''),
+      clipName,
+      segmentCount,
+      markerCount,
+      markers,
+      status: 'matched',
+      message: `已与动作「${clipName}」的 ${markerCount} 个攻击点对齐（${times}）`
+    };
+  }
+
+  // =========================================================================
   // 5. Validation & Health Check
   // =========================================================================
   function validateMartialSystem(martialSystem, buffSystem = null, paperdollLibrary = null) {
     const sys = normalizeMartialSystem(martialSystem);
     const buffIds = new Set((buffSystem?.buffs || []).map(b => b.id));
-    const clipIds = new Set((paperdollLibrary?.timelineActions || []).map(c => c.id));
+    const clipList = Array.isArray(paperdollLibrary?.timelineActions) ? paperdollLibrary.timelineActions : [];
+    const clipMap = new Map(clipList.map(c => [c.id, c]));
+    const clipIds = new Set(clipMap.keys());
     const issues = [];
 
     for (const ma of sys.martialArts) {
@@ -1639,6 +1835,11 @@
         if (clipIds.size && mv.presentation?.mode !== 'svg' && pd) {
           if (pd.mode === 'full' && pd.clipId && !clipIds.has(pd.clipId)) {
             issues.push({ level: 'warning', martialId: ma.id, message: `「${ma.name}·${mv.name}」绑定的纸娃娃时间轴不存在：${pd.clipId}` });
+          } else if (pd.mode === 'full' && pd.clipId && clipMap.has(pd.clipId)) {
+            const sync = inspectMoveSegmentClipSync(mv, clipMap.get(pd.clipId));
+            if (sync.status === 'fewer_segments' || sync.status === 'more_segments') {
+              issues.push({ level: 'warning', martialId: ma.id, message: `「${ma.name}·${mv.name}」${sync.message}` });
+            }
           }
         }
       }
@@ -1768,6 +1969,10 @@
     normalizeUnitMartialLoadout,
     hasExcitedMartialLoadout,
     deriveUnitMartialLoadout,
+    extractClipImpactMarkers,
+    buildEvenSegments,
+    resizeMoveSegments,
+    inspectMoveSegmentClipSync,
     validateMartialSystem,
     exportMartialTomlPreview,
     clone

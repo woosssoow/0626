@@ -523,7 +523,9 @@
     if (!pb || typeof pb !== 'object') return null;
     const mode = pb.mode === 'combo' ? 'composed' : 'full';
     const hasSingle = mode === 'full' && typeof pb.clipId === 'string' && pb.clipId.trim();
-    const comboList = Array.isArray(pb.comboClipIds) ? pb.comboClipIds.filter(Boolean) : [];
+    const comboList = Array.isArray(pb.strikeClipIds) && pb.strikeClipIds.length
+      ? pb.strikeClipIds.filter(Boolean)
+      : (Array.isArray(pb.comboClipIds) ? pb.comboClipIds.filter(Boolean) : []);
     const hasComposed = mode === 'composed' && (comboList.length > 0 || Boolean(pb.startupClipId) || Boolean(pb.recoveryClipId) || Boolean(pb.clipId));
     if (!hasSingle && !hasComposed) return null;
     const binding = {
@@ -532,13 +534,19 @@
       attackStartup: mode === 'composed' ? String(pb.startupClipId || '') : '',
       attackRecovery: mode === 'composed' ? String(pb.recoveryClipId || '') : ''
     };
+    const rawSegments = Array.isArray(action.segments) && action.segments.length
+      ? action.segments
+      : [{ powerRatio: 1, markerId: String(pb.impactMarkerId || '') }];
     const segments = mode === 'composed' && comboList.length
       ? comboList.map((clipId, idx) => ({
-          power: action.segments?.[idx]?.power ?? (1 / comboList.length),
+          power: rawSegments[idx]?.powerRatio ?? rawSegments[idx]?.power ?? (1 / comboList.length),
           clipId: String(clipId),
-          markerId: String(action.segments?.[idx]?.markerId || '')
+          markerId: String(rawSegments[idx]?.markerId || '')
         }))
-      : (Array.isArray(action.segments) && action.segments.length ? action.segments : [{ power: 1, markerId: String(pb.impactMarkerId || '') }]);
+      : rawSegments.map(seg => ({
+          power: seg?.powerRatio ?? seg?.power ?? 1,
+          markerId: String(seg?.markerId || '')
+        }));
     return { binding, segments, presentationMode: action.presentationMode || 'paperdoll' };
   }
 
@@ -643,7 +651,9 @@
         const action = event.source === 'skill' ? actor?.config.actions.find(item => item.id === event.actionId) : null;
         if (paperdollExecution) {
           presentCombatResult(event);
-          if (action?.presentationMode === 'paperdoll_plus_svg') queueMartialOutcome(event);
+          if (action?.presentationMode === 'paperdoll_plus_svg' && (event.segmentIndex ?? 0) === 0) {
+            queueMartialOutcome(event, {visualOnly: true});
+          }
         }
         else if (event.source === 'skill') queueMartialOutcome(event);
         else presentDamageEvent(event);
@@ -658,7 +668,9 @@
         const action = event.source === 'skill' ? actor?.config.actions.find(item => item.id === event.actionId) : null;
         if (paperdollExecution) {
           presentCombatResult(event);
-          if (action?.presentationMode === 'paperdoll_plus_svg') queueMartialOutcome(event);
+          if (action?.presentationMode === 'paperdoll_plus_svg' && (event.segmentIndex ?? 0) === 0) {
+            queueMartialOutcome(event, {visualOnly: true});
+          }
         }
         else if (event.source === 'skill') queueMartialOutcome(event);
         else presentCombatResult(event);
@@ -1985,12 +1997,24 @@
       .sort((left, right) => left.startedAt - right.startedAt);
   }
 
+  function resolveStatusAccentColor(def, polarity) {
+    const raw = typeof def?.color === 'string' ? def.color.trim() : '';
+    if (/^#[0-9a-fA-F]{3,8}$/.test(raw)) return raw;
+    if (polarity === 'debuff') return '#d54a48';
+    if (polarity === 'neutral') return '#c28b3c';
+    return '#2f86cf';
+  }
+
+  const MAX_CLIENT_FORMAL_SEALS = 5;
+
   function formalEngineStatusMarkup(unitId) {
     const unit = state.engine?.getUnit(unitId);
     const list = Array.isArray(unit?.runtime?.statuses) ? unit.runtime.statuses : [];
     if (!list.length) return '';
     const battleTime = state.engine?.time || 0;
-    return list.map(inst => {
+    const visible = list.slice(0, MAX_CLIENT_FORMAL_SEALS);
+    const hidden = list.slice(MAX_CLIENT_FORMAL_SEALS);
+    const sealsHtml = visible.map(inst => {
       const def = state.engine.resolveBuffDef?.(inst.buffId) || {};
       const polRaw = inst.polarity || def.polarity;
       const polarity = polRaw === 'debuff' ? 'debuff' : polRaw === 'neutral' ? 'neutral' : 'buff';
@@ -1998,13 +2022,24 @@
       const total = Math.max(0.1, Number(inst.duration) || Number(def.duration) || 1);
       const remaining = permanent ? total : Math.max(0, Number(inst.expiresAt) - battleTime);
       const ratio = permanent ? 1 : clamp(remaining / total, 0, 1);
-      const stackText = inst.stacks > 1 ? `×${inst.stacks}` : '';
-      const secText = permanent ? '常驻' : `${Math.max(1, Math.ceil(remaining))}秒`;
+      const stacks = Math.max(1, Math.round(Number(inst.stacks) || 1));
+      const stackText = stacks > 1 ? `×${stacks}` : '';
+      const secNum = Math.max(1, Math.ceil(remaining));
+      const secText = permanent ? '常驻' : `${secNum}秒`;
       const name = inst.name || def.name || inst.buffId;
+      const glyph = String(def.badgeText || name || '状').trim().slice(0, 1) || '状';
+      const accent = resolveStatusAccentColor(def, polarity);
       const key = inst.instanceId || inst.buffId;
       const title = `${name}${stackText} · 剩余${secText}${def.description ? ' · ' + def.description : ''}`;
-      return `<span class="combat-client-status ${polarity} is-formal" data-formal-status-key="${escapeHtml(key)}" data-unit-id="${escapeHtml(unitId)}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" style="--client-status-ratio:${ratio}"><i></i><span>${escapeHtml(name)}${stackText}</span></span>`;
+      return `<span class="combat-client-status ${polarity} is-formal is-seal${permanent ? ' is-permanent' : ''}" data-formal-status-key="${escapeHtml(key)}" data-unit-id="${escapeHtml(unitId)}" data-stacks="${stacks}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" style="--client-status-ratio:${ratio};--status-accent:${escapeHtml(accent)}"><i></i>${!permanent ? '<b class="combat-seal-edge" aria-hidden="true"></b>' : ''}<span class="combat-seal-ch">${escapeHtml(glyph)}</span>${stacks > 1 ? `<em class="combat-seal-st">${stacks}</em>` : ''}</span>`;
     }).join('');
+    if (!hidden.length) return sealsHtml;
+    const hiddenTitle = hidden.map(inst => {
+      const def = state.engine.resolveBuffDef?.(inst.buffId) || {};
+      const stacks = Math.max(1, Math.round(Number(inst.stacks) || 1));
+      return `${inst.name || def.name || inst.buffId}${stacks > 1 ? `×${stacks}` : ''}`;
+    }).join('、');
+    return `${sealsHtml}<span class="combat-seal-more" data-formal-overflow="${hidden.length}" title="其余状态：${escapeHtml(hiddenTitle)}">+${hidden.length}</span>`;
   }
 
   function clientTestStatusMarkup(unitId, now = presentationNow()) {
@@ -2166,14 +2201,25 @@
       const uid = unit.config.id;
       const area = root.querySelector(`[data-client-statuses="${CSS.escape(uid)}"]`);
       if (!area) continue;
-      const formalNodes = area.querySelectorAll('.combat-client-status[data-formal-status-key]');
+      const formalNodes = [...area.querySelectorAll('.combat-client-status[data-formal-status-key]')];
       const formalList = Array.isArray(unit.runtime?.statuses) ? unit.runtime.statuses : [];
-      if (formalNodes.length !== formalList.length) {
+      const visibleList = formalList.slice(0, MAX_CLIENT_FORMAL_SEALS);
+      const expectedOverflow = Math.max(0, formalList.length - MAX_CLIENT_FORMAL_SEALS);
+      const actualOverflow = Number(area.querySelector('[data-formal-overflow]')?.dataset.formalOverflow || 0);
+      const structureChanged = formalNodes.length !== visibleList.length
+        || actualOverflow !== expectedOverflow
+        || visibleList.some((inst, idx) => {
+          const node = formalNodes[idx];
+          const key = String(inst.instanceId || inst.buffId);
+          const stacks = String(Math.max(1, Math.round(Number(inst.stacks) || 1)));
+          return !node || node.dataset.formalStatusKey !== key || node.dataset.stacks !== stacks;
+        });
+      if (structureChanged) {
         renderClientTestStatusArea(uid, now);
         continue;
       }
-      formalNodes.forEach(node => {
-        const inst = formalList.find(s => (s.instanceId || s.buffId) === node.dataset.formalStatusKey);
+      formalNodes.forEach((node, idx) => {
+        const inst = visibleList[idx];
         if (!inst) return;
         const def = state.engine.resolveBuffDef?.(inst.buffId) || {};
         const permanent = !Number.isFinite(inst.expiresAt) || def.durationType === 'permanent';
@@ -2181,6 +2227,16 @@
         const remaining = permanent ? total : Math.max(0, Number(inst.expiresAt) - battleTime);
         const ratio = permanent ? 1 : clamp(remaining / total, 0, 1);
         node.style.setProperty('--client-status-ratio', ratio);
+        if (!permanent) {
+          const secNum = Math.max(1, Math.ceil(remaining));
+          const stacks = Math.max(1, Math.round(Number(inst.stacks) || 1));
+          const name = inst.name || def.name || inst.buffId;
+          const title = `${name}${stacks > 1 ? `×${stacks}` : ''} · 剩余${secNum}秒${def.description ? ' · ' + def.description : ''}`;
+          if (node.title !== title) {
+            node.title = title;
+            node.setAttribute('aria-label', title);
+          }
+        }
       });
     }
   }
@@ -2225,6 +2281,7 @@
       <span class="combat-meter hp" data-meter="hp" data-hp-ratio="${hpRatio}" role="progressbar" aria-label="气血" aria-valuemin="0" aria-valuemax="${maxHp}" aria-valuenow="${visibleHp}" style="--hp-current-ratio:${hpRatio};--hp-trail-ratio:${hpRatio};--hp-heal-ratio:${hpRatio}"><i class="combat-hp-trail"></i><i class="combat-hp-heal"></i><i class="combat-hp-current"></i><span class="combat-hp-value" data-card-hp>${round(visibleHp, 0)}/${round(maxHp, 0)}</span></span>
       <span class="combat-meter mp" data-meter="mp" style="--meter-ratio:${mpRatio}"><i></i></span>
       ${actionTimer(runtime.mainProgress)}
+      <span class="combat-client-statuses" data-client-statuses="${escapeHtml(config.id)}" aria-label="增益与减益">${clientTestStatusMarkup(config.id)}</span>
       </span>
     </button>`;
   }
@@ -3326,7 +3383,8 @@
     if (target && card) paintUnitCard(target, card);
   }
 
-  function queueMartialOutcome(event) {
+  function queueMartialOutcome(event, options = {}) {
+    const visualOnly = Boolean(options?.visualOnly);
     const actor = state.engine?.getUnit(event.actorId);
     const target = state.engine?.getUnit(event.targetId);
     const executionId = String(event.executionId || `${event.actorId}|${event.actionId}|${event.time}`);
@@ -3356,8 +3414,8 @@
       };
       state.pendingMartialExecutions.set(executionId, execution);
     }
-    stageMartialHp(event);
-    execution.outcomes.push({...event, requiresResult: true, sourceStyle: execution.sourceStyle});
+    if (!visualOnly) stageMartialHp(event);
+    execution.outcomes.push({...event, requiresResult: !visualOnly, sourceStyle: execution.sourceStyle});
     if (state.martialFlushQueued) return;
     state.martialFlushQueued = true;
     queueMicrotask(() => {
@@ -3367,7 +3425,7 @@
       pending.forEach(item => {
         item.outcomes.sort((a, b) => number(a.targetIndex) - number(b.targetIndex));
         if (state.martialRuntime) state.martialRuntime.dispatch(item);
-        else item.outcomes.forEach(presentCombatResult);
+        else item.outcomes.filter(o => o.requiresResult !== false).forEach(presentCombatResult);
       });
     });
   }

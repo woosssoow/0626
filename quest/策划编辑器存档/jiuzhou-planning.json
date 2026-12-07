@@ -897,8 +897,12 @@
                 "mpCostMode": "flat",
                 "segments": [
                   {
-                    "powerRatio": 1,
-                    "label": "主段"
+                    "powerRatio": 0.5,
+                    "label": "第1段"
+                  },
+                  {
+                    "powerRatio": 0.5,
+                    "label": "第2段"
                   }
                 ],
                 "distanceSource": "weapon",
@@ -75129,8 +75133,12 @@
             "internalRatio": 15,
             "segments": [
               {
-                "powerRatio": 1,
-                "label": "主段"
+                "powerRatio": 0.5,
+                "label": "第1段"
+              },
+              {
+                "powerRatio": 0.5,
+                "label": "第2段"
               }
             ],
             "targetType": "unit",
@@ -75266,8 +75274,8 @@
       "sectMultiplier": 1
     }
   },
-  "updatedAt": "2026-12-07T00:31:17.678Z",
-  "revision": 478,
+  "updatedAt": "2026-12-07T04:23:00.494Z",
+  "revision": 480,
   "aiMeta": {},
-  "exportedAt": "2026-12-07T00:31:18.379Z"
+  "exportedAt": "2026-12-07T04:23:01.196Z"
 }

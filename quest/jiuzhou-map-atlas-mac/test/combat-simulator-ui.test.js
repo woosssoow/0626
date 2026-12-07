@@ -621,12 +621,13 @@ test('三栏之间提供可拖动分隔线并保持战场尺寸同步', () => {
   assert.match(styles, /content:\s*'↔ 拖动'/);
 });
 
-test('PRO 单位头顶只显示姓名、气血、内力和行动条', () => {
+test('PRO 单位头顶显示姓名、气血、内力、行动条及手机端 Buff 状态栏', () => {
   const card = functionSource('unitCard');
   assert.match(card, /class="combat-meter hp"[\s\S]*class="combat-hp-value" data-card-hp/);
   assert.match(card, /combat-card-name" data-card-name>[\s\S]*combat-meter hp[\s\S]*combat-meter mp/);
   assert.match(card, /\$\{actionTimer\(runtime\.mainProgress\)\}/);
-  assert.doesNotMatch(card, /combat-card-state|combat-card-level|combat-client-statuses|combat-card-values|<span>气血<\/span>/);
+  assert.match(card, /class="combat-client-statuses" data-client-statuses=/);
+  assert.doesNotMatch(card, /combat-card-state|combat-card-level|combat-card-values|<span>气血<\/span>/);
   assert.match(styles, /\.combat-meter\.hp\s*\{\s*height:\s*13px;/);
   assert.match(styles, /\.combat-hp-value\s*\{[^}]*position:\s*absolute;[^}]*place-items:\s*center;[^}]*color:\s*#fff;/s);
   assert.match(styles, /\.combat-paperdoll-ready \.combat-hp-value\s*\{\s*display:\s*none;/);

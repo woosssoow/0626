@@ -97,6 +97,17 @@
     }
   }
 
+  function getPaperdollRawTimeline(clipId) {
+    if (!clipId) return null;
+    try {
+      const raw = window.__mudPaperdollLibrary?.pickerData?.()?.library?.timelineActions;
+      if (!Array.isArray(raw)) return null;
+      return raw.find(a => a && a.id === clipId)?.timeline || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function getSvgPresetOptions() {
     const lib = window.MudCombatEngine?.MARTIAL_LIBRARY || [];
     return [
@@ -241,15 +252,26 @@
     const moveKey = `${ma.id}:${mv.id}`;
     const isCollapsed = collapsedMoves.has(moveKey);
     const boundClip = pdClips.find(c => c.id === mv.presentation?.paperdollBinding?.clipId) || null;
+    const boundRawTl = boundClip ? getPaperdollRawTimeline(boundClip.id) : null;
+    const segSync = Core.inspectMoveSegmentClipSync(mv, boundClip, boundRawTl);
+    const segments = Array.isArray(mv.segments) && mv.segments.length
+      ? mv.segments
+      : [{ powerRatio: 1, label: '主段' }];
+    const segTotalRatio = Math.round(segments.reduce((s, seg) => s + Number(seg?.powerRatio || 0), 0) * 100) / 100;
+    const hasSegMismatch = segSync.status === 'fewer_segments' || segSync.status === 'more_segments';
+    const regionText = r => ({ head: '头部', torso: '躯干', lower: '下盘' }[r] || '躯干');
+    const typeText = t => t === 'ranged' ? '远程' : (t === 'melee' ? '近战' : '攻击点');
 
     return `
       <div class="ma-move-card ${isCollapsed ? 'collapsed' : ''}" data-move-card="${esc(moveKey)}">
         <div class="ma-move-head" data-toggle-move="${esc(moveKey)}">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap">
             <span class="ma-move-chevron">▾</span>
             <strong style="font-size:13px;color:#f8fafc">第 ${idx + 1} 式 · ${esc(mv.name)}</strong>
             <span class="ma-badge info">解锁 ${mv.unlockLevel}级</span>
             <span class="ma-badge ${mv.triggerMode === 'on_bar' ? 'ok' : 'warn'}">${mv.triggerMode === 'on_bar' ? (Core.BAR_RELATIONS.find(r => r.id === mv.barRelation)?.label || '随条') : '点击立即'}</span>
+            ${segments.length > 1 ? `<span class="ma-badge info">${segments.length}段</span>` : ''}
+            ${hasSegMismatch ? `<span class="ma-badge warn" title="${esc(segSync.message)}">⚠ 段数与动作不一致</span>` : ''}
             <span class="ma-hint">CD ${mv.cooldown}s · ${mv.mpCost}内 · ${mv.basePower}×</span>
           </div>
           <div style="display:flex;gap:6px" data-no-toggle="1">
@@ -534,13 +556,60 @@
                 <button type="button" class="mp-trigger ${boundClip ? '' : 'is-empty'}" data-pick-mv-pd="${idx}:clipId:full" title="打开纸娃娃 PRO 动作图鉴">
                   <span class="mp-trigger-main">
                     <span class="mp-trigger-label">${esc(boundClip ? boundClip.name : '自动按兵器类别匹配默认动作')}</span>
-                    ${boundClip ? `<span class="mp-trigger-sub">${(boundClip.weaponCategories || []).join('/') || '通用'} · ${boundClip.durationMs || 600}ms · ${(boundClip.markers || []).length}打击点</span>` : ''}
+                    ${boundClip ? `<span class="mp-trigger-sub">${(boundClip.weaponCategories || []).join('/') || '通用'} · ${boundClip.durationMs || 600}ms · ${segSync.markerCount}打击点</span>` : ''}
                   </span>
                   <span class="mp-trigger-arrow">▾</span>
                 </button>
               </div>
             `
           ) : ''}
+
+          <!-- 招式伤害/结算段数与攻击点对齐 -->
+          <div class="ma-seg-panel ${hasSegMismatch ? 'has-mismatch' : ''}">
+            <div class="ma-seg-head">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="ma-seg-title">招式结算段数（多段伤害 / 受击触发）</span>
+                <span class="ma-badge ${Math.abs(segTotalRatio - 1) > 0.02 ? 'warn' : 'info'}">占比合计 ${segTotalRatio.toFixed(2)}×</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <select class="ma-select ma-seg-count-select" data-mv-seg-count="${idx}" title="设置招式结算段数（1~8段）">
+                  ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${segments.length === n ? 'selected' : ''}>${n} 段${segSync.hasClip && segSync.markerCount === n ? ' (匹配动作)' : ''}</option>`).join('')}
+                </select>
+                <button type="button" class="ma-btn sm" data-even-mv-segs="${idx}" title="按当前段数将各段威力占比均分至合计 1.00">均分至 1.00</button>
+              </div>
+            </div>
+            ${segSync.hasClip ? `
+              <div class="ma-seg-alert ${hasSegMismatch ? 'is-warn' : (segSync.status === 'matched' ? 'is-ok' : 'is-info')}">
+                <span class="ma-seg-alert-text">${hasSegMismatch ? '⚠️ ' : (segSync.status === 'matched' ? '✓ ' : 'ℹ ')}${esc(segSync.message)}</span>
+                ${hasSegMismatch && segSync.markerCount > 0 ? `<button type="button" class="ma-btn sm primary" data-sync-mv-segs="${idx}:${segSync.markerCount}">一键对齐为 ${segSync.markerCount} 段</button>` : ''}
+              </div>
+            ` : ''}
+            ${(segments.length > 1 || segSync.markerCount > 0) ? `
+              <div class="ma-inline-cols-head ma-seg-grid ${segSync.markers.length ? 'with-marker' : ''}">
+                <span>段序</span><span>段名称</span><span>威力占比</span>${segSync.markers.length ? '<span>对应攻击点</span>' : ''}
+              </div>
+              <div class="ma-seg-list">
+                ${segments.map((seg, sIdx) => {
+                  const autoMarker = segSync.markers[sIdx] || null;
+                  const explicitMarkerId = seg.markerId || '';
+                  return `
+                    <div class="ma-seg-row ma-seg-grid ${segSync.markers.length ? 'with-marker' : ''}">
+                      <span class="ma-seg-idx">#${sIdx + 1}</span>
+                      <input type="text" class="ma-input" data-mv-idx="${idx}" data-seg-idx="${sIdx}" data-seg-key="label" value="${esc(seg.label || `第${sIdx + 1}段`)}" placeholder="第${sIdx + 1}段">
+                      <input type="number" step="0.05" min="0.05" max="10" class="ma-input" data-mv-idx="${idx}" data-seg-idx="${sIdx}" data-seg-key="powerRatio" value="${seg.powerRatio}">
+                      ${segSync.markers.length ? `
+                        <select class="ma-select" data-mv-idx="${idx}" data-seg-idx="${sIdx}" data-seg-key="markerId">
+                          <option value="" ${!explicitMarkerId ? 'selected' : ''}>按顺序自动（${autoMarker ? `${autoMarker.atMs}ms · ${typeText(autoMarker.attackType)}${autoMarker.attackType === 'melee' ? '/' + regionText(autoMarker.hitRegion) : ''}` : '无对应点·均分兜底'}）</option>
+                          ${segSync.markers.map((m, mIdx) => `<option value="${esc(m.id)}" ${explicitMarkerId === m.id ? 'selected' : ''}>点${mIdx + 1} · ${m.atMs}ms · ${typeText(m.attackType)}${m.attackType === 'melee' ? '/' + regionText(m.hitRegion) : ''}</option>`).join('')}
+                        </select>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+
           <div class="ma-field">
             <label>MUD 出招文本模板（支持 {actor} / {target}）</label>
             <input type="text" class="ma-input" data-mv-idx="${idx}" data-pres-key="combatText" value="${esc(mv.presentation?.combatText || '')}" placeholder="例如：{actor}长剑如虹，施展【${esc(mv.name)}】直取{target}！">
@@ -1811,6 +1880,27 @@
           allowEmpty: true,
           onSelect: id => {
             mv.presentation.paperdollBinding[fieldKey] = id || '';
+            if (fieldKey === 'clipId' && (role || 'full') === 'full' && id) {
+              const nextClip = getPaperdollActiveClips().find(c => c.id === id) || null;
+              const rawTl = getPaperdollRawTimeline(id);
+              const markers = Core.extractClipImpactMarkers(nextClip, rawTl);
+              const validIds = new Set(markers.map(m => m.id));
+              (mv.segments || []).forEach(seg => {
+                if (seg.markerId && !validIds.has(seg.markerId)) delete seg.markerId;
+              });
+              const curSegCount = Array.isArray(mv.segments) && mv.segments.length ? mv.segments.length : 1;
+              if (markers.length >= 2 && markers.length <= 8 && curSegCount !== markers.length) {
+                mv.segments = Core.resizeMoveSegments(mv.segments, markers.length, { forceEven: true, clearMarkerIds: true });
+                persist();
+                showToast(`已绑定「${nextClip?.name || id}」，并自动将招式段数开放为 ${markers.length} 段（可手动调整）`);
+                return;
+              }
+              if (markers.length === 1 && curSegCount > 1) {
+                persist();
+                showToast(`已绑定「${nextClip?.name || id}」（1 个攻击点），与当前 ${curSegCount} 段不一致，可点击一键对齐或手动调整`);
+                return;
+              }
+            }
             persist(); render();
           }
         });
@@ -1895,6 +1985,55 @@
         const cur = activeMartial(); if (!cur) return;
         const mv = cur.moves[Number(el.dataset.mvIdx)]; if (!mv) return;
         mv.presentation.paperdollBinding[el.dataset.pdKey] = el.value;
+        persist(); render();
+      });
+    });
+    root.querySelectorAll('[data-mv-seg-count]').forEach(el => {
+      el.addEventListener('change', () => {
+        const cur = activeMartial(); if (!cur) return;
+        const mv = cur.moves[Number(el.dataset.mvSegCount)]; if (!mv) return;
+        mv.segments = Core.resizeMoveSegments(mv.segments, Number(el.value));
+        persist(); render();
+      });
+    });
+    root.querySelectorAll('[data-even-mv-segs]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cur = activeMartial(); if (!cur) return;
+        const mv = cur.moves[Number(btn.dataset.evenMvSegs)]; if (!mv) return;
+        const existingMarkers = (mv.segments || []).map(s => s?.markerId || '');
+        mv.segments = Core.buildEvenSegments(mv.segments?.length || 1, 1).map((seg, i) => ({
+          ...seg,
+          ...(existingMarkers[i] ? { markerId: existingMarkers[i] } : {})
+        }));
+        persist(); render();
+      });
+    });
+    root.querySelectorAll('[data-sync-mv-segs]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cur = activeMartial(); if (!cur) return;
+        const [mIdxStr, countStr] = btn.dataset.syncMvSegs.split(':');
+        const mv = cur.moves[Number(mIdxStr)]; if (!mv) return;
+        const targetCount = Number(countStr) || 1;
+        mv.segments = Core.resizeMoveSegments(mv.segments, targetCount, { forceEven: true, clearMarkerIds: true });
+        persist();
+        showToast(`已将「${mv.name}」段数对齐为 ${targetCount} 段并均分威力占比`);
+      });
+    });
+    root.querySelectorAll('[data-seg-idx]').forEach(el => {
+      el.addEventListener('change', () => {
+        const cur = activeMartial(); if (!cur) return;
+        const mv = cur.moves[Number(el.dataset.mvIdx)];
+        const seg = mv?.segments?.[Number(el.dataset.segIdx)];
+        if (!seg) return;
+        const key = el.dataset.segKey;
+        if (key === 'powerRatio') {
+          seg.powerRatio = Math.max(0.05, Math.round((Number(el.value) || 0.05) * 100) / 100);
+        } else if (key === 'markerId') {
+          if (el.value) seg.markerId = el.value;
+          else delete seg.markerId;
+        } else {
+          seg[key] = el.value;
+        }
         persist(); render();
       });
     });

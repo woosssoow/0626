@@ -268,7 +268,7 @@
       instance.finished = true;
       if (presentFallback) {
         instance.execution.outcomes.forEach(outcome => {
-          if (!instance.presented.has(outcome.id) && !instance.execution.preview) {
+          if (!instance.presented.has(outcome.id) && !instance.execution.preview && outcome.requiresResult !== false) {
             instance.presented.add(outcome.id);
             adapter.presentResult(outcome);
           }
