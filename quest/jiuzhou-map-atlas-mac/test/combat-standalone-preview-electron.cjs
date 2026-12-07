@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
     const lib = Core.defaultLibrary();
     await storage.execute({requestId: 'seed-standalone', expectedRevision: 0, operations: [{type: 'library.replace', library: lib}]});
 
-    let pinned = false;
+    let pinned = true;
     let latestSnapshot = null;
     let latestSceneUi = null;
     let previewVisible = false;
@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
     const ensurePreviewWin = async () => {
       if (previewWin && !previewWin.isDestroyed()) return previewWin;
       previewWin = new BrowserWindow({
-        width: 414, height: 956, show: false, alwaysOnTop: pinned,
+        width: 414, height: 988, show: false, alwaysOnTop: pinned,
         webPreferences: {preload: path.join(__dirname, '../preload.js'), contextIsolation: true, nodeIntegration: false}
       });
       await previewWin.loadFile(path.join(__dirname, '../assets/combat-client-preview.html'));
@@ -144,7 +144,7 @@ app.whenReady().then(async () => {
       return {navOrder, tabOrder, scenePaneVisible, scenePanelDisplay, staticMode, runDisplay, stepDisplay, speedDisplay, quickDisplay, toggleTextAfterOpen, mainClientPreview};
     })()`);
 
-    assert.deepEqual(mainCheck.navOrder, ['map', 'formulas', 'items', 'combat', 'paperdoll2'], 'top nav swaps combat and formulas');
+    assert.deepEqual(mainCheck.navOrder, ['combat', 'paperdoll2', 'martial', 'buffs', 'items', 'formulas', 'map'], 'top nav includes all planner pages in expected order');
     assert.deepEqual(mainCheck.tabOrder, ['scene', 'stats', 'log', 'batch'], 'scene layers tab is placed first in right inspector');
     assert.equal(mainCheck.scenePaneVisible, true, 'main inspector mounts scene layers panel');
     assert.notEqual(mainCheck.scenePanelDisplay, 'none', 'scene layers panel is visible in main inspector');
@@ -166,25 +166,34 @@ app.whenReady().then(async () => {
       const pinBtn = root.querySelector('[data-action="toggle-preview-pin"]');
       const exitBtn = root.querySelector('[data-action="exit-client-preview"]');
       const pinVisible = Boolean(pinBtn && !pinBtn.hidden);
+      const initialPinPressed = pinBtn?.getAttribute('aria-pressed');
+      const initialPinText = pinBtn?.textContent.trim();
       const exitText = exitBtn?.textContent.trim();
       const unitCount = root.querySelectorAll('.combat-unit-card').length;
       const hasScenePanelInPreview = Boolean(root.querySelector('.combat-scene-panel'));
+      // Toggle off then back on to verify both states work
       pinBtn.click();
       await wait(120);
-      const pinPressed = pinBtn.getAttribute('aria-pressed');
+      const pinPressedAfterOff = pinBtn.getAttribute('aria-pressed');
+      pinBtn.click();
+      await wait(120);
+      const pinPressedAfterOn = pinBtn.getAttribute('aria-pressed');
       // Start battle inside standalone window, then hide and verify it pauses.
       root.querySelector('.combat-client-preview-tools [data-action="toggle-run"]').click();
       await wait(120);
       const runLabelBeforeHide = root.querySelector('.combat-client-preview-tools [data-action="toggle-run"]').textContent.trim();
-      return {active, pinVisible, exitText, unitCount, hasScenePanelInPreview, pinPressed, runLabelBeforeHide};
+      return {active, pinVisible, initialPinPressed, initialPinText, pinPressedAfterOff, pinPressedAfterOn, exitText, unitCount, hasScenePanelInPreview, runLabelBeforeHide};
     })()`);
 
     assert.equal(previewCheck.active, true, 'standalone window starts in client-preview-active');
     assert.equal(previewCheck.hasScenePanelInPreview, false, 'standalone preview window omits scene layer panel UI');
     assert.equal(previewCheck.pinVisible, true, 'pin button is visible in standalone window');
+    assert.equal(previewCheck.initialPinPressed, 'true', 'pin defaults to enabled');
+    assert.equal(previewCheck.initialPinText, '📌 已置顶', 'pin label defaults to 已置顶');
+    assert.equal(previewCheck.pinPressedAfterOff, 'false', 'pin button toggles off');
+    assert.equal(previewCheck.pinPressedAfterOn, 'true', 'pin button toggles back on');
     assert.equal(previewCheck.exitText, '隐藏窗口');
     assert.ok(previewCheck.unitCount >= 2, 'standalone window synced units from main window');
-    assert.equal(previewCheck.pinPressed, 'true', 'pin button toggled active');
     assert.equal(previewWin.isAlwaysOnTop(), true, 'Electron BrowserWindow alwaysOnTop enabled');
     assert.equal(previewCheck.runLabelBeforeHide, '暂停', 'battle runs independently inside standalone window');
 

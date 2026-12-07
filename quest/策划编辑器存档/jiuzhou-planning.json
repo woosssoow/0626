@@ -96,18 +96,18 @@
     },
     {
       "id": "dh_m05",
-      "title": "九门有别",
+      "title": "十门有别",
       "chapterId": "main_daohua_chapter_01",
       "chapter": "稻花风起",
       "act": "第二幕·先立根基",
-      "summary": "学习九门根基武学至一级。",
+      "summary": "学习十门根基武学至一级。",
       "routeRooms": [
         "daohua::liangongfang"
       ],
       "npcs": [
         "田师傅"
       ],
-      "changes": "基础奇门完成首次学习，但不参与本章套路主修六选一。",
+      "changes": "基础奇门完成首次学习，但不参与本章套路主修七选一。",
       "category": "主线",
       "repeat": "一次性"
     },
@@ -845,358 +845,139 @@
             },
             "actions": [
               {
-                "id": "action_ally_default_1_jinghong_sword",
-                "presetId": "jinghong_sword",
-                "presetRevision": 1,
-                "presentationId": "martial-jinghong-sword",
-                "martialArtId": "sim_liuyun_sword",
-                "martialArtName": "流云剑法",
+                "id": "ma_act_ma_demo_qingfeng_sword_move_demo_qingfeng_slash",
+                "presetId": "move_demo_qingfeng_slash",
+                "presetRevision": 0,
+                "presentationId": "martial-liuyun-pierce",
+                "martialArtId": "ma_demo_qingfeng_sword",
+                "martialArtName": "[示例] 青风剑法",
                 "martialType": "routine",
                 "rootType": "sword",
                 "roleTags": [
                   "攻击",
-                  "单体",
-                  "突进"
+                  "增益"
                 ],
                 "weaponUsage": "main",
-                "name": "惊鸿一剑",
+                "name": "清风拂柳",
                 "enabled": true,
-                "auto": false,
-                "priority": 20,
-                "kind": "damage",
-                "releaseType": "instant",
-                "castTime": 0,
-                "recovery": 0.35,
-                "cooldown": 5.5,
-                "mpCost": 16,
-                "power": 1.42,
-                "externalPower": 0,
-                "internalPower": 0,
-                "fixedValue": 0,
-                "percentMax": 0,
-                "externalRatio": 100,
-                "internalRatio": 0,
-                "minRange": 1,
-                "maxRange": 3,
-                "ignoreDistance": false,
-                "breakLayers": 0,
-                "area": "single",
-                "targetCount": 3,
-                "secondaryMultiplier": 0.7,
-                "canCrit": true,
-                "canParry": true,
-                "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_2_water_dividing_stance",
-                "presetId": "water_dividing_stance",
-                "presetRevision": 1,
-                "presentationId": "martial-water-dividing-stance",
-                "martialArtId": "sim_stillwater_sword",
-                "martialArtName": "止水剑诀",
-                "martialType": "routine",
-                "rootType": "sword",
-                "roleTags": [
-                  "攻击",
-                  "单体",
-                  "读条"
-                ],
-                "weaponUsage": "main",
-                "name": "断水式",
-                "enabled": true,
-                "auto": false,
-                "priority": 18,
-                "kind": "damage",
-                "releaseType": "cast",
-                "castTime": 0.55,
-                "recovery": 0.7,
-                "cooldown": 8.5,
-                "mpCost": 26,
-                "power": 1.78,
-                "externalPower": 0,
-                "internalPower": 0,
-                "fixedValue": 0,
-                "percentMax": 0,
-                "externalRatio": 65,
-                "internalRatio": 35,
-                "minRange": 1,
-                "maxRange": 3,
-                "ignoreDistance": false,
-                "breakLayers": 0,
-                "area": "single",
-                "targetCount": 3,
-                "secondaryMultiplier": 0.7,
-                "canCrit": true,
-                "canParry": true,
-                "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_3_cloud_piercing_sword",
-                "presetId": "cloud_piercing_sword",
-                "presetRevision": 1,
-                "presentationId": "martial-cloud-piercing-sword",
-                "martialArtId": "sim_liuyun_sword",
-                "martialArtName": "流云剑法",
-                "martialType": "routine",
-                "rootType": "sword",
-                "roleTags": [
-                  "攻击",
-                  "群体",
-                  "直列"
-                ],
-                "weaponUsage": "main",
-                "name": "穿云剑",
-                "enabled": true,
-                "auto": false,
-                "priority": 25,
-                "kind": "damage",
-                "releaseType": "instant",
-                "castTime": 0,
-                "recovery": 0.55,
-                "cooldown": 8,
-                "mpCost": 28,
-                "power": 1.12,
-                "externalPower": 0,
-                "internalPower": 0,
-                "fixedValue": 0,
-                "percentMax": 0,
-                "externalRatio": 100,
-                "internalRatio": 0,
-                "minRange": 1,
-                "maxRange": 4,
-                "ignoreDistance": false,
-                "breakLayers": 1,
-                "area": "column",
-                "targetCount": 3,
-                "secondaryMultiplier": 0.72,
-                "canCrit": true,
-                "canParry": true,
-                "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_4_gale_blade_sweep",
-                "presetId": "gale_blade_sweep",
-                "presetRevision": 1,
-                "presentationId": "martial-gale-blade-sweep",
-                "martialArtId": "sim_baisheng_blade",
-                "martialArtName": "百胜刀法",
-                "martialType": "routine",
-                "rootType": "blade",
-                "roleTags": [
-                  "攻击",
-                  "群体",
-                  "横排"
-                ],
-                "weaponUsage": "main",
-                "name": "狂风横斩",
-                "enabled": true,
-                "auto": false,
-                "priority": 24,
-                "kind": "damage",
-                "releaseType": "instant",
-                "castTime": 0,
-                "recovery": 0.7,
-                "cooldown": 8.5,
-                "mpCost": 30,
-                "power": 1.18,
-                "externalPower": 0,
-                "internalPower": 0,
-                "fixedValue": 0,
-                "percentMax": 0,
-                "externalRatio": 100,
-                "internalRatio": 0,
-                "minRange": 1,
-                "maxRange": 3,
-                "ignoreDistance": false,
-                "breakLayers": 0,
-                "area": "row",
-                "targetCount": 3,
-                "secondaryMultiplier": 0.72,
-                "canCrit": true,
-                "canParry": true,
-                "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_5_thunder_reverberation",
-                "presetId": "thunder_reverberation",
-                "presetRevision": 1,
-                "presentationId": "martial-thunder-reverberation",
-                "martialArtId": "sim_thunder_breath",
-                "martialArtName": "雷音内功",
-                "martialType": "internal",
-                "rootType": "internal",
-                "roleTags": [
-                  "攻击",
-                  "群体",
-                  "内功"
-                ],
-                "weaponUsage": "none",
-                "name": "雷音震",
-                "enabled": true,
-                "auto": false,
-                "priority": 30,
-                "kind": "damage",
-                "releaseType": "cast",
-                "castTime": 0.8,
-                "recovery": 0.85,
-                "cooldown": 14,
-                "mpCost": 52,
-                "power": 0.88,
-                "externalPower": 0,
-                "internalPower": 18,
-                "fixedValue": 0,
-                "percentMax": 0,
-                "externalRatio": 10,
-                "internalRatio": 90,
-                "minRange": 1,
-                "maxRange": 5,
-                "ignoreDistance": true,
-                "breakLayers": 0,
-                "area": "all",
-                "targetCount": 9,
-                "secondaryMultiplier": 0.82,
-                "canCrit": true,
-                "canParry": false,
-                "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_6_meteor_chasing_moon",
-                "presetId": "meteor_chasing_moon",
-                "presetRevision": 1,
-                "presentationId": "martial-meteor-chasing-moon",
-                "martialArtId": "sim_fleeting_step",
-                "martialArtName": "飞星步",
-                "martialType": "lightness",
-                "rootType": "lightness",
-                "roleTags": [
-                  "攻击",
-                  "单体",
-                  "轻功"
-                ],
-                "weaponUsage": "none",
-                "name": "流星赶月",
-                "enabled": true,
-                "auto": false,
-                "priority": 19,
+                "auto": true,
+                "priority": 10,
                 "kind": "damage",
                 "releaseType": "instant",
                 "castTime": 0,
                 "recovery": 0.4,
-                "cooldown": 8,
-                "mpCost": 28,
-                "power": 1.45,
+                "cooldown": 6,
+                "mpCost": 22,
+                "power": 1.5886,
                 "externalPower": 0,
                 "internalPower": 0,
                 "fixedValue": 0,
                 "percentMax": 0,
-                "externalRatio": 100,
-                "internalRatio": 0,
+                "externalRatio": 85,
+                "internalRatio": 15,
                 "minRange": 1,
-                "maxRange": 5,
-                "ignoreDistance": true,
+                "maxRange": 2,
+                "ignoreDistance": false,
                 "breakLayers": 0,
                 "area": "single",
-                "targetCount": 3,
+                "targetCount": 1,
                 "secondaryMultiplier": 0.7,
                 "canCrit": true,
                 "canParry": true,
                 "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_7_spring_wind_rain",
-                "presetId": "spring_wind_rain",
-                "presetRevision": 1,
-                "presentationId": "martial-spring-wind-rain",
-                "martialArtId": "sim_rain_healing",
-                "martialArtName": "沐雨心法",
-                "martialType": "special",
-                "rootType": "special",
-                "roleTags": [
-                  "治疗",
-                  "群体",
-                  "读条"
+                "targetPolicy": "",
+                "moveKey": "ma_demo_qingfeng_sword::move_demo_qingfeng_slash",
+                "martialLevel": 100,
+                "sectId": "qinglan",
+                "sectMultiplier": 1,
+                "triggerMode": "on_bar",
+                "barRelation": "replace_basic",
+                "immediateBarAction": "keep",
+                "useGcd": true,
+                "mpCostMode": "flat",
+                "segments": [
+                  {
+                    "powerRatio": 1,
+                    "label": "主段"
+                  }
                 ],
-                "weaponUsage": "none",
-                "name": "春风化雨",
-                "enabled": true,
-                "auto": false,
-                "priority": 7,
-                "kind": "heal",
-                "releaseType": "cast",
-                "castTime": 0.75,
-                "recovery": 0.7,
-                "cooldown": 13,
-                "mpCost": 50,
-                "power": 0.58,
-                "externalPower": 0,
-                "internalPower": 0,
-                "fixedValue": 14,
-                "percentMax": 0,
-                "externalRatio": 0,
-                "internalRatio": 100,
-                "minRange": 1,
-                "maxRange": 5,
-                "ignoreDistance": true,
-                "breakLayers": 0,
-                "area": "all",
-                "targetCount": 9,
-                "secondaryMultiplier": 0.88,
-                "canCrit": false,
-                "canParry": false,
-                "rescue": false,
-                "targetPolicy": ""
-              },
-              {
-                "id": "action_ally_default_8_golden_bell_guard",
-                "presetId": "golden_bell_guard",
-                "presetRevision": 1,
-                "presentationId": "martial-golden-bell-guard",
-                "martialArtId": "sim_golden_bell",
-                "martialArtName": "金钟功",
-                "martialType": "internal",
-                "rootType": "internal",
-                "roleTags": [
-                  "护体",
-                  "单体",
-                  "重盾"
+                "distanceSource": "weapon",
+                "faction": "enemy",
+                "ignoreProtection": false,
+                "pierceShield": false,
+                "interrupt": false,
+                "threatMultiplier": 1,
+                "statusApplications": [
+                  {
+                    "buffId": "status_blade_intent",
+                    "target": "self",
+                    "chance": 1,
+                    "stacks": 1,
+                    "durationOverride": 0,
+                    "requireHit": true
+                  }
                 ],
-                "weaponUsage": "none",
-                "name": "金钟护体",
-                "enabled": true,
-                "auto": false,
-                "priority": 7,
-                "kind": "shield",
-                "releaseType": "cast",
-                "castTime": 0.45,
-                "recovery": 0.5,
-                "cooldown": 11,
-                "mpCost": 38,
-                "power": 1.12,
-                "externalPower": 0,
-                "internalPower": 0,
-                "fixedValue": 42,
-                "percentMax": 0,
-                "externalRatio": 0,
-                "internalRatio": 100,
-                "minRange": 1,
-                "maxRange": 5,
-                "ignoreDistance": true,
-                "breakLayers": 0,
-                "area": "single",
-                "targetCount": 3,
-                "secondaryMultiplier": 0.7,
-                "canCrit": false,
-                "canParry": false,
-                "rescue": false,
-                "targetPolicy": ""
+                "markSynergy": {
+                  "enabled": false,
+                  "checkTarget": "self",
+                  "buffId": "",
+                  "consumeStacks": 0,
+                  "bonusPowerPerStack": 0.15,
+                  "bonusFixedPerStack": 0,
+                  "guaranteeCrit": false,
+                  "extraBuffId": ""
+                },
+                "dispel": {
+                  "enabled": false,
+                  "target": "target",
+                  "categories": [
+                    "poison",
+                    "normal_debuff"
+                  ],
+                  "maxCount": 1,
+                  "strength": 1
+                },
+                "presentationMode": "paperdoll_plus_svg",
+                "paperdollBinding": {
+                  "mode": "full",
+                  "clipId": "timeline_6a7b64caac6e4534b6f99133984e1843",
+                  "startupClipId": "",
+                  "strikeClipIds": [],
+                  "recoveryClipId": ""
+                },
+                "combatText": "{actor}剑锋轻颤，使出一式【清风拂柳】直取{target}！"
               }
-            ]
+            ],
+            "sectId": "none",
+            "martialDriven": true,
+            "martialBuildId": "",
+            "martialLoadout": {
+              "exiled": false,
+              "slots": {
+                "routine": {
+                  "martialArtId": "ma_demo_qingfeng_sword",
+                  "level": 100
+                },
+                "internal": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "lightness": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "special": {
+                  "martialArtId": "",
+                  "level": 100
+                }
+              },
+              "moveOverrides": {
+                "ma_demo_qingfeng_sword::move_demo_qingfeng_slash": {
+                  "enabled": true
+                }
+              }
+            },
+            "passiveAuraBuffs": []
           },
           {
             "id": "enemy_fee81cf4",
@@ -1399,7 +1180,33 @@
               "dead": "",
               "controlled": ""
             },
-            "actions": []
+            "actions": [],
+            "sectId": "none",
+            "martialDriven": false,
+            "martialBuildId": "",
+            "martialLoadout": {
+              "exiled": false,
+              "slots": {
+                "routine": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "internal": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "lightness": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "special": {
+                  "martialArtId": "",
+                  "level": 100
+                }
+              },
+              "moveOverrides": {}
+            },
+            "passiveAuraBuffs": []
           },
           {
             "id": "enemy_1ecb143d",
@@ -1510,8 +1317,8 @@
               "weaponType": "spear",
               "name": "彼岸枪",
               "interval": 3,
-              "range": 1,
-              "breakLayers": 0,
+              "range": 2,
+              "breakLayers": 1,
               "power": 1,
               "externalPower": 0,
               "internalPower": 0,
@@ -1526,12 +1333,16 @@
               "weaponCategory": "枪",
               "handType": "双手",
               "attackSegments": {
-                "mode": "fixed",
+                "mode": "weighted",
                 "fixedCount": 1,
                 "weights": [
                   {
-                    "count": 1,
+                    "count": 2,
                     "weight": 100
+                  },
+                  {
+                    "count": 3,
+                    "weight": 30
                   }
                 ]
               }
@@ -1584,7 +1395,33 @@
               "dead": "timeline_pole_spear_dead",
               "controlled": "timeline_pole_spear_controlled"
             },
-            "actions": []
+            "actions": [],
+            "sectId": "none",
+            "martialDriven": false,
+            "martialBuildId": "",
+            "martialLoadout": {
+              "exiled": false,
+              "slots": {
+                "routine": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "internal": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "lightness": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "special": {
+                  "martialArtId": "",
+                  "level": 100
+                }
+              },
+              "moveOverrides": {}
+            },
+            "passiveAuraBuffs": []
           },
           {
             "id": "ally_4ef2b901",
@@ -1711,12 +1548,16 @@
               "weaponCategory": "棍",
               "handType": "双手",
               "attackSegments": {
-                "mode": "fixed",
+                "mode": "weighted",
                 "fixedCount": 1,
                 "weights": [
                   {
-                    "count": 1,
+                    "count": 2,
                     "weight": 100
+                  },
+                  {
+                    "count": 3,
+                    "weight": 30
                   }
                 ]
               }
@@ -1769,7 +1610,33 @@
               "dead": "timeline_pole_staff_dead",
               "controlled": "timeline_pole_staff_controlled"
             },
-            "actions": []
+            "actions": [],
+            "sectId": "none",
+            "martialDriven": false,
+            "martialBuildId": "",
+            "martialLoadout": {
+              "exiled": false,
+              "slots": {
+                "routine": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "internal": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "lightness": {
+                  "martialArtId": "",
+                  "level": 100
+                },
+                "special": {
+                  "martialArtId": "",
+                  "level": 100
+                }
+              },
+              "moveOverrides": {}
+            },
+            "passiveAuraBuffs": []
           }
         ]
       }
@@ -2107,7 +1974,8 @@
                 "weight": 30
               }
             ]
-          }
+          },
+          "breakLayers": 1
         },
         "statPercents": {},
         "nativeStats": {},
@@ -4155,9 +4023,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -4226,9 +4094,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -4581,9 +4449,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -7544,9 +7412,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -7686,9 +7554,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -7757,9 +7625,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -7899,9 +7767,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -7970,9 +7838,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -8041,9 +7909,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -10791,9 +10659,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -10862,9 +10730,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -10933,9 +10801,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -11004,9 +10872,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -11217,9 +11085,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -11288,9 +11156,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -11359,9 +11227,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14166,9 +14034,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14237,9 +14105,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14308,9 +14176,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14379,9 +14247,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14592,9 +14460,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14663,9 +14531,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14734,9 +14602,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -14805,9 +14673,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -17555,9 +17423,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -17626,9 +17494,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -17697,9 +17565,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -17768,9 +17636,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -17981,9 +17849,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -18052,9 +17920,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -18123,9 +17991,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -20930,9 +20798,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21001,9 +20869,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21072,9 +20940,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21143,9 +21011,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21356,9 +21224,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21427,9 +21295,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21498,9 +21366,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -21569,9 +21437,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24319,9 +24187,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24390,9 +24258,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24461,9 +24329,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24532,9 +24400,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24745,9 +24613,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24816,9 +24684,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -24887,9 +24755,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -27694,9 +27562,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -27765,9 +27633,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -27836,9 +27704,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -27907,9 +27775,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -28120,9 +27988,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -28191,9 +28059,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -28262,9 +28130,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -28333,9 +28201,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31083,9 +30951,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31154,9 +31022,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31225,9 +31093,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31296,9 +31164,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31509,9 +31377,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31580,9 +31448,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -31651,9 +31519,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -34458,9 +34326,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -34529,9 +34397,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -34600,9 +34468,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -34671,9 +34539,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -34884,9 +34752,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -34955,9 +34823,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -35026,9 +34894,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -35097,9 +34965,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -37847,9 +37715,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -37918,9 +37786,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -37989,9 +37857,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -38060,9 +37928,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -38131,9 +37999,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -38202,9 +38070,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -38273,9 +38141,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -38344,9 +38212,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -38415,9 +38283,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41222,9 +41090,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41293,9 +41161,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41364,9 +41232,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41435,9 +41303,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41506,9 +41374,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41577,9 +41445,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41648,9 +41516,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41719,9 +41587,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41790,9 +41658,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -41861,9 +41729,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -44611,9 +44479,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -44682,9 +44550,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -44753,9 +44621,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -44824,9 +44692,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -44895,9 +44763,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -44966,9 +44834,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -45037,9 +44905,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -45108,9 +44976,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -45179,9 +45047,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -47986,9 +47854,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48057,9 +47925,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48128,9 +47996,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48199,9 +48067,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48270,9 +48138,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48341,9 +48209,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48412,9 +48280,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48483,9 +48351,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48554,9 +48422,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -48625,9 +48493,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51375,9 +51243,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51446,9 +51314,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51517,9 +51385,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51588,9 +51456,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51659,9 +51527,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51730,9 +51598,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51801,9 +51669,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51872,9 +51740,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -51943,9 +51811,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -54750,9 +54618,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -54821,9 +54689,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -54892,9 +54760,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -54963,9 +54831,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -55034,9 +54902,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -55105,9 +54973,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -55176,9 +55044,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -55247,9 +55115,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -55318,9 +55186,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -55389,9 +55257,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58139,9 +58007,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58210,9 +58078,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58281,9 +58149,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58352,9 +58220,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58423,9 +58291,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58494,9 +58362,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58565,9 +58433,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58636,9 +58504,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -58707,9 +58575,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61514,9 +61382,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61585,9 +61453,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61656,9 +61524,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61727,9 +61595,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61798,9 +61666,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61869,9 +61737,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -61940,9 +61808,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -62011,9 +61879,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -62082,9 +61950,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -62153,9 +62021,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -64903,9 +64771,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -64974,9 +64842,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65045,9 +64913,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65116,9 +64984,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65187,9 +65055,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65258,9 +65126,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65329,9 +65197,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65400,9 +65268,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -65471,9 +65339,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68278,9 +68146,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68349,9 +68217,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68420,9 +68288,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68491,9 +68359,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68562,9 +68430,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68633,9 +68501,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68704,9 +68572,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68775,9 +68643,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68846,9 +68714,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -68917,9 +68785,9 @@
         "combatProfile": {
           "weaponType": "枪",
           "interval": 3,
-          "range": 1,
+          "range": 2,
           "attackRange": 1,
-          "breakLayers": 0,
+          "breakLayers": 1,
           "area": "single",
           "targetCount": 1,
           "secondaryMultiplier": 0.7,
@@ -74605,8 +74473,801 @@
       ]
     }
   },
-  "updatedAt": "2026-12-05T16:54:20.507Z",
-  "revision": 455,
+  "buffSystem": {
+    "schemaVersion": 1,
+    "buffs": [
+      {
+        "id": "status_stun",
+        "name": "眩晕",
+        "group": "common",
+        "description": "头晕目眩，清零行动条并无法施展普攻、招式与主动行为。",
+        "polarity": "debuff",
+        "tags": [
+          "control"
+        ],
+        "durationType": "timed",
+        "duration": 5,
+        "maxDuration": 0,
+        "periodic": false,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "global_unique",
+        "mutexGroup": "",
+        "maxStacks": 1,
+        "stacksPerApply": 1,
+        "reapplyRule": "extend",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "control",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 95,
+        "iconId": "",
+        "badgeText": "晕",
+        "color": "#f59e0b",
+        "applyText": "{target}身形一滞，陷入【眩晕】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "control",
+            "controlKind": "stun",
+            "controlGroup": "stun"
+          }
+        ]
+      },
+      {
+        "id": "status_silence",
+        "name": "封招",
+        "group": "common",
+        "description": "经脉受阻，允许普通攻击但禁止施放招式与强化普攻。",
+        "polarity": "debuff",
+        "tags": [
+          "control"
+        ],
+        "durationType": "timed",
+        "duration": 3,
+        "maxDuration": 0,
+        "periodic": false,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "global_unique",
+        "mutexGroup": "",
+        "maxStacks": 1,
+        "stacksPerApply": 1,
+        "reapplyRule": "extend",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "control",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 90,
+        "iconId": "",
+        "badgeText": "封",
+        "color": "#a855f7",
+        "applyText": "{target}气机受阻，陷入【封招】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "control",
+            "controlKind": "silence",
+            "controlGroup": "silence"
+          }
+        ]
+      },
+      {
+        "id": "status_disarm",
+        "name": "缴械",
+        "group": "common",
+        "description": "兵器脱手，强制回落空手拳脚与基础拳脚，禁用需要兵器的套路招式。",
+        "polarity": "debuff",
+        "tags": [
+          "control"
+        ],
+        "durationType": "timed",
+        "duration": 4,
+        "maxDuration": 0,
+        "periodic": false,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "global_unique",
+        "mutexGroup": "",
+        "maxStacks": 1,
+        "stacksPerApply": 1,
+        "reapplyRule": "extend",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "control",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 88,
+        "iconId": "",
+        "badgeText": "械",
+        "color": "#fb923c",
+        "applyText": "{target}兵刃受制，陷入【缴械】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "control",
+            "controlKind": "disarm",
+            "controlGroup": "disarm"
+          }
+        ]
+      },
+      {
+        "id": "status_poison",
+        "name": "剧毒",
+        "group": "common",
+        "description": "每 3 秒受到持续毒伤，最多叠加 5 层，可被解毒类招式驱散。",
+        "polarity": "debuff",
+        "tags": [
+          "poison",
+          "dot"
+        ],
+        "durationType": "timed",
+        "duration": 12,
+        "maxDuration": 0,
+        "periodic": true,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "per_source",
+        "mutexGroup": "",
+        "maxStacks": 5,
+        "stacksPerApply": 1,
+        "reapplyRule": "stack_refresh",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "poison",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 75,
+        "iconId": "",
+        "badgeText": "毒",
+        "color": "#84cc16",
+        "applyText": "{target}身中【剧毒】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "dot",
+            "damageType": "poison",
+            "baseValue": 24,
+            "attackRatio": 0.25,
+            "attackSource": "internal",
+            "perLevel": 0.2,
+            "canCrit": true,
+            "ignoreProtection": false,
+            "pierceShield": false,
+            "scaleWithStacks": true
+          }
+        ]
+      },
+      {
+        "id": "status_bleed",
+        "name": "流血",
+        "group": "common",
+        "description": "外伤难止，每 3 秒流血掉血，最多叠加 3 层。",
+        "polarity": "debuff",
+        "tags": [
+          "bleed",
+          "dot"
+        ],
+        "durationType": "timed",
+        "duration": 9,
+        "maxDuration": 0,
+        "periodic": true,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "per_source",
+        "mutexGroup": "",
+        "maxStacks": 3,
+        "stacksPerApply": 1,
+        "reapplyRule": "stack_refresh",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "bleed",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 72,
+        "iconId": "",
+        "badgeText": "血",
+        "color": "#ef4444",
+        "applyText": "{target}创口崩裂，持续【流血】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "dot",
+            "damageType": "bleed",
+            "baseValue": 22,
+            "attackRatio": 0.28,
+            "attackSource": "external",
+            "perLevel": 0.18,
+            "canCrit": true,
+            "ignoreProtection": false,
+            "pierceShield": false,
+            "scaleWithStacks": true
+          }
+        ]
+      },
+      {
+        "id": "status_rejuv",
+        "name": "回春",
+        "group": "common",
+        "description": "生机绵长，每 3 秒持续恢复气血，最多叠加 3 层。",
+        "polarity": "buff",
+        "tags": [
+          "hot"
+        ],
+        "durationType": "timed",
+        "duration": 12,
+        "maxDuration": 0,
+        "periodic": true,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "per_source",
+        "mutexGroup": "",
+        "maxStacks": 3,
+        "stacksPerApply": 1,
+        "reapplyRule": "stack_refresh",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "normal_buff",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 65,
+        "iconId": "",
+        "badgeText": "春",
+        "color": "#34d399",
+        "applyText": "{target}沐浴【回春】生机！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "hot",
+            "resource": "hp",
+            "baseValue": 35,
+            "attackRatio": 0.28,
+            "perLevel": 0.25,
+            "percentMax": 0.02,
+            "canCrit": false,
+            "scaleWithStacks": true
+          }
+        ]
+      },
+      {
+        "id": "status_guard_shield",
+        "name": "护体真气",
+        "group": "common",
+        "description": "凝聚真气护盾吸收伤害，并附带 10% 承伤减免。",
+        "polarity": "buff",
+        "tags": [
+          "shield",
+          "damage_reduction"
+        ],
+        "durationType": "timed",
+        "duration": 10,
+        "maxDuration": 0,
+        "periodic": false,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "independent",
+        "mutexGroup": "",
+        "maxStacks": 1,
+        "stacksPerApply": 1,
+        "reapplyRule": "replace",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "dispellable",
+        "dispelCategory": "normal_buff",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 80,
+        "iconId": "",
+        "badgeText": "盾",
+        "color": "#38bdf8",
+        "applyText": "{target}周身泛起【护体真气】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "shield",
+            "baseValue": 120,
+            "attackRatio": 0.6,
+            "percentMaxHp": 0.12,
+            "perLevel": 0.5,
+            "priority": 10,
+            "absorbTypes": "all",
+            "shieldReapply": "independent"
+          },
+          {
+            "type": "damage_mod",
+            "mode": "incoming_damage",
+            "value": -0.1,
+            "scaleWithStacks": false
+          }
+        ]
+      },
+      {
+        "id": "status_blade_intent",
+        "name": "刀意",
+        "group": "common",
+        "description": "战意渐炽，每层提升 4% 外功攻击，最多 5 层，可供高阶招式消耗爆发。",
+        "polarity": "buff",
+        "tags": [
+          "mark",
+          "attr_mod"
+        ],
+        "durationType": "timed",
+        "duration": 15,
+        "maxDuration": 0,
+        "periodic": false,
+        "tickInterval": 3,
+        "firstTickMode": "wait",
+        "endCondition": "",
+        "instanceScope": "per_source",
+        "mutexGroup": "",
+        "maxStacks": 5,
+        "stacksPerApply": 1,
+        "reapplyRule": "stack_refresh",
+        "resetTickOnRefresh": false,
+        "strength": 1,
+        "dispelRule": "undispellable",
+        "dispelCategory": "normal_buff",
+        "dispelDifficulty": 0,
+        "dispelUnit": "instance",
+        "dispelPriority": 0,
+        "visible": true,
+        "mergeSameName": true,
+        "displayPriority": 70,
+        "iconId": "",
+        "badgeText": "意",
+        "color": "#fbbf24",
+        "applyText": "{target}蓄起一层【刀意】！",
+        "expireText": "",
+        "dispelText": "",
+        "effects": [
+          {
+            "type": "attr_mod",
+            "target": "externalAttack",
+            "mode": "percent",
+            "value": 0.04,
+            "scaleWithStacks": true
+          },
+          {
+            "type": "mark",
+            "markKey": "blade_intent",
+            "note": "供消耗印记类招式读取与增伤"
+          }
+        ]
+      }
+    ],
+    "activeBuffId": "status_stun"
+  },
+  "martialSystem": {
+    "schemaVersion": 1,
+    "foundations": [
+      {
+        "id": "root_fist",
+        "name": "基础拳脚",
+        "category": "routine",
+        "engineKey": "fist",
+        "weaponCategories": [
+          "拳套"
+        ],
+        "allowsUnarmed": true,
+        "desc": "拳、掌、指、爪、腿等拳脚套路与空手格斗的修炼根基。",
+        "coeffs": {
+          "wai": 60,
+          "nei": 18,
+          "hit": 20,
+          "crit": 12,
+          "parry": 16
+        }
+      },
+      {
+        "id": "root_sword",
+        "name": "基础剑法",
+        "category": "routine",
+        "engineKey": "sword",
+        "weaponCategories": [
+          "剑"
+        ],
+        "allowsUnarmed": false,
+        "desc": "一切剑类套路的修炼根基。",
+        "coeffs": {
+          "wai": 62,
+          "nei": 22,
+          "hit": 24,
+          "crit": 15,
+          "parry": 16
+        }
+      },
+      {
+        "id": "root_blade",
+        "name": "基础刀法",
+        "category": "routine",
+        "engineKey": "blade",
+        "weaponCategories": [
+          "刀"
+        ],
+        "allowsUnarmed": false,
+        "desc": "一切刀类套路的修炼根基。",
+        "coeffs": {
+          "wai": 68,
+          "nei": 14,
+          "hit": 18,
+          "crit": 18,
+          "parry": 14
+        }
+      },
+      {
+        "id": "root_staff",
+        "name": "基础棍法",
+        "category": "routine",
+        "engineKey": "staff",
+        "weaponCategories": [
+          "棍"
+        ],
+        "allowsUnarmed": false,
+        "desc": "棍类套路（含杖类形态）的修炼根基。",
+        "coeffs": {
+          "wai": 62,
+          "nei": 16,
+          "hit": 20,
+          "crit": 10,
+          "parry": 22
+        }
+      },
+      {
+        "id": "root_spear",
+        "name": "基础枪法",
+        "category": "routine",
+        "engineKey": "spear",
+        "weaponCategories": [
+          "枪"
+        ],
+        "allowsUnarmed": false,
+        "desc": "枪类套路（距 2 破 1 突刺体系）的修炼根基。",
+        "coeffs": {
+          "wai": 65,
+          "nei": 16,
+          "hit": 22,
+          "crit": 14,
+          "parry": 16
+        }
+      },
+      {
+        "id": "root_whip",
+        "name": "基础鞭法",
+        "category": "routine",
+        "engineKey": "whip",
+        "weaponCategories": [
+          "鞭"
+        ],
+        "allowsUnarmed": false,
+        "desc": "鞭类套路（含索类形态）的修炼根基。",
+        "coeffs": {
+          "wai": 46,
+          "nei": 42,
+          "hit": 22,
+          "crit": 12,
+          "parry": 16
+        }
+      },
+      {
+        "id": "root_dart",
+        "name": "基础暗器",
+        "category": "routine",
+        "engineKey": "dart",
+        "weaponCategories": [
+          "暗器"
+        ],
+        "allowsUnarmed": false,
+        "desc": "飞镖、袖箭及其他暗器套路的修炼根基。",
+        "coeffs": {
+          "wai": 54,
+          "nei": 34,
+          "hit": 26,
+          "crit": 18,
+          "parry": 10
+        }
+      },
+      {
+        "id": "root_internal",
+        "name": "基础内功",
+        "category": "internal",
+        "engineKey": "internal",
+        "weaponCategories": [],
+        "allowsUnarmed": false,
+        "desc": "吐纳调息与全部普通内功的修炼根基。",
+        "coeffs": {
+          "wai_def": 45,
+          "nei_def": 45,
+          "qi": 140,
+          "neili": 90,
+          "non_crit": 22
+        }
+      },
+      {
+        "id": "root_lightness",
+        "name": "基础轻功",
+        "category": "lightness",
+        "engineKey": "lightness",
+        "weaponCategories": [],
+        "allowsUnarmed": false,
+        "desc": "提纵闪转与全部普通轻功的修炼根基。",
+        "coeffs": {
+          "dodge": 38,
+          "hit": 24,
+          "crit": 14,
+          "parry": 20
+        }
+      },
+      {
+        "id": "root_special",
+        "name": "基础奇门",
+        "category": "special",
+        "engineKey": "special",
+        "weaponCategories": [],
+        "allowsUnarmed": false,
+        "desc": "护体、医术、毒术、音律、符箓等全部奇门武学的修炼根基（无空位公式回落）。",
+        "coeffs": {}
+      }
+    ],
+    "martialArts": [
+      {
+        "id": "ma_demo_qingfeng_sword",
+        "name": "[示例] 青风剑法",
+        "description": "用于演示武学配置、招式成长、状态挂接与纸娃娃动作绑定的示例入门剑法（可随时修改或删除）。",
+        "iconId": "",
+        "sectId": "qinglan",
+        "tier": "entry",
+        "category": "routine",
+        "rootId": "root_sword",
+        "roleTags": [
+          "攻击",
+          "增益"
+        ],
+        "allowedWeapons": [
+          "剑"
+        ],
+        "allowsUnarmed": false,
+        "coeffs": {
+          "wai": 95,
+          "nei": 30,
+          "hit": 32,
+          "crit": 24,
+          "parry": 20
+        },
+        "passive": {
+          "attrMods": [
+            {
+              "target": "crit",
+              "mode": "flat",
+              "baseValue": 5,
+              "per100Lv": 4
+            }
+          ],
+          "combatMods": [
+            {
+              "target": "attackSpeedBonus",
+              "baseValue": 0.03,
+              "per100Lv": 0.01,
+              "targetSkillId": ""
+            }
+          ],
+          "auraBuffIds": [],
+          "note": "演示：常驻微幅提升会心与出招速度（离派按 75% 折算）"
+        },
+        "manuals": [],
+        "moves": [
+          {
+            "id": "move_demo_qingfeng_slash",
+            "name": "清风拂柳",
+            "description": "随行动条替代普攻施展快剑直刺，并概率附加一层刀意示例标记。",
+            "unlockLevel": 10,
+            "specialUnlock": {
+              "required": false,
+              "sourceType": "quest",
+              "note": ""
+            },
+            "enabled": true,
+            "auto": true,
+            "priority": 10,
+            "triggerMode": "immediate",
+            "barRelation": "replace_basic",
+            "immediateBarAction": "keep",
+            "useGcd": true,
+            "cooldown": 1,
+            "mpCost": 22,
+            "mpCostMode": "flat",
+            "weaponUsage": "main",
+            "kind": "damage",
+            "basePower": 1.45,
+            "powerPer100Lv": 0.14,
+            "baseFixed": 0,
+            "fixedPer100Lv": 0,
+            "percentMax": 0,
+            "externalRatio": 85,
+            "internalRatio": 15,
+            "segments": [
+              {
+                "powerRatio": 1,
+                "label": "主段"
+              }
+            ],
+            "targetType": "unit",
+            "faction": "enemy",
+            "distanceSource": "weapon",
+            "minRange": 1,
+            "maxRange": 2,
+            "breakLayers": 0,
+            "area": "single",
+            "targetCount": 1,
+            "secondaryMultiplier": 0.7,
+            "targetPolicy": "",
+            "canCrit": true,
+            "canParry": true,
+            "ignoreProtection": false,
+            "pierceShield": false,
+            "interrupt": false,
+            "threatMultiplier": 1,
+            "statusApplications": [
+              {
+                "buffId": "status_stun",
+                "target": "target",
+                "chance": 1,
+                "stacks": 1,
+                "durationOverride": 0,
+                "requireHit": true
+              }
+            ],
+            "markSynergy": {
+              "enabled": false,
+              "checkTarget": "self",
+              "buffId": "",
+              "consumeStacks": 0,
+              "bonusPowerPerStack": 0.15,
+              "bonusFixedPerStack": 0,
+              "guaranteeCrit": false,
+              "extraBuffId": ""
+            },
+            "dispel": {
+              "enabled": false,
+              "target": "target",
+              "categories": [
+                "poison",
+                "normal_debuff"
+              ],
+              "maxCount": 1,
+              "strength": 1
+            },
+            "presentation": {
+              "mode": "paperdoll_plus_svg",
+              "paperdollBinding": {
+                "mode": "full",
+                "clipId": "timeline_6a7b64caac6e4534b6f99133984e1843",
+                "startupClipId": "",
+                "strikeClipIds": [],
+                "recoveryClipId": ""
+              },
+              "svgPresetId": "martial-liuyun-pierce",
+              "combatText": "{actor}剑锋轻颤，使出一式【清风拂柳】直取{target}！"
+            }
+          }
+        ]
+      }
+    ],
+    "activeMartialId": "ma_demo_qingfeng_sword",
+    "characterBuilds": [
+      {
+        "id": "build_default_1",
+        "name": "40级试演角色",
+        "sectId": "qinglan",
+        "exiledTest": false,
+        "bypassNativeCap": false,
+        "playerLevel": 40,
+        "potentialBalance": 1800000,
+        "masterTeachCap": 500,
+        "foundationLevels": {
+          "root_fist": 0,
+          "root_sword": 120,
+          "root_blade": 0,
+          "root_staff": 0,
+          "root_spear": 0,
+          "root_whip": 0,
+          "root_dart": 0,
+          "root_internal": 120,
+          "root_lightness": 120,
+          "root_special": 40
+        },
+        "nativeStats": {
+          "force": 20,
+          "qi": 20,
+          "bone": 20,
+          "dex": 20
+        },
+        "learnedLevels": {
+          "ma_demo_qingfeng_sword": 100
+        },
+        "unlockedBooks": {},
+        "unlockedSpecialMoves": [],
+        "equippedSlots": {
+          "routine": "ma_demo_qingfeng_sword",
+          "internal": "",
+          "lightness": "",
+          "special": ""
+        },
+        "mainWeaponId": "",
+        "offWeaponId": "",
+        "mainWeaponCategory": "剑",
+        "offWeaponCategory": ""
+      }
+    ],
+    "activeBuildId": "build_default_1",
+    "ratingBaselineCoeffs": {
+      "routine": {
+        "wai": 90,
+        "nei": 40,
+        "hit": 32,
+        "crit": 22,
+        "parry": 24
+      },
+      "internal": {
+        "wai_def": 70,
+        "nei_def": 70,
+        "qi": 220,
+        "neili": 140,
+        "non_crit": 32
+      },
+      "lightness": {
+        "dodge": 55,
+        "hit": 35,
+        "crit": 20,
+        "parry": 28
+      },
+      "sectMultiplier": 1
+    }
+  },
+  "updatedAt": "2026-12-07T00:31:17.678Z",
+  "revision": 478,
   "aiMeta": {},
-  "exportedAt": "2026-12-05T16:54:21.209Z"
+  "exportedAt": "2026-12-07T00:31:18.379Z"
 }

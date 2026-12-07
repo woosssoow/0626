@@ -592,12 +592,12 @@ async function startAiCollaboration(options = {}) {
 }
 
 let combatPreviewWindow = null;
-let combatPreviewPinned = false;
+let combatPreviewPinned = true;
 let combatPreviewLatestSnapshot = null;
 let combatPreviewLatestSceneUi = null;
 let appQuitting = false;
 const COMBAT_PREVIEW_DESIGN_WIDTH = 414;
-const COMBAT_PREVIEW_DESIGN_HEIGHT = 956;
+const COMBAT_PREVIEW_DESIGN_HEIGHT = 1018;
 
 function broadcastPaperdoll2Changed(revision) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('paperdoll2:changed', revision);
@@ -671,6 +671,7 @@ function createCombatPreviewWindow() {
     if (combatPreviewLatestSnapshot) combatPreviewWindow.webContents.send('combat-preview:sync', combatPreviewLatestSnapshot);
     if (combatPreviewLatestSceneUi) combatPreviewWindow.webContents.send('combat-preview:scene-ui', combatPreviewLatestSceneUi);
     combatPreviewWindow.webContents.send('combat-preview:window-state', combatPreviewWindowState());
+    if (combatPreviewPinned) combatPreviewWindow.setAlwaysOnTop(true, 'floating');
     combatPreviewWindow.show();
     combatPreviewWindow.webContents.send('combat-preview:visibility', true);
     sendCombatPreviewWindowState();
@@ -911,6 +912,10 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('paperdoll2:assets:pivot', async (_, payload) => {
     try { return await getPaperdoll2Storage().updateAssetPivot({...payload, kind:paperdollAssetKind(payload?.kind)}); }
+    catch (error) { return {error: error.message}; }
+  });
+  ipcMain.handle('paperdoll2:assets:points', async (_, payload) => {
+    try { return await getPaperdoll2Storage().updateAssetPoints({...payload, kind:paperdollAssetKind(payload?.kind)}); }
     catch (error) { return {error: error.message}; }
   });
   ipcMain.handle('paperdoll2:assets:delete', async (_, assetId, kind) => {

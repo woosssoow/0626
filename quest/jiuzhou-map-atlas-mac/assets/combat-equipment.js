@@ -187,7 +187,7 @@
     return `${min}-${max}段(均${expectedAttackSegments(cfg).toFixed(2)})`;
   }
 
-  function derivedFromNative(level, nativeStats, growthParams = DEFAULT_GROWTH_PARAMS) {
+  function derivedFromNative(level, nativeStats, growthParams = DEFAULT_GROWTH_PARAMS, martialCtx = null) {
     const lv = Math.max(1, num(level, 1));
     const n = normalizeNativeStats(nativeStats);
     const gp = { ...DEFAULT_GROWTH_PARAMS, ...(growthParams && typeof growthParams === 'object' ? growthParams : {}) };
@@ -195,18 +195,29 @@
     const qiDenom = lv + num(gp.qiHalf, 15);
     const stdRate = stdDenom === 0 ? 0 : num(gp.standardFactor, 0.1) * lv / stdDenom;
     const qiRate = qiDenom === 0 ? 0 : num(gp.qiFactor, 0.4) * lv / qiDenom;
+    const mc = martialCtx && typeof martialCtx === 'object' ? martialCtx : null;
+    const rtLv = mc ? Math.max(0, num(mc.routineLevel, 0)) : 0;
+    const inLv = mc ? Math.max(0, num(mc.internalLevel, 0)) : 0;
+    const lgLv = mc ? Math.max(0, num(mc.lightnessLevel, 0)) : 0;
+    const rtM = mc ? num(mc.routineMult, 1) : 1;
+    const inM = mc ? num(mc.internalMult, 1) : 1;
+    const lgM = mc ? num(mc.lightnessMult, 1) : 1;
+    const rtC = mc?.routineCoeffs || {};
+    const inC = mc?.internalCoeffs || {};
+    const lgC = mc?.lightnessCoeffs || {};
+    const core = (base, terms) => base + terms.reduce((sum, t) => sum + (num(t.c, 0) * t.lv / 100) * t.m, 0);
     return {
-      externalAttack: 20 * (1 + n.force * 0.005 + 0.1 + stdRate),
-      internalAttack: 20 * (1 + n.qi * 0.006 + 0.1 + stdRate),
-      externalDefense: 20 * (1 + n.force * 0.003 + n.bone * 0.006 + 0.1 + stdRate),
-      internalDefense: 20 * (1 + n.bone * 0.006 + n.qi * 0.003 + 0.1 + stdRate),
-      maxHp: 300 * (1 + n.bone * 0.01 + 0.1 + qiRate) + lv * 50,
-      maxMp: 100 * (1 + n.qi * 0.016 + 0.8 + stdRate),
-      hit: 10 * (1 + n.dex * 0.007 + 0.05 + stdRate),
-      dodge: 10 * (1 + n.dex * 0.006 - 0.1 + stdRate),
-      crit: 10 * (1 + n.dex * 0.005 - 0.05 + stdRate),
-      antiCrit: 10 * (1 + n.bone * 0.005 + 0.2 + stdRate),
-      parry: 10 * (1 + n.dex * 0.006 + 0.05 + stdRate)
+      externalAttack: core(20, [{c: rtC.wai, lv: rtLv, m: rtM}]) * (1 + n.force * 0.005 + 0.1 + stdRate),
+      internalAttack: core(20, [{c: rtC.nei, lv: rtLv, m: rtM}]) * (1 + n.qi * 0.006 + 0.1 + stdRate),
+      externalDefense: core(20, [{c: inC.wai_def ?? inC.wai, lv: inLv, m: inM}]) * (1 + n.force * 0.003 + n.bone * 0.006 + 0.1 + stdRate),
+      internalDefense: core(20, [{c: inC.nei_def ?? inC.nei, lv: inLv, m: inM}]) * (1 + n.bone * 0.006 + n.qi * 0.003 + 0.1 + stdRate),
+      maxHp: core(300, [{c: inC.qi, lv: inLv, m: inM}]) * (1 + n.bone * 0.01 + 0.1 + qiRate) + lv * 50,
+      maxMp: core(100, [{c: inC.neili, lv: inLv, m: inM}]) * (1 + n.qi * 0.016 + 0.8 + stdRate),
+      hit: core(10, [{c: lgC.hit, lv: lgLv, m: lgM}, {c: rtC.hit, lv: rtLv, m: rtM}]) * (1 + n.dex * 0.007 + 0.05 + stdRate),
+      dodge: core(10, [{c: lgC.dodge, lv: lgLv, m: lgM}]) * (1 + n.dex * 0.006 - 0.1 + stdRate),
+      crit: core(10, [{c: lgC.crit, lv: lgLv, m: lgM}, {c: rtC.crit, lv: rtLv, m: rtM}]) * (1 + n.dex * 0.005 - 0.05 + stdRate),
+      antiCrit: core(10, [{c: inC.non_crit, lv: inLv, m: inM}]) * (1 + n.bone * 0.005 + 0.2 + stdRate),
+      parry: core(10, [{c: lgC.parry, lv: lgLv, m: lgM}, {c: rtC.parry, lv: rtLv, m: rtM}]) * (1 + n.dex * 0.006 + 0.05 + stdRate)
     };
   }
 
@@ -494,7 +505,22 @@
       equippedBySlot: resolvedBySlot,
       equippedCount: equippedList.length,
       activeSets,
-      levelWarnings
+      levelWarnings,
+      rawEquipmentLayer: {
+        nativeFlat: { ...equipNativeFixed },
+        nativePct: Object.fromEntries(Object.entries(equipNativePct).map(([k, v]) => [k, v / 100])),
+        derivedFlat: { ...directFixed },
+        derivedPct: Object.fromEntries(Object.entries(directPct).map(([k, v]) => [k, v / 100])),
+        combatMods: {
+          attackSpeedBonus: combatPctByEng.attackSpeedBonus / 100,
+          energyReturnChanceBonus: combatPctByEng.energyReturnChanceBonus / 100,
+          energyReturnRatioBonus: combatPctByEng.energyReturnRatioBonus / 100,
+          outgoingDamageBonus: combatPctByEng.outgoingDamageBonus / 100,
+          damageReduction: combatPctByEng.damageReduction / 100,
+          outgoingHealingBonus: combatPctByEng.outgoingHealingBonus / 100,
+          incomingHealingBonus: combatPctByEng.incomingHealingBonus / 100
+        }
+      }
     };
   }
 

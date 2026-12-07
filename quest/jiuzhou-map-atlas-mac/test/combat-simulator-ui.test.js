@@ -56,7 +56,7 @@ function martialFunctionSource(name) {
 test('单位编辑子项初次全部收起，并在本次会话中跨单位保持手动展开状态', () => {
   ['identity', 'resources', 'equipment', 'basic-attack', 'derived-stats', 'modifiers', 'actions']
     .forEach(section => assert.match(simulator, new RegExp(`data-editor-section="${section}"`)));
-  assert.match(simulator, /data-editor-section="action-slot:\$\{index\}"/);
+  assert.match(simulator, /data-editor-section="martial-locked-moves"/);
 
   assert.match(simulator, /editorOpenSections:\s*new Set\(\)/);
   assert.match(simulator, /details\.open\s*=\s*state\.editorOpenSections\.has\(details\.dataset\.editorSection\)/);
@@ -168,42 +168,26 @@ test('动效 SDK 提供可选能力库、任意自定义表面和结果兜底，
   assert.doesNotMatch(effects, /effectMode\s*===|switch\s*\(.*effect/);
 });
 
-test('招式库弹窗提供作用筛选、双分类、排序与只读专属演出详情', () => {
+test('战斗模拟已彻底下线旧版32招式库并接入四槽位武学激发与卡片画廊选择器', () => {
   const shell = functionSource('renderShell');
-  const render = functionSource('renderMartialLibraryDialog');
-  const items = functionSource('martialLibraryItems');
-  const list = functionSource('martialLibraryList');
-  const details = functionSource('martialLibraryDetails');
+  const loadoutEditor = functionSource('renderMartialLoadoutEditor');
+  const openPicker = functionSource('openUnitMartialPicker');
   const bindings = functionSource('bindEvents');
 
-  assert.match(shell, /combat-martial-library-dialog[\s\S]*<h3>招式库<\/h3>/);
-  assert.match(shell, /data-action="preview-martial-preset"[\s\S]*在当前阵容预演/);
-  assert.match(shell, /data-action="apply-martial-preset"[\s\S]*添加到单位/);
-  assert.match(render, /data-control="martial-library-kind"[\s\S]*damage[\s\S]*heal[\s\S]*shield/);
-  assert.match(render, /data-martial-library-mode="role"[\s\S]*按作用[\s\S]*data-martial-library-mode="root"[\s\S]*按体系/);
-  assert.match(render, /data-control="martial-library-sort"[\s\S]*cooldown[\s\S]*mpCost[\s\S]*power/);
-  assert.match(render, /data-martial-library-direction="asc"[\s\S]*▲[\s\S]*data-martial-library-direction="desc"[\s\S]*▼/);
-  assert.match(items, /martialLibraryKind === 'all'[\s\S]*item\.kind === state\.martialLibraryKind/);
-  assert.match(items, /martialLibraryDirection === 'desc' \? -1 : 1/);
-  assert.match(list, /<details class="weapon-distance-group martial-library-group"[\s\S]*data-martial-library-group[\s\S]*<summary>/);
-  assert.match(details, /完整招式参数[\s\S]*预设是只读模板[\s\S]*复制完整快照/);
-  assert.match(details, /thunder_reverberation[\s\S]*敌方全体同步发射连线/);
-  assert.match(bindings, /martial-library-kind[\s\S]*martialLibraryKind[\s\S]*renderMartialLibraryDialog/);
-  assert.match(bindings, /martial-library-sort[\s\S]*martialLibrarySort[\s\S]*renderMartialLibraryDialog/);
-  assert.match(bindings, /data-martial-library-mode[\s\S]*martialLibraryMode[\s\S]*renderMartialLibraryDialog/);
-  assert.match(bindings, /data-martial-library-direction[\s\S]*martialLibraryDirection[\s\S]*renderMartialLibraryDialog/);
-});
-
-test('招式预演只播放专属画面且不会改写单位与方案数据', () => {
-  const preview = functionSource('previewMartialPreset');
-  const apply = functionSource('applyMartialPreset');
-  assert.match(preview, /actionFromMartialPreset\(preset, `preview-\$\{preset\.id\}`\)/);
-  assert.match(preview, /preview:\s*true[\s\S]*requiresResult:\s*false/);
-  assert.match(preview, /state\.martialRuntime\?\.dispatch\(/);
-  assert.doesNotMatch(preview, /toast\(`正在预演/);
-  assert.doesNotMatch(preview, /updateUnit|updateScenarioFromEngine|savePlanningNow/);
-  assert.match(apply, /actionFromMartialPreset\(preset, current\?\.id \|\| makeId\('action'\)\)/);
-  assert.match(apply, /state\.engine\.updateUnit/);
+  assert.doesNotMatch(shell, /combat-martial-library-dialog/);
+  assert.doesNotMatch(simulator, /open-martial-library|add-custom-action|actionFromMartialPreset|renderMartialLibraryDialog/);
+  assert.match(loadoutEditor, /武学激发与招式/);
+  assert.match(loadoutEditor, /data-action="toggle-unit-exiled"/);
+  assert.match(loadoutEditor, /data-action="open-unit-martial-picker"/);
+  assert.match(loadoutEditor, /data-martial-slot-level=/);
+  assert.match(loadoutEditor, /data-martial-move-toggle="enabled"/);
+  assert.match(loadoutEditor, /data-martial-move-toggle="auto"/);
+  assert.match(openPicker, /Pickers\.openMartialPicker\(/);
+  assert.match(openPicker, /showPreview:\s*true/);
+  assert.match(bindings, /'open-unit-martial-picker'/);
+  assert.match(bindings, /'toggle-unit-exiled'/);
+  assert.match(simulator, /addEventListener\('mud-martial-store-changed',\s*syncUnitsAfterMartialOrBuffChange\)/);
+  assert.match(simulator, /addEventListener\('mud-buff-store-changed',\s*syncUnitsAfterMartialOrBuffChange\)/);
 });
 
 test('武学演出使用居中题字与中心强放大淡出，并让全体测试招式额外发射连线', () => {
@@ -725,14 +709,14 @@ test('手机客户端维持 390×844 竖屏和十六个技能位，九宫格改�
   assert.doesNotMatch(simulator, /360x800|430x932/);
   assert.match(shell, /data-action="toggle-client-preview"/);
   assert.doesNotMatch(shell, /data-control="client-viewport"|<select[^>]*手机客户端预览尺寸/);
-  assert.match(shell, /combat-client-preview-tools[\s\S]*data-action="toggle-run"[\s\S]*data-action="reset"[\s\S]*data-action="exit-client-preview"[\s\S]*data-action="toggle-client-martial-auto"/);
+  assert.match(shell, /combat-client-preview-tools[\s\S]*data-action="toggle-run"[\s\S]*data-action="reset"[\s\S]*data-action="exit-client-preview"[\s\S]*data-action="toggle-client-martial-auto"[\s\S]*data-role="client-actor-bar"/);
   assert.doesNotMatch(shell, /combat-client-viewport-fixed|390 × 844/);
   assert.doesNotMatch(shell, /combat-client-preview-bar|手机客户端预览设置|基准动效/);
   assert.match(shell, /combat-client-action-dock/);
   const dock = functionSource('renderClientActionDock');
   assert.match(dock, /slice\(0, 16\)/);
   assert.match(dock, /16 - actions\.length/);
-  assert.match(dock, /combat-client-action-grid/);
+  assert.match(dock, /\[data-role="client-actor-bar"\]/);
   assert.doesNotMatch(dock, /combat-client-command-head|client-preview-basic|当前操作者|当前目标|战斗预览/);
   assert.match(styles, /\.client-preview-active \.combat-layout\s*\{[^}]*width:\s*var\(--client-preview-width\);[^}]*height:\s*var\(--client-preview-height\);/s);
   assert.match(styles, /\.client-preview-active \.combat-arena-panel\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*3fr\) minmax\(0,\s*1fr\) minmax\(0,\s*1fr\);/s);
@@ -756,7 +740,7 @@ test('手机客户端维持 390×844 竖屏和十六个技能位，九宫格改�
   assert.match(styles, /\.client-preview-active \.combat-unit-card\s*\{[^}]*border:\s*1px solid var\(--formation-card-border\);[^}]*background:\s*var\(--formation-card-background\);/s);
   assert.doesNotMatch(styles, /formation-card-cut|formation-card-tilt/);
   assert.doesNotMatch(styles, /\.client-preview-active \.combat-unit-card::before/);
-  assert.match(styles, /\.client-preview-active \.combat-client-action-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*grid-template-rows:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(styles, /\.client-preview-active \.combat-client-action-dock\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*grid-template-rows:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(styles, /\.combat-unit-card\.client-targeted[\s\S]*outline:[\s\S]*box-shadow:/);
   assert.match(styles, /\.client-preview-active \.combat-client-preview-tools\s*\{[^}]*position:\s*fixed;[^}]*right:\s*24px;[^}]*bottom:\s*24px;/s);
 });
@@ -872,7 +856,8 @@ test('手机客户端武学自动释放总开关控制主角全部招式', () =>
   assert.match(shell, /combat-client-preview-control-row[\s\S]*combat-client-martial-auto/);
   assert.match(toggle, /enabledActions\.every\(action => action\.auto\)/);
   assert.match(toggle, /action\.auto = nextEnabled/);
-  assert.match(toggle, /state\.engine\.updateUnit\(actor\.config\.id, \{actions\}\)/);
+  assert.match(toggle, /nextLoadout\.moveOverrides\[moveKey\]/);
+  assert.match(toggle, /state\.engine\.updateUnit\(actor\.config\.id, patch\)/);
   assert.match(toggle, /updateScenarioFromEngine\(\)/);
   assert.match(paint, /aria-pressed[\s\S]*已开启[\s\S]*已关闭/);
   assert.match(styles, /\.combat-client-martial-auto\.active/);
@@ -1171,8 +1156,7 @@ test('手机客户端四行四列武学操作位使用纯文字与左右冷却�
 test('手机客户端成功预演不弹出提示，仅保留异常提示', () => {
   const basic = functionSource('previewClientBasicAttack');
   const action = functionSource('previewClientAction');
-  const preset = functionSource('previewMartialPreset');
-  [basic, action, preset].forEach(source => {
+  [basic, action].forEach(source => {
     assert.doesNotMatch(source, /toast\(`(?:正在预演|预演普攻)/);
   });
   assert.match(action, /if \(!primary\) return toast\('当前没有可用于预演的目标'/);
@@ -1351,4 +1335,87 @@ test('战斗模拟更换主/副武器、导入配装、全卸与随机武器均�
   assert.equal(segSync.paperdoll, null, 'keeps user-chosen matching sword actions');
   assert.equal(segSync.basicSegments.length, 3);
   assert.equal(segSync.basicSegments[0].clipId, 'sw_s1', 'preserves existing first segment');
+});
+
+test('调试模式支持未开战真实施法结算、不锁死战局、全员满血满蓝与清空状态', () => {
+  const {BattleSimulation, defaultScenario} = require(path.join(assets, 'combat-engine.js'));
+  const scenario = defaultScenario();
+  const ally = scenario.units.find(u => u.team === 'ally');
+  const enemy = scenario.units.find(u => u.team === 'enemy');
+  ally.maxHp = 1000;
+  ally.maxMp = 100;
+  ally.externalAttack = 500;
+  ally.hit = 5000;
+  ally.actions = [{
+    id: 'debug_skill_1',
+    name: '调试剑诀',
+    kind: 'damage',
+    enabled: true,
+    auto: true,
+    triggerMode: 'on_bar',
+    cooldown: 12,
+    mpCost: 80,
+    power: 2.0,
+    fixedValue: 120,
+    ignoreDistance: true
+  }];
+  enemy.maxHp = 200;
+  enemy.externalDefense = 10;
+  enemy.dodge = 0;
+
+  const engine = new BattleSimulation(scenario, {
+    presentationPlanner: () => ({
+      attackDurationMs: 400,
+      impacts: [{atMs: 200, segmentIndex: 0, power: 1, clipId: 'debug_clip', markerId: 'm1', hitRegion: 'torso'}],
+      segments: [{power: 1, clipId: 'debug_clip', markerId: 'm1'}],
+      effectClips: []
+    })
+  });
+  assert.equal(engine.status, 'setup');
+  const actor = engine.getUnit(ally.id);
+  const target = engine.getUnit(enemy.id);
+  const hpBefore = target.runtime.hp;
+
+  // Even at 0 MP and with on_bar + 12s CD, debug cast fires immediately while battle is NOT started
+  actor.runtime.mp = 0;
+  const res = engine.triggerDebugSkill(actor.config.id, 'debug_skill_1', target.config.id);
+  assert.equal(res.ok, true);
+  assert.equal(res.mode, 'debug_triggered');
+  assert.equal(engine.hasActiveDebugAction(), true);
+
+  // Advance debug presentation without starting battle
+  let guard = 0;
+  while (engine.hasActiveDebugAction() && guard < 20) {
+    engine.advanceDebugActions(0.2);
+    guard += 1;
+  }
+  assert.equal(engine.hasActiveDebugAction(), false);
+  assert.equal(engine.time, 0, 'battle clock does not advance in setup debug cast');
+  assert.equal(target.runtime.mainProgress, 0, 'enemy action bar does not advance in setup debug cast');
+  assert.ok(target.runtime.hp < hpBefore, 'target took real HP damage in debug mode');
+  assert.equal(engine.status, 'setup', 'debug cast while setup does not lock battle as finished');
+
+  // Test repeated lethal hits -> downed -> dead, still not locking battle as finished
+  for (let i = 0; i < 4; i++) {
+    const r = engine.triggerDebugSkill(actor.config.id, 'debug_skill_1', target.config.id);
+    if (!r.ok) break;
+    while (engine.hasActiveDebugAction()) engine.advanceDebugActions(0.2);
+  }
+  assert.equal(engine.status, 'setup', 'even after target death in setup debug mode, battle is not locked as finished');
+
+  // Restore all units revives dead/downed units and refills HP/MP
+  engine.debugRestoreAllUnits();
+  assert.equal(target.runtime.state, 'standing');
+  assert.equal(target.runtime.hp, target.effective.maxHp);
+  assert.equal(actor.runtime.mp, actor.effective.maxMp);
+
+  // Clear statuses empties runtime statuses
+  target.runtime.statuses.push({id: 'test_buff', name: '测试状态', stacks: 1});
+  engine.debugClearAllStatuses();
+  assert.equal(target.runtime.statuses.length, 0);
+
+  // UI shell wiring check
+  const shell = functionSource('renderShell');
+  assert.match(shell, /data-action="exit-client-preview"[\s\S]*data-action="toggle-client-debug"/);
+  assert.match(shell, /data-role="client-debug-bar"[\s\S]*data-action="debug-restore-all"[\s\S]*data-action="debug-clear-statuses"/);
 });

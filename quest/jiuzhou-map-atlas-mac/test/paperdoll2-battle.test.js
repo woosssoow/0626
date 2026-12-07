@@ -267,3 +267,89 @@ test('library and SVG assets switch atomically after the latest load finishes', 
   assert.equal(player.actions().find(item => item.id === 'attack').durationMs,800);
   player.dispose();
 });
+
+test('目标身后关键帧（progress > 1）在窄间距实战中按身高换算且不被前序近战拉回偏移拖回重合', async () => {
+  // 1. Core resolveKeyframePosition checks: physical body-height clearance behind target + cross-row ground alignment
+  const mobileCrossCtx = {
+    actorAnchor: {x: 140, y: 260},
+    targetAnchor: {x: 250, y: 180},
+    bodyHeight: 56,
+    actorFacing: 1
+  };
+  const behindTarget = C.resolveKeyframePosition({progress: 1.078, lateral: 0, vertical: 0}, mobileCrossCtx);
+  assert.ok(behindTarget.x > 250 + 17, `behind-target X should clear enemy by body-height span (>267), got ${behindTarget.x}`);
+  assert.equal(behindTarget.y, 180, 'behind-target frame stays on enemy ground row instead of shooting diagonally');
+
+  const behindActor = C.resolveKeyframePosition({progress: -0.15, lateral: 0, vertical: 0}, mobileCrossCtx);
+  assert.ok(behindActor.x < 140 - 30, `behind-actor X should backstep cleanly (<110), got ${behindActor.x}`);
+  assert.equal(behindActor.y, 260, 'behind-actor frame stays on own ground row');
+
+  // 2. Full battle contact alignment check using exact 清风拂柳 frame/marker structure:
+  // u=3455 melee impact (px=1.069), u=4363 & 5057 behind target (p=1.075/1.078), u=6827 ranged impact
+  const snap = C.snapshot(C.base);
+  const tl = C.defaultTimeline();
+  tl.duration = 1500;
+  tl.frames = [
+    {id: 'f0', u: 0, ...C.copy(snap), position: {progress: 0, lateral: 0, vertical: 0}, transition: C.normalizeTransition()},
+    {id: 'f1', u: 3455, ...C.copy(snap), position: {progress: 0.836, lateral: 0, vertical: 0}, transition: C.normalizeTransition()},
+    {id: 'f2', u: 4363, ...C.copy(snap), position: {progress: 1.075, lateral: 0, vertical: 0}, transition: C.normalizeTransition()},
+    {id: 'f3', u: 5057, ...C.copy(snap), position: {progress: 1.078, lateral: 0, vertical: 0}, transition: C.normalizeTransition()},
+    {id: 'f4', u: 6827, ...C.copy(snap), position: {progress: 0.863, lateral: 0, vertical: 0}, transition: C.normalizeTransition()},
+    {id: 'f5', u: 9000, ...C.copy(snap), position: {progress: 0, lateral: 0, vertical: 0}, transition: C.normalizeTransition()}
+  ];
+  tl.markers = [
+    {id: 'm1', name: '第1击', kind: 'impact', frameId: 'f1', u: 3455, payload: {attackType: 'melee', hitRegion: 'torso', point: {space: 'actor_local', x: 1.069, y: -0.5}}},
+    {id: 'm2', name: '第2击', kind: 'impact', frameId: 'f4', u: 6827, payload: {attackType: 'ranged', point: {space: 'actor_local', x: 0.639, y: -0.5}}}
+  ];
+  const lib = C.defaultLibrary();
+  lib.timelineActions = [{id: 'qingfeng', name: '清风拂柳', category: 'active', timeline: C.upgradeTimeline(tl)}];
+
+  const makeNode = (tag) => ({
+    tag, attrs: {}, children: [], style: {},
+    classList: {set: new Set(), add(...a){a.forEach(x=>this.set.add(x));}, remove(...a){a.forEach(x=>this.set.delete(x));}, toggle(x,v){if(v)this.set.add(x);else this.set.delete(x);}},
+    setAttribute(k, v){ this.attrs[k] = String(v); },
+    getAttribute(k){ return this.attrs[k] ?? null; },
+    removeAttribute(k){ delete this.attrs[k]; },
+    querySelector(){ return null; },
+    querySelectorAll(){ return []; },
+    append(...a){ this.children.push(...a); },
+    insertBefore(n){ this.children.push(n); },
+    replaceChildren(...a){ this.children = [...a]; },
+    remove(){}
+  });
+  const origDoc = global.document;
+  global.document = {createElementNS: (_, tag) => makeNode(tag)};
+  try {
+    const stage = makeNode('div');
+    const layerNode = makeNode('div');
+    stage.querySelector = () => layerNode;
+    stage.clientWidth = 390; stage.clientHeight = 450;
+    const player = Battle.create({stage, native: {loadPaperdoll2: async () => ({revision: 1, library: lib})}, core: C});
+    await player.load();
+    const units = [
+      {config: {id: 'ally_1', team: 'ally', paperdoll: {attack: 'qingfeng'}}},
+      {config: {id: 'enemy_1', team: 'enemy', paperdoll: {}}}
+    ];
+    const geometry = {
+      width: 390, height: 450,
+      actors: new Map([
+        ['ally_1', {x: 140, y: 240, bodyHeight: 56, facing: 1}],
+        ['enemy_1', {x: 250, y: 240, bodyHeight: 56, facing: -1}]
+      ])
+    };
+    player.syncUnits(units, geometry);
+    const played = player.playAction({
+      actorId: 'ally_1', targetId: 'enemy_1', executionId: 'ex_qf',
+      source: 'skill', actionId: 'qingfeng', durationMs: 1350
+    }, {attack: 'qingfeng'});
+    assert.equal(played, true);
+
+    // Sample at u=5057 (~758.5ms of 1500ms) where actor authored behind target (progress=1.078)
+    player.frame(1000, {status: 'running', presentation: {executionId: 'ex_qf', elapsedMs: 758.5, durationMs: 1350}});
+    const posBehind = player.positions().find(p => p.unitId === 'ally_1')?.root;
+    assert.ok(posBehind && posBehind.x > 250 + 16, `at u=5057 actor must be cleanly behind enemy (x > 266), got ${posBehind?.x}`);
+    player.dispose();
+  } finally {
+    global.document = origDoc;
+  }
+});

@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('jiuzhouNative', {
   savePaperdoll2Asset: (payload) => ipcRenderer.invoke('paperdoll2:assets:save', payload),
   renamePaperdoll2Asset: (payload) => ipcRenderer.invoke('paperdoll2:assets:rename', payload),
   updatePaperdoll2AssetPivot: (payload) => ipcRenderer.invoke('paperdoll2:assets:pivot', payload),
+  updatePaperdoll2AssetPoints: (payload) => ipcRenderer.invoke('paperdoll2:assets:points', payload),
   deletePaperdoll2Asset: (assetId, kind) => ipcRenderer.invoke('paperdoll2:assets:delete', assetId, kind),
   listSceneAssets: () => ipcRenderer.invoke('scene:assets:list'),
   loadSceneAsset: (assetId) => ipcRenderer.invoke('scene:assets:load', assetId),

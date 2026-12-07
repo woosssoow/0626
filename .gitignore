@@ -21,6 +21,7 @@ dist/
 
 # 策划工具本机派生备份与历史快照（现役主档、图标与纸娃娃核心库入库供多机同步）
 quest/策划编辑器存档/dat-*.json
+quest/策划编辑器存档/backups/
 quest/策划编辑器存档/checkpoints/
 quest/策划编辑器存档/recovery/
 quest/策划编辑器存档/release-data-backups/

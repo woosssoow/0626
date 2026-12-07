@@ -8,6 +8,8 @@ const SCOPES = Object.freeze([
   'paperdoll2.write',
   'combat.write',
   'formula.write',
+  'martial.write',
+  'buff.write',
   'world.write',
   'quest.write',
   'backup.restore',
@@ -40,6 +42,12 @@ const OPERATION_SCOPES = Object.freeze({
   replacePlanning: 'admin',
   replaceCombatSimulation: 'combat.write',
   replaceFormulaParameters: 'formula.write',
+  replaceBuffSystem: 'buff.write',
+  'buff.upsert': 'buff.write',
+  'buff.delete': 'buff.write',
+  replaceMartialSystem: 'martial.write',
+  'martial.upsert': 'martial.write',
+  'martial.delete': 'martial.write',
   setCombatPreview: 'combat.write',
   setCombatPlaybackSpeed: 'combat.write',
   upsertNpc: 'quest.write',
@@ -56,7 +64,7 @@ const OPERATION_SCOPES = Object.freeze({
 
 const RESOURCE_NAMES = Object.freeze([
   'planning', 'items', 'instances', 'sets', 'icons', 'iconSources', 'character', 'equipment',
-  'combatSimulation', 'formulaParameters', 'npcs', 'tasks', 'marks', 'routes', 'view', 'paperdoll2Library'
+  'combatSimulation', 'formulaParameters', 'buffSystem', 'martialSystem', 'npcs', 'tasks', 'marks', 'routes', 'view', 'paperdoll2Library'
 ]);
 
 const ITEM_QUALITIES = Object.freeze(['白', '绿', '蓝', '紫', '金']);

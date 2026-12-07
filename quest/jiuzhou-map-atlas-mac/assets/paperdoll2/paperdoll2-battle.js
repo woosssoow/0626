@@ -1,10 +1,12 @@
 (function (global, factory) {
   'use strict';
-  const api = factory(typeof module === 'object' && module.exports
-    ? require('./paperdoll2-core') : global.Paperdoll2Core);
+  const api = factory(
+    typeof module === 'object' && module.exports ? require('./paperdoll2-core') : global.Paperdoll2Core,
+    typeof module === 'object' && module.exports ? (() => { try { return require('./paperdoll2-vfx'); } catch (_) { return null; } })() : global.Paperdoll2Vfx
+  );
   if (typeof module === 'object' && module.exports) module.exports = api;
   else global.Paperdoll2Battle = api;
-})(typeof window !== 'undefined' ? window : globalThis, function (defaultCore) {
+})(typeof window !== 'undefined' ? window : globalThis, function (defaultCore, defaultVfx) {
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -304,7 +306,7 @@
     };
   }
 
-  function create({stage = null, native = global.jiuzhouNative, core = defaultCore, onImpact = null} = {}) {
+  function create({stage = null, native = globalThis.jiuzhouNative, core = defaultCore, onImpact = null} = {}) {
     if (!core?.evaluateTimeline || !core?.rig) throw new Error('Paperdoll2Core 尚未加载');
     const doc = typeof document !== 'undefined' ? document : null;
     let library = core.defaultLibrary();
@@ -466,9 +468,11 @@
       return null;
     }
 
+    let stageFormationCenters = null;
     function syncUnits(nextUnits, geometry) {
       if (!canvas) setStage(stage);
       if (!canvas) return;
+      stageFormationCenters = geometry?.formationCenters || null;
       const width = Math.max(1, finite(geometry?.width, stage?.clientWidth || 1));
       const height = Math.max(1, finite(geometry?.height, stage?.clientHeight || 1));
       if (canvas.getAttribute('viewBox') !== `0 0 ${width} ${height}`)
@@ -531,8 +535,8 @@
       }
     }
 
-    function planFor({actor, source, targetId, segments, intervalMs} = {}) {
-      if (source && source !== 'basic_main') return planAction(core, new Map(), {}, {}, segments);
+    function planFor({actor, source, targetId, segments, intervalMs, bindingOverride} = {}) {
+      if (source && source !== 'basic_main' && !bindingOverride) return planAction(core, new Map(), {}, {}, segments);
       const actorId = String(actor?.config?.id || actor?.id || '');
       const target = units.get(String(targetId || ''))?.unit;
       const enemyBindings = [...units.entries()]
@@ -541,8 +545,10 @@
           && value.unit?.runtime?.state !== 'dead'
           && value.unit?.runtime?.alive !== false)
         .map(([id, value]) => ({id, binding:bindings.get(id) || bindingFrom(value.unit)}));
+      const baseBinding = bindings.get(actorId) || bindingFrom(actor);
+      const effectiveBinding = bindingOverride ? {...baseBinding, ...bindingOverride} : baseBinding;
       return planAction(core, actionsById,
-        bindings.get(actorId) || bindingFrom(actor),
+        effectiveBinding,
         bindings.get(String(targetId || '')) || bindingFrom(target), segments,
         enemyBindings, String(targetId || ''), {intervalMs});
     }
@@ -603,20 +609,22 @@
       return hasContent;
     }
 
-    function playAction(event) {
-      if (event?.source && event.source !== 'basic_main') return false;
+    function playAction(event, bindingOverride = null) {
+      if (event?.source && event.source !== 'basic_main' && !bindingOverride) return false;
       const id = String(event?.actorId || '');
       const actor = actors.get(id);
       const unitEntry = units.get(id);
-      const binding = bindings.get(id) || bindingFrom(unitEntry?.unit);
+      const baseBinding = bindings.get(id) || bindingFrom(unitEntry?.unit);
+      const binding = bindingOverride ? {...baseBinding, ...bindingOverride} : baseBinding;
       const segments = Array.isArray(event?.segments) && event.segments.length
-        ? event.segments : unitEntry?.unit?.config?.basicSegments;
+        ? event.segments : (bindingOverride ? null : unitEntry?.unit?.config?.basicSegments);
       const sequence = buildAttackSequence(core, actionsById, binding, segments);
       if (sequence) {
         const primaryClip = sequence.stages.find(st => st.stageKind === 'strike')?.clip || sequence.stages[0]?.clip || null;
         return beginPlayback(actor, primaryClip, event, sequence);
       }
-      return beginPlayback(actor, actionFor(id, 'attack', 'active'), event, null);
+      const clip = bindingOverride ? boundClip(actionsById, binding, 'attack', 'active') : actionFor(id, 'attack', 'active');
+      return beginPlayback(actor, clip, event, null);
     }
 
     function completeAction(event) {
@@ -733,6 +741,7 @@
           : core.resolveRootMotion({...motion, vertical:0}, context).y;
       };
       const direction = Math.sign(target.anchor.x - actor.anchor.x) || actor.anchor.facing;
+      const meleeMarkerUs = new Set();
       let previousU = 0;
       for (const marker of [...(playback.clip.timeline.markers || [])]
         .filter(item => item.kind === 'impact' && item.u <= lastU)
@@ -746,6 +755,7 @@
           previousU = marker.u;
           continue;
         }
+        meleeMarkerUs.add(marker.u);
         const point = core.impactPointAt(playback.clip.timeline, marker, context);
         if (!point || !Number.isFinite(point.x)) continue;
         const markerOrigin = core.impactOriginAt(playback.clip.timeline, marker, context);
@@ -756,10 +766,13 @@
         // The author's forward-most root frame can precede the impact frame.
         // Reach the corrected contact position by that frame so the actor
         // does not briefly surge through the target before the purple point.
+        // Frames explicitly authored behind the target (progress > 1) are excluded.
         let peak = null;
         const motionPoints = playback.clip.timeline.rootMotion?.points || [];
         for (const frame of [...playback.clip.timeline.frames, ...motionPoints]) {
           if (frame.u <= previousU || frame.u >= marker.u) continue;
+          const authoredProgress = Number(frame.position?.progress ?? frame.progress ?? 0);
+          if (authoredProgress > 1.0001) continue;
           const root = core.impactOriginAt(playback.clip.timeline, frame.u, context);
           if (direction * (root.x - markerOrigin.x) > .01
             && (!peak || direction * root.x > direction * peak.x))
@@ -771,6 +784,17 @@
         });
         knots.set(marker.u, markerShift);
         previousU = marker.u;
+      }
+      // Keyframes explicitly authored behind the target (progress > 1) and not themselves
+      // melee impact points must not be pulled back onto the target by a preceding
+      // melee contact's negative dx alignment shift.
+      if (playback.clip.timeline.rootMotion?.mode === 'none') {
+        for (const frame of (playback.clip.timeline.frames || [])) {
+          if (frame.u <= 0 || frame.u >= lastU || meleeMarkerUs.has(frame.u)) continue;
+          if (Number(frame.position?.progress || 0) > 1.0001) {
+            knots.set(frame.u, {dx:0, dy:target.anchor.y - groundYAt(frame.u)});
+          }
+        }
       }
       contact.geometryKey = key;
       contact.knots = [...knots].map(([u, shift]) => ({u, ...shift})).sort((a, b) => a.u - b.u);
@@ -989,9 +1013,18 @@
             groundPosition = lerpPoint(playback.entryBlendFrom.groundPosition, groundPosition, smooth);
           }
         }
+        const stageEndU = Math.max(1, core.lastKeyframeU(stage.clip.timeline));
+        const procSampleAtMs = ms => {
+          const clampedMs = clamp(ms, 0, Math.max(1, stage.clip.timeline.duration));
+          const local = clamp(clampedMs / Math.max(1, stage.clip.timeline.duration) * core.TIMELINE_BASIS / stageEndU * stage.durationMs, 0, stage.durationMs);
+          const res = evaluateStage(stage, local);
+          const mapped = pointMapper(res.data.pose, actor, {rootPosition:res.rootPosition, visibility:res.data.visibility});
+          return {pose:res.data.pose, visibility:res.data.visibility, attachments:res.data.attachments, attachmentTransforms:res.data.attachmentTransforms, map:mapped.map, scale:mapped.scale, origin:res.rootPosition};
+        };
         return {...data, rootPosition, groundPosition, context, clipId:stage.clip.id,
           assetSource:playback.assets || assets,
           effectClip:stage.clip, effectPlayback:playback, effectAuthoredTime:stageTime,
+          procSampleAtMs,
           reactionSegmentIndex:null,
           signature:`seq:${stage.index}:${stage.clip.id}:${Math.round(stageTime)}:${rootPosition.x}:${rootPosition.y}:${actor.anchor.bodyHeight}:${actor.anchor.facing}:${revision}`};
       }
@@ -1098,8 +1131,19 @@
         // This callback is visual only; the engine schedules and resolves hits.
         emitImpacts(actor, playback, u);
       }
+      const procSampleAtMs = ms => {
+        const clampedMs = clamp(ms, 0, end);
+        const s = core.evaluateTimeline(clip.timeline, clampedMs, context);
+        const su = clamp(Math.round(clampedMs / Math.max(1, clip.timeline.duration) * core.TIMELINE_BASIS), 0, core.lastKeyframeU(clip.timeline));
+        const sAuthored = s.rootMotion?.mode === 'none' ? core.resolveKeyframePosition(s.position, context) : s.rootPosition;
+        const sContact = contactShift(actor, playback, su, context);
+        const sRoot = {x:sAuthored.x + sContact.dx, y:sAuthored.y + sContact.dy};
+        const mapped = pointMapper(s.pose, actor, {rootPosition:sRoot, visibility:s.visibility});
+        return {pose:s.pose, visibility:s.visibility, attachments:s.attachments, attachmentTransforms:s.attachmentTransforms, map:mapped.map, scale:mapped.scale, origin:sRoot};
+      };
       return {...data, rootPosition, groundPosition, context, clipId:clip.id, assetSource:playback?.assets || assets,
         effectClip:clip, effectPlayback:playback, effectAuthoredTime:authoredTime,
+        procSampleAtMs,
         reactionSegmentIndex:playback?.kind === 'reaction' ? playback.event?.segmentIndex : null,
         signature:`${clip.id}:${playback?.kind || 'stance'}:${playback?.event?.segmentIndex ?? ''}:${Math.round(authoredTime)}:${rootPosition.x}:${rootPosition.y}:${actor.anchor.bodyHeight}:${actor.anchor.facing}:${revision}:${actor.stanceBlendFrom?Math.round(now):''}`};
     }
@@ -1289,6 +1333,13 @@
           data.assetSource || assets);
         return {attachment, node};
       });
+      const vfxEngine = defaultVfx || (typeof globalThis !== 'undefined' ? globalThis.Paperdoll2Vfx : null);
+      const procTimeline = data.effectClip?.timeline;
+      const inkOpacity = vfxEngine && procTimeline?.proceduralEffects?.length
+        ? vfxEngine.computeActorOpacityFactor(core, procTimeline, finite(data.effectAuthoredTime, 0))
+        : 1;
+      if (inkOpacity < 0.999) actor.node.setAttribute('opacity', inkOpacity.toFixed(3));
+      else actor.node.removeAttribute('opacity');
       if (typeof core.renderSilhouetteSvg === 'function' && typeof core.groupAttachmentNodesByDepthSlot === 'function') {
         const slotNodes = core.groupAttachmentNodesByDepthSlot(pose, entries);
         actor.node.replaceChildren(...skeleton(actor, {...data, pose}, map, scale, slotNodes));
@@ -1380,11 +1431,25 @@
           bodyHeight:atImpact?.bodyHeight || target?.anchor?.bodyHeight || pathTargetAnchor.bodyHeight};
         snapshots.set(key, targetSnapshot);
       }
+      // Snapshot actor's visual root at the moment this effect instance appears
+      // for "actor_fixed" (detached/released effects that stay put when actor retreats).
+      const actorSnapshots = owner.actorEffectSnapshots || (owner.actorEffectSnapshots = new Map());
+      let actorSnapshot = actorSnapshots.get(key);
+      if (!actorSnapshot) {
+        const aRoot = actor.currentRoot || actor.anchor;
+        actorSnapshot = {root:{x:aRoot.x,y:aRoot.y}, facing:actor.anchor.facing, bodyHeight:actor.anchor.bodyHeight};
+        actorSnapshots.set(key, actorSnapshot);
+      }
+      const enemyTeam = actor.anchor.facing === -1 ? 'ally' : 'enemy';
+      const enemyFormationAnchor = stageFormationCenters?.[enemyTeam] || target?.anchor || pathTargetAnchor;
       return core.resolveTimelineEffectPosition(effect, {
-        actorAnchor:actor.anchor, targetAnchor:target?.anchor || pathTargetAnchor,
+        actorAnchor:actor.anchor,
+        actorFixedAnchor:actorSnapshot.root,
+        targetAnchor:target?.anchor || pathTargetAnchor,
         actorVisualAnchor:actor.currentRoot || actor.anchor,
         targetVisualAnchor:targetSnapshot.root,
         pathActorAnchor, pathTargetAnchor,
+        enemyFormationAnchor,
         actorFacing:actor.anchor.facing, bodyHeight:actor.anchor.bodyHeight,
         targetFacing:targetSnapshot.facing, targetBodyHeight:targetSnapshot.bodyHeight
       });
@@ -1393,9 +1458,73 @@
     function drawTimelineEffects(sampledActors) {
       if (!effectBehindLayer || !effectFrontLayer) return;
       const behind = [], front = [];
+      const vfxEngine = defaultVfx || (typeof globalThis !== 'undefined' ? globalThis.Paperdoll2Vfx : null);
       for (const {actor, data} of sampledActors) {
+        const source = data.assetSource || assets;
+        if (vfxEngine) {
+          const activeTimeline = data.effectClip?.timeline || null;
+          const activeHasProc = Boolean(activeTimeline?.proceduralEffects?.some(c => c && c.visible !== false));
+          const renderWeaponGhost = (att, world, map, scale, opts) => {
+            const node = attachmentNode(att, world, map, scale, actor.anchor.facing, source);
+            if (opts?.opacity !== undefined) node.setAttribute('opacity', String(opts.opacity));
+            return node;
+          };
+          if (activeHasProc && typeof data.procSampleAtMs === 'function') {
+            const currentMs = finite(data.effectAuthoredTime, 0);
+            const commonCtx = {
+              doc, core, timeline:activeTimeline, currentMs,
+              facing:actor.anchor.facing, bodyHeight:actor.anchor.bodyHeight, actorColor:'#ffe14b',
+              sampleAtMs:data.procSampleAtMs,
+              getAsset:id => source.get(id),
+              renderWeaponNode:renderWeaponGhost
+            };
+            behind.push(...vfxEngine.renderProceduralLayer({...commonCtx, layer:'behind'}));
+            front.push(...vfxEngine.renderProceduralLayer({...commonCtx, layer:'front'}));
+            const maxTailMs = Math.max(0, ...activeTimeline.proceduralEffects
+              .filter(c => c && c.visible !== false && c.kind !== 'ink_phase')
+              .map(c => finite(c.tailMs, 0)));
+            if (maxTailMs > 0) {
+              if (!actor.lingeringProc) actor.lingeringProc = new Map();
+              actor.lingeringProc.set(activeTimeline, {
+                timeline:activeTimeline,
+                lastAuthoredTime:currentMs,
+                capturedAtClockMs:clockMs,
+                maxTailMs,
+                sampleAtMs:data.procSampleAtMs,
+                assetSource:source,
+                facing:actor.anchor.facing,
+                bodyHeight:actor.anchor.bodyHeight
+              });
+            }
+          }
+          // Render lingering procedural trails (tail fade-out) after transitioning to recovery/stance
+          if (actor.lingeringProc && actor.lingeringProc.size) {
+            for (const [tlKey, entry] of actor.lingeringProc.entries()) {
+              if (tlKey === activeTimeline) continue;
+              const dt = clockMs - entry.capturedAtClockMs;
+              if (dt < 0 || dt > entry.maxTailMs) {
+                actor.lingeringProc.delete(tlKey);
+                continue;
+              }
+              const lingerMs = entry.lastAuthoredTime + dt;
+              const lingerSource = entry.assetSource || source;
+              const lingerCtx = {
+                doc, core, timeline:entry.timeline, currentMs:lingerMs,
+                facing:entry.facing, bodyHeight:entry.bodyHeight, actorColor:'#ffe14b',
+                sampleAtMs:entry.sampleAtMs,
+                getAsset:id => lingerSource.get(id),
+                renderWeaponNode:(att, world, map, scale, opts) => {
+                  const node = attachmentNode(att, world, map, scale, entry.facing, lingerSource);
+                  if (opts?.opacity !== undefined) node.setAttribute('opacity', String(opts.opacity));
+                  return node;
+                }
+              };
+              behind.push(...vfxEngine.renderProceduralLayer({...lingerCtx, layer:'behind'}));
+              front.push(...vfxEngine.renderProceduralLayer({...lingerCtx, layer:'front'}));
+            }
+          }
+        }
         for (const {effect, targetId, instanceKey, startedElapsedMs} of timelineEffectSamples(data)) {
-          const source = data.assetSource || assets;
           const asset = source.get(effect.assetId);
           const attachment = {kind:'effect', assetId:effect.assetId,
             pivot:asset?.pivot || {x:.5,y:.5}, opacity:effect.opacity};

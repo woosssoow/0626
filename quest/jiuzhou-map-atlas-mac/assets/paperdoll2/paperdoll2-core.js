@@ -28,7 +28,7 @@
   const TIMELINE_BASIS=10000;
   const MAX_TIMELINE_ACTIONS=5000;
   const MAX_TIMELINE_GROUPS=500;
-  const TIMELINE_LIMITS={maxFrames:200,maxMarkers:500,maxMotionPoints:200,maxEffectClips:200,maxEffectFrames:200};
+  const TIMELINE_LIMITS={maxFrames:200,maxMarkers:500,maxMotionPoints:200,maxEffectClips:200,maxEffectFrames:200,maxProceduralEffects:64};
   const TIMELINE_ID_PATTERN=/^[A-Za-z0-9_-]{1,100}$/;
   const TIMELINE_ACTION_CATEGORIES=Object.freeze(['active','hit','dodge','parry','downed','dead','controlled','stance']);
   const ACTION_WEAPON_CATEGORIES=Object.freeze(['fist','sword','blade','spear','staff','whip','dart']);
@@ -86,8 +86,8 @@
     presetId:'duel_melee',
     referenceActionId:null,
     anchors:{
-      actor:{id:'actor_a',label:'我方 A',side:'ally',x:.12,y:.82,facing:1,visible:true,locked:true},
-      target:{id:'target_b',label:'敌方 B',side:'enemy',x:.88,y:.82,facing:-1,visible:true,locked:true}
+      actor:{id:'actor_a',label:'我方 A',side:'ally',x:.20,y:.82,facing:1,visible:true,locked:true},
+      target:{id:'target_b',label:'敌方 B',side:'enemy',x:.80,y:.82,facing:-1,visible:true,locked:true}
     },
     guides:{ground:true,distance:true,path:true,grid:false,formation:false,previousKeyframe:false,referenceAction:false}
   });
@@ -224,14 +224,12 @@
     let dz=(Number.isFinite(Number(depth))?Number(depth):Number(fallback?.z))-origin.z;
     const maxReach=Math.max(.0001,l1+l2-.0001),minReach=Math.max(.0001,Math.abs(l1-l2)+.0001);
     if(Math.abs(dz)>maxReach)dz=clamp(dz,-maxReach,maxReach);
-    // If a Z-aligned limb leaves almost no planar freedom (< 4px), smoothly relax
-    // depth so dragging the wrist in side view is never frozen while preserving
-    // strict depth locking for normal angled limbs.
-    if(Math.sqrt(Math.max(0,maxReach*maxReach-dz*dz))<4){
-      const desiredPlanar=Math.min(planar,maxReach);
-      const maxAllowedDz=Math.sqrt(Math.max(0,maxReach*maxReach-desiredPlanar*desiredPlanar));
-      if(Math.abs(dz)>maxAllowedDz)dz=Math.sign(dz)*maxAllowedDz;
-    }
+    // Keep the limb's 3D depth strictly locked while the cursor stays inside
+    // the current depth slice, and smoothly relax |dz| along the sphere of
+    // radius maxReach only when the user pulls farther out on screen.
+    const desiredPlanar=Math.min(planar,maxReach);
+    const maxAllowedDz=Math.sqrt(Math.max(0,maxReach*maxReach-desiredPlanar*desiredPlanar));
+    if(Math.abs(dz)>maxAllowedDz)dz=Math.sign(dz)*maxAllowedDz;
     const minPlanar=Math.sqrt(Math.max(0,minReach*minReach-dz*dz)),maxPlanar=Math.sqrt(Math.max(0,maxReach*maxReach-dz*dz));
     const radius=clamp(planar,minPlanar,Math.max(minPlanar,maxPlanar)),scale=radius/planar;
     return {x:origin.x+dx*scale,y:origin.y+dy*scale,z:origin.z+dz};
@@ -251,8 +249,10 @@
   function moveMiddleJointView(p,chain,target,referencePose,depth){
     const before=rig(p),origin=before[chain.root],middle=before[defs[chain.upper].b],reference=(referencePose?rig(referencePose):before)[chain.end],l1=p[chain.upper+'Len'];let dx=Number(target?.x)-origin.x,dy=Number(target?.y)-origin.y,dz=(Number.isFinite(Number(depth))?Number(depth):middle.z)-origin.z,planar=Math.hypot(dx,dy);
     if(planar<.000001){dx=middle.x-origin.x;dy=middle.y-origin.y;planar=Math.hypot(dx,dy)||1;}
-    if(Math.sqrt(Math.max(0,l1*l1-dz*dz))<4){
-      const desiredPlanar=Math.min(planar,Math.max(.0001,l1-.0001));
+    const maxUpper=Math.max(.0001,l1-.0001);
+    if(Math.abs(dz)>maxUpper)dz=clamp(dz,-maxUpper,maxUpper);
+    if(Math.sqrt(Math.max(0,l1*l1-dz*dz))<Math.min(10,l1*.25)){
+      const desiredPlanar=Math.min(planar,maxUpper);
       const maxDz=Math.sqrt(Math.max(0,l1*l1-desiredPlanar*desiredPlanar));
       if(Math.abs(dz)>maxDz)dz=Math.sign(dz)*maxDz;
     }
@@ -262,6 +262,33 @@
       if(!best||score<best.score)best={plane,upper,lower,score};
     }
     p[chain.plane]+=shortest(p[chain.plane],best.plane);p[chain.upper]+=shortest(p[chain.upper],best.upper);p[chain.lower]=best.lower;
+  }
+  function rotateChainFKView(p,chain,target,depth,snapStep=0){
+    const before=rig(p),origin=before[chain.root],middle=before[defs[chain.upper].b],l1=p[chain.upper+'Len'];
+    let dx=Number(target?.x)-origin.x,dy=Number(target?.y)-origin.y,planar=Math.hypot(dx,dy);
+    if(planar<.000001){dx=middle.x-origin.x;dy=middle.y-origin.y;planar=Math.hypot(dx,dy)||1;}
+    let screenDeg=deg(Math.atan2(dy,dx));
+    if(Number.isFinite(snapStep)&&snapStep>0)screenDeg=Math.round(screenDeg/snapStep)*snapStep;
+    const screenRad=rad(screenDeg),ux=Math.cos(screenRad),uy=Math.sin(screenRad);
+    let dz=(Number.isFinite(Number(depth))?Number(depth):middle.z)-origin.z;
+    const maxUpper=Math.max(.0001,l1-.0001);
+    if(Math.abs(dz)>maxUpper)dz=clamp(dz,-maxUpper,maxUpper);
+    if(Math.sqrt(Math.max(0,l1*l1-dz*dz))<Math.min(10,l1*.25)){
+      const desiredPlanar=Math.min(Math.max(planar,Math.min(12,l1*.5)),maxUpper);
+      const maxDz=Math.sqrt(Math.max(0,l1*l1-desiredPlanar*desiredPlanar));
+      if(Math.abs(dz)>maxDz)dz=Math.sign(dz)*maxDz;
+    }
+    const radius=Math.sqrt(Math.max(0,l1*l1-dz*dz));
+    const vx=ux*radius,vy=uy*radius,vz=dz;
+    const horizontal=Math.hypot(vx,vz),basePhi=horizontal>.000001?Math.atan2(vz,vx):rad(p[chain.plane]-p.yaw);
+    let best=null;
+    for(const add of [0,Math.PI]){
+      const phi=basePhi+add,radial=vx*Math.cos(phi)+vz*Math.sin(phi),upperGlobal=deg(Math.atan2(vy,radial)),plane=p.yaw+deg(phi),upper=upperGlobal-parentAngle(p,chain.upper);
+      const score=Math.abs(shortest(p[chain.plane],plane))+Math.abs(shortest(p[chain.upper],upper));
+      if(!best||score<best.score)best={plane,upper,score};
+    }
+    p[chain.plane]+=shortest(p[chain.plane],best.plane);
+    p[chain.upper]+=shortest(p[chain.upper],best.upper);
   }
   const layerLabels = {head:'头部',torso:'躯干',...labels};
   // Attachments are deliberately separate from the body visibility map.  A
@@ -372,6 +399,107 @@
     const angle=rad(socket.rotation),dx=finiteOr(source.x,socket.x)-socket.x,dy=finiteOr(source.y,socket.y)-socket.y;
     return normalizeAttachmentTransform({x:dx*Math.cos(angle)+dy*Math.sin(angle),y:-dx*Math.sin(angle)+dy*Math.cos(angle),rotation:finiteOr(source.rotation,socket.rotation)-socket.rotation,scaleX,scaleY});
   }
+  const MIRROR_SOCKET_MAP=Object.freeze({lsh:'rsh',rsh:'lsh',le:'re',re:'le',lw:'rw',rw:'lw',lh:'rh',rh:'lh',lk:'rk',rk:'lk',la:'ra',ra:'la'});
+  const MIRROR_BONE_MAP=Object.freeze({lu:'ru',ru:'lu',ll:'rl',rl:'ll',lt:'rt',rt:'lt',ls:'rs',rs:'ls'});
+  function cleanZero(value){return Object.is(value,-0)||value===0?0:value;}
+  function mirrorPose(value){
+    const source=value&&typeof value==='object'?value:base;
+    const p=copy(source);
+    const yaw=finiteOr(source.yaw,0);
+    const nextYaw=cleanZero(wrapYaw(-yaw));
+    const torso=finiteOr(source.torso,base.torso);
+    const torsoPlane=finiteOr(source.torsoPlane,base.torsoPlane);
+    const torsoCurve=finiteOr(source.torsoCurve,0);
+    const torsoCurvePlane=finiteOr(source.torsoCurvePlane,yaw);
+    let nextTorsoCurve=cleanZero(torsoCurve);
+    let nextTorsoCurvePlane=nextYaw;
+    if(torsoCurve){
+      const axis=vector(source,'torso');
+      const axisLength=Math.max(1e-8,Math.hypot(axis.x,axis.y,axis.z));
+      const direction={x:axis.x/axisLength,y:axis.y/axisLength,z:axis.z/axisLength};
+      const plane=rad(torsoCurvePlane-yaw);
+      const guide={x:Math.cos(plane),y:0,z:Math.sin(plane)};
+      const dot=guide.x*direction.x+guide.z*direction.z;
+      const normalLength=Math.hypot(guide.x-dot*direction.x,-dot*direction.y,guide.z-dot*direction.z);
+      nextTorsoCurvePlane=cleanZero(shortest(0,180-torsoCurvePlane));
+      if(normalLength<1e-8)nextTorsoCurve=cleanZero(-torsoCurve);
+    }
+    p.x=cleanZero(finiteOr(source.x,0));
+    p.y=cleanZero(finiteOr(source.y,0));
+    p.yaw=nextYaw;
+    p.torso=cleanZero(shortest(0,180-torso));
+    p.torsoLen=finiteOr(source.torsoLen,bodyProfile.torsoLength);
+    p.torsoPlane=cleanZero(shortest(0,-torsoPlane));
+    p.torsoCurve=nextTorsoCurve;
+    p.torsoCurvePlane=nextTorsoCurvePlane;
+    p.head=cleanZero(-finiteOr(source.head,0));
+    p.headPlane=cleanZero(shortest(0,-finiteOr(source.headPlane,base.headPlane)));
+    p.leftArmPlane=cleanZero(shortest(0,-finiteOr(source.rightArmPlane,base.rightArmPlane)));
+    p.rightArmPlane=cleanZero(shortest(0,-finiteOr(source.leftArmPlane,base.leftArmPlane)));
+    p.leftLegPlane=cleanZero(shortest(0,-finiteOr(source.rightLegPlane,base.rightLegPlane)));
+    p.rightLegPlane=cleanZero(shortest(0,-finiteOr(source.leftLegPlane,base.leftLegPlane)));
+    p.lu=cleanZero(shortest(0,-finiteOr(source.ru,base.ru)));
+    p.ru=cleanZero(shortest(0,-finiteOr(source.lu,base.lu)));
+    p.ll=cleanZero(-finiteOr(source.rl,base.rl));
+    p.rl=cleanZero(-finiteOr(source.ll,base.ll));
+    p.lt=cleanZero(shortest(0,180-finiteOr(source.rt,base.rt)));
+    p.rt=cleanZero(shortest(0,180-finiteOr(source.lt,base.lt)));
+    p.ls=cleanZero(-finiteOr(source.rs,base.rs));
+    p.rs=cleanZero(-finiteOr(source.ls,base.ls));
+    for(const [left,right] of [['lu','ru'],['ll','rl'],['lt','rt'],['ls','rs']]){
+      p[left+'Len']=finiteOr(source[right+'Len'],base[right+'Len']);
+      p[right+'Len']=finiteOr(source[left+'Len'],base[left+'Len']);
+      p[left+'Curve']=cleanZero(-finiteOr(source[right+'Curve'],0));
+      p[right+'Curve']=cleanZero(-finiteOr(source[left+'Curve'],0));
+    }
+    return p;
+  }
+  function mirrorVisibility(value){
+    const source=value&&typeof value==='object'?value:defaultVisibility();
+    const next=copy(source);
+    for(const [left,right] of [['lu','ru'],['ll','rl'],['lt','rt'],['ls','rs']]){
+      next[left]=source[right]!==false;
+      next[right]=source[left]!==false;
+    }
+    if(next.torso===undefined)next.torso=true;
+    if(next.head===undefined)next.head=true;
+    return next;
+  }
+  function mirrorAttachment(oldPose,mirroredPose,value){
+    const sourcePose=oldPose&&typeof oldPose==='object'?oldPose:base;
+    const targetPose=mirroredPose&&typeof mirroredPose==='object'?mirroredPose:mirrorPose(sourcePose);
+    const item=normalizeAttachment(value);
+    const originX=finiteOr(sourcePose.x,0);
+    const world=attachmentWorldTransform(sourcePose,item);
+    const mirroredWorld={
+      x:cleanZero(2*originX-world.x),
+      y:cleanZero(world.y),
+      rotation:cleanZero(shortest(0,-(world.rotation||0))),
+      scaleX:world.scaleX,
+      scaleY:world.scaleY
+    };
+    const next=copy(item);
+    next.flipX=!item.flipX;
+    if(next.binding?.mode==='bone'&&next.binding.socketId){
+      next.binding.socketId=MIRROR_SOCKET_MAP[next.binding.socketId]||next.binding.socketId;
+    }
+    const local=attachmentLocalFromWorld(targetPose,next,mirroredWorld);
+    local.x=cleanZero(local.x);
+    local.y=cleanZero(local.y);
+    local.rotation=cleanZero(shortest(0,local.rotation));
+    next.transform=local;
+    return normalizeAttachment(next);
+  }
+  function mirrorSnapshot(value){
+    const source=value&&typeof value==='object'?value:snapshot();
+    const oldPose=source.pose&&typeof source.pose==='object'?source.pose:base;
+    const pose=mirrorPose(oldPose);
+    const visibility=mirrorVisibility(source.visibility);
+    const attachments=Array.isArray(source.attachments)
+      ? normalizeAttachments(source.attachments.map(item=>mirrorAttachment(oldPose,pose,item)))
+      : [];
+    return {pose,visibility,attachments};
+  }
   function attachmentPairs(fromValue,toValue,progress){
     const a=normalizeAttachments(fromValue),b=normalizeAttachments(toValue),matches=new Map(),used=new Set();
     const match=predicate=>a.forEach((start,index)=>{
@@ -465,7 +593,7 @@
     playback:{loop:'none',endPolicy:'hold',speed:1},
     frames:[{id:'frame_0',u:0,...snapshot(),poseId:null,position:{progress:0,lateral:0,vertical:0},transition:{type:'smooth',peak:.5,strength:1}}],
     rootMotion:{mode:'none',basis:'body_height',points:[{u:0,progress:0,lateral:0,vertical:0,transition:{type:'smooth',peak:.5,strength:1}}]},
-    markers:[],effects:[],previewContext:defaultPreviewContext()
+    markers:[],effects:[],proceduralEffects:[],previewContext:defaultPreviewContext()
   };}
   function defaultTimelineAction(id='timeline_default',timeline=defaultTimeline()){
     const value=copy(timeline);return {id,name:value.name,parentId:null,category:null,timeline:value};
@@ -860,10 +988,19 @@
     if(point?.space!=='actor_local'||attackPointType(marker)!=='melee')return null;
     return HIT_REGIONS.includes(marker?.payload?.hitRegion)?marker.payload.hitRegion:DEFAULT_HIT_REGION;
   }
+  const TIMELINE_EFFECT_ANCHORS=Object.freeze(['actor','actor_fixed','target_fixed','target','path','enemy_formation']);
+  const TIMELINE_EFFECT_ANCHOR_LABELS=Object.freeze({
+    actor:'跟随施展者',
+    actor_fixed:'施展绝对位',
+    target_fixed:'目标绝对位',
+    target:'目标定格点',
+    path:'沿 A→B 路径',
+    enemy_formation:'敌阵绝对位'
+  });
   function normalizeTimelineEffectFrame(value={}){
     const source=value&&typeof value==='object'?value:{},raw=source.transform&&typeof source.transform==='object'?source.transform:{};
     return {u:Number.isInteger(source.u)?clamp(source.u,0,TIMELINE_BASIS):0,
-      ...(['actor','target','path'].includes(source.anchor)?{anchor:source.anchor}:{}),
+      ...(TIMELINE_EFFECT_ANCHORS.includes(source.anchor)?{anchor:source.anchor}:{}),
       transform:{x:clamp(finiteOr(raw.x,0),-10,10),y:clamp(finiteOr(raw.y,0),-10,10),
         rotation:clamp(finiteOr(raw.rotation,0),-100000,100000),scaleX:normalizeScale(raw.scaleX),scaleY:normalizeScale(raw.scaleY),
         pathProgress:clamp(finiteOr(raw.pathProgress,0),0,1)},
@@ -876,7 +1013,7 @@
       name:validName(source.name)?source.name:'时间轴特效',
       assetId:typeof source.assetId==='string'&&TIMELINE_ID_PATTERN.test(source.assetId)?source.assetId:'missing_asset',
       visible:source.visible!==false,
-      anchor:['actor','target','path'].includes(source.anchor)?source.anchor:'actor',
+      anchor:TIMELINE_EFFECT_ANCHORS.includes(source.anchor)?source.anchor:'actor',
       layer:source.layer==='behind'?'behind':'front',
       condition:{markerId:typeof condition.markerId==='string'&&TIMELINE_ID_PATTERN.test(condition.markerId)?condition.markerId:null,
         outcome:['hit','dodge','parry'].includes(condition.outcome)?condition.outcome:'always'},
@@ -934,18 +1071,34 @@
   }
   function resolveTimelineEffectPosition(sample,context={}){
     if(!sample)return null;
-    const actor=context.actorVisualAnchor||context.actorAnchor||{x:0,y:0},target=context.targetVisualAnchor||context.targetAnchor||actor,
-      pathActor=context.pathActorAnchor||context.actorAnchor||actor,pathTarget=context.pathTargetAnchor||context.targetAnchor||target,
-      height=Math.max(.0001,Number(context.bodyHeight)||165),targetHeight=Math.max(.0001,Number(context.targetBodyHeight)||height),facing=context.actorFacing===-1||context.facing===-1?-1:
+    const actor=context.actorVisualAnchor||context.actorAnchor||{x:0,y:0},
+      actorFixed=context.actorFixedAnchor||context.actorAnchor||actor,
+      targetFixed=context.targetAnchor||context.targetVisualAnchor||actor,
+      target=context.targetVisualAnchor||context.targetAnchor||actor,
+      pathActor=context.pathActorAnchor||context.actorAnchor||actor,
+      pathTarget=context.pathTargetAnchor||context.targetAnchor||target,
+      enemyFormation=context.enemyFormationAnchor||targetFixed,
+      height=Math.max(.0001,Number(context.bodyHeight)||165),
+      targetHeight=Math.max(.0001,Number(context.targetBodyHeight)||height),
+      enemyFormationHeight=Math.max(.0001,Number(context.enemyFormationAnchor?.bodyHeight)||targetHeight),
+      facing=context.actorFacing===-1||context.facing===-1?-1:
         context.actorFacing===1||context.facing===1?1:(target.x<actor.x?-1:1),t=sample.transform||{};
     const targetFacing=context.targetFacing===-1?-1:context.targetFacing===1?1:facing;
     const point=position=>{
       const transform=position.transform||{},progress=clamp(finiteOr(transform.pathProgress,0),0,1),
-        origin=position.anchor==='target'?target:position.anchor==='path'?{
-          x:pathActor.x+(pathTarget.x-pathActor.x)*progress,
-          y:pathActor.y+(pathTarget.y-pathActor.y)*progress}:actor,
-        localHeight=position.anchor==='target'?targetHeight:height,
-        localFacing=position.anchor==='target'?targetFacing:facing;
+        anchor=position.anchor||'actor';
+      let origin=actor,localHeight=height,localFacing=facing;
+      if(anchor==='actor_fixed'){
+        origin=actorFixed;
+      }else if(anchor==='target_fixed'){
+        origin=targetFixed;localHeight=targetHeight;localFacing=facing;
+      }else if(anchor==='target'){
+        origin=target;localHeight=targetHeight;localFacing=targetFacing;
+      }else if(anchor==='enemy_formation'){
+        origin=enemyFormation;localHeight=enemyFormationHeight;localFacing=facing;
+      }else if(anchor==='path'){
+        origin={x:pathActor.x+(pathTarget.x-pathActor.x)*progress,y:pathActor.y+(pathTarget.y-pathActor.y)*progress};
+      }
       return {x:origin.x+localFacing*finiteOr(transform.x,0)*localHeight,
         y:origin.y+finiteOr(transform.y,0)*localHeight};
     };
@@ -957,6 +1110,182 @@
     return {x:location.x,y:location.y,
       rotation:facing*finiteOr(t.rotation,0),scaleX:facing*finiteOr(t.scaleX,1),scaleY:finiteOr(t.scaleY,1),
       opacity:clamp(finiteOr(sample.opacity,1),0,1)};
+  }
+  const PROCEDURAL_EFFECT_KINDS=Object.freeze(['afterimage','weapon_trail','limb_trail','motion_smear','speed_lines','ink_phase']);
+  const PROCEDURAL_EFFECT_KIND_LABELS=Object.freeze({
+    afterimage:'人物剪影残影',
+    weapon_trail:'武器挥砍刀光',
+    limb_trail:'空手肢体弧光',
+    motion_smear:'极速拉丝涂抹',
+    speed_lines:'破风速度线',
+    ink_phase:'瞬移墨散闪现'
+  });
+  const PROCEDURAL_EFFECT_COLOR_SWATCHES=Object.freeze([
+    {id:'cyan',label:'青霜',color:'#62d0ca',secondary:'#f0ffff'},
+    {id:'ink',label:'水墨',color:'#202932',secondary:'#c7dce6'},
+    {id:'crimson',label:'赤焰',color:'#e2523d',secondary:'#fff0c4'},
+    {id:'gold',label:'流金',color:'#e6b34b',secondary:'#fff9df'},
+    {id:'violet',label:'幽紫',color:'#9d6be8',secondary:'#f3e8ff'},
+    {id:'ivory',label:'素白',color:'#d6e8f0',secondary:'#ffffff'},
+    {id:'actor',label:'随角色',color:'actor',secondary:'#f4fbff'}
+  ]);
+  const PROCEDURAL_EFFECT_PRESETS=Object.freeze([
+    {presetId:'afterimage_qingfeng',kind:'afterimage',name:'清风残影',desc:'青霜淡墨逐帧留影，轻功突进与绕后穿刺最搭',layer:'behind',tailMs:120,color:'#5ccbc5',secondaryColor:'#ebffff',opacity:.86,params:{count:4,spacingMs:34,style:'ink',includeWeapons:true,scaleDecay:.03}},
+    {presetId:'afterimage_crimson',kind:'afterimage',name:'血影疾闪',desc:'赤红高亮轮廓描边残影，杀意凛然的高速连斩',layer:'behind',tailMs:110,color:'#e0493e',secondaryColor:'#ffd6cc',opacity:.9,params:{count:5,spacingMs:28,style:'outline',includeWeapons:true,scaleDecay:.02}},
+    {presetId:'weapon_trail_qingfeng',kind:'weapon_trail',name:'水墨剑气',desc:'贴合武器刃尖与刃根的渐变剑气丝带，自带锋锐高光刃线',layer:'front',tailMs:120,color:'#63d3cd',secondaryColor:'#f5ffff',opacity:.92,params:{target:'all',lengthMs:135,widthScale:1.05,coreGlow:true}},
+    {presetId:'weapon_trail_flame',kind:'weapon_trail',name:'赤焰刀光',desc:'炽烈金红弧形刀光，重劈与连砍极具压迫感',layer:'front',tailMs:125,color:'#e4543a',secondaryColor:'#fff1c2',opacity:.94,params:{target:'all',lengthMs:145,widthScale:1.15,coreGlow:true}},
+    {presetId:'weapon_trail_ink',kind:'weapon_trail',name:'浓墨重锋',desc:'玄墨笔触重锋刀光，苍劲冷冽的国风水墨质感',layer:'front',tailMs:130,color:'#1e2730',secondaryColor:'#d9ebf2',opacity:.92,params:{target:'all',lengthMs:150,widthScale:1.2,coreGlow:true}},
+    {presetId:'limb_trail_palm',kind:'limb_trail',name:'掌风弧影',desc:'追踪前手出掌轨迹，按速度自动粗细变化的内力流光',layer:'front',tailMs:105,color:'#65cfc8',secondaryColor:'#f2ffff',opacity:.9,params:{limb:'front_hand',lengthMs:125,width:1.05,coreGlow:true}},
+    {presetId:'limb_trail_kick',kind:'limb_trail',name:'旋风腿影',desc:'追踪前脚凌空扫踢，流金气劲弧光凌厉舒展',layer:'front',tailMs:110,color:'#e6b34b',secondaryColor:'#fff9dc',opacity:.9,params:{limb:'front_foot',lengthMs:130,width:1.15,coreGlow:true}},
+    {presetId:'motion_smear_flash',kind:'motion_smear',name:'一闪拉丝',desc:'沿冲刺方向拉出锐利水墨拖丝与极速重影，爆发力拉满',layer:'behind',tailMs:95,color:'#72d8d2',secondaryColor:'#ffffff',opacity:.88,params:{streaks:7,lengthScale:1.15,ghostEcho:true}},
+    {presetId:'speed_lines_gust',kind:'speed_lines',name:'破风速度线',desc:'沿位移反方向错落流逝的梭形破空气流线',layer:'behind',tailMs:75,color:'#cde8f0',secondaryColor:'#ffffff',opacity:.82,params:{count:8,lengthScale:1.1,spread:1.0}},
+    {presetId:'ink_phase_blink',kind:'ink_phase',name:'移形换影',desc:'段中化墨隐没并逸散墨点，临近终点帧凝形现身',layer:'front',tailMs:0,color:'#23303a',secondaryColor:'#72d6d0',opacity:.92,params:{minOpacity:.1,fadeOutAt:.24,fadeInAt:.78,particles:12}}
+  ]);
+  const HEX_OR_ACTOR_COLOR=/^(?:actor|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})$/;
+  function normalizeProceduralColor(value,fallback='#62d0ca'){
+    const raw=typeof value==='string'?value.trim():'';
+    return HEX_OR_ACTOR_COLOR.test(raw)?raw:fallback;
+  }
+  function normalizeProceduralParams(kind,raw={}){
+    const p=raw&&typeof raw==='object'?raw:{};
+    if(kind==='afterimage')return {
+      count:clamp(Math.round(finiteOr(p.count,4)),2,10),
+      spacingMs:clamp(Math.round(finiteOr(p.spacingMs,34)),10,160),
+      style:['ink','outline','tint'].includes(p.style)?p.style:'ink',
+      includeWeapons:p.includeWeapons!==false,
+      scaleDecay:clamp(finiteOr(p.scaleDecay,.03),0,.15)
+    };
+    if(kind==='weapon_trail')return {
+      target:['all','main','off'].includes(p.target)?p.target:'all',
+      lengthMs:clamp(Math.round(finiteOr(p.lengthMs,135)),30,450),
+      widthScale:clamp(finiteOr(p.widthScale,1.05),.3,2.5),
+      coreGlow:p.coreGlow!==false
+    };
+    if(kind==='limb_trail')return {
+      limb:['front_hand','back_hand','front_foot','back_foot','both_hands','both_feet'].includes(p.limb)?p.limb:'front_hand',
+      lengthMs:clamp(Math.round(finiteOr(p.lengthMs,125)),30,450),
+      width:clamp(finiteOr(p.width,1.05),.3,2.5),
+      coreGlow:p.coreGlow!==false
+    };
+    if(kind==='motion_smear')return {
+      streaks:clamp(Math.round(finiteOr(p.streaks,7)),3,14),
+      lengthScale:clamp(finiteOr(p.lengthScale,1.15),.3,2.5),
+      ghostEcho:p.ghostEcho!==false
+    };
+    if(kind==='speed_lines')return {
+      count:clamp(Math.round(finiteOr(p.count,8)),3,18),
+      lengthScale:clamp(finiteOr(p.lengthScale,1.1),.3,2.5),
+      spread:clamp(finiteOr(p.spread,1),.4,2)
+    };
+    return {
+      minOpacity:clamp(finiteOr(p.minOpacity,.1),0,.6),
+      fadeOutAt:clamp(finiteOr(p.fadeOutAt,.24),.05,.48),
+      fadeInAt:clamp(finiteOr(p.fadeInAt,.78),.52,.95),
+      particles:clamp(Math.round(finiteOr(p.particles,12)),0,28)
+    };
+  }
+  function normalizeProceduralEffectClip(value={},index=0){
+    const source=value&&typeof value==='object'?value:{};
+    const kind=PROCEDURAL_EFFECT_KINDS.includes(source.kind)?source.kind:'afterimage';
+    const defaultLayer=(kind==='weapon_trail'||kind==='limb_trail'||kind==='ink_phase')?'front':'behind';
+    const defaultTail=kind==='ink_phase'?0:(kind==='speed_lines'?75:115);
+    const hasStartU=Number.isInteger(source.startU)&&source.startU>=0&&source.startU<=TIMELINE_BASIS;
+    const hasEndU=Number.isInteger(source.endU)&&source.endU>=0&&source.endU<=TIMELINE_BASIS;
+    const validFreeSpan=hasStartU&&hasEndU&&source.endU>source.startU;
+    return {
+      id:typeof source.id==='string'&&TIMELINE_ID_PATTERN.test(source.id)?source.id:'proc_fx_'+index,
+      name:validName(source.name)?source.name:(PROCEDURAL_EFFECT_KIND_LABELS[kind]||'程序化特效'),
+      kind,
+      visible:source.visible!==false,
+      layer:source.layer==='front'||source.layer==='behind'?source.layer:defaultLayer,
+      ...(validFreeSpan?{startU:source.startU,endU:source.endU}:{}),
+      fromFrameId:typeof source.fromFrameId==='string'&&TIMELINE_ID_PATTERN.test(source.fromFrameId)?source.fromFrameId:null,
+      toFrameId:typeof source.toFrameId==='string'&&TIMELINE_ID_PATTERN.test(source.toFrameId)?source.toFrameId:null,
+      tailMs:clamp(Math.round(finiteOr(source.tailMs,defaultTail)),0,500),
+      color:normalizeProceduralColor(source.color,'#62d0ca'),
+      secondaryColor:normalizeProceduralColor(source.secondaryColor,'#f0ffff'),
+      opacity:clamp(finiteOr(source.opacity,.9),.05,1),
+      params:normalizeProceduralParams(kind,source.params)
+    };
+  }
+  function resolveProceduralEffectRange(timeline,clip){
+    if(!clip)return null;
+    const frames=timeline?.frames||[];
+    if(Number.isInteger(clip.startU)&&Number.isInteger(clip.endU)&&clip.endU>clip.startU){
+      const startU=clamp(clip.startU,0,TIMELINE_BASIS-1),endU=clamp(clip.endU,startU+1,TIMELINE_BASIS);
+      const fromIndex=frames.findIndex(f=>f.u===startU),toIndex=frames.findIndex(f=>f.u===endU);
+      return {startU,endU,free:true,fromIndex,toIndex,fromFrame:fromIndex>=0?frames[fromIndex]:null,toFrame:toIndex>=0?frames[toIndex]:null};
+    }
+    if(frames.length<2)return null;
+    let fromIndex=clip.fromFrameId?frames.findIndex(f=>f.id===clip.fromFrameId):-1;
+    let toIndex=clip.toFrameId?frames.findIndex(f=>f.id===clip.toFrameId):-1;
+    if(fromIndex<0&&toIndex<0){fromIndex=0;toIndex=1;}
+    else if(fromIndex<0){fromIndex=Math.max(0,toIndex-1);}
+    else if(toIndex<0){toIndex=Math.min(frames.length-1,fromIndex+1);}
+    if(fromIndex===toIndex){
+      if(toIndex<frames.length-1)toIndex+=1;
+      else if(fromIndex>0)fromIndex-=1;
+      else return null;
+    }
+    if(fromIndex>toIndex){const tmp=fromIndex;fromIndex=toIndex;toIndex=tmp;}
+    const fromFrame=frames[fromIndex],toFrame=frames[toIndex];
+    if(!fromFrame||!toFrame||toFrame.u<=fromFrame.u)return null;
+    return {startU:fromFrame.u,endU:toFrame.u,free:false,fromIndex,toIndex,fromFrame,toFrame};
+  }
+  function shiftProceduralEffectClip(timeline,clip,deltaU){
+    const range=resolveProceduralEffectRange(timeline,clip);
+    if(!range)return clip;
+    const span=range.endU-range.startU;
+    const nextStart=clamp(Math.round(range.startU+finiteOr(deltaU,0)),0,TIMELINE_BASIS-span);
+    return normalizeProceduralEffectClip({...clip,startU:nextStart,endU:nextStart+span,fromFrameId:null,toFrameId:null});
+  }
+  function resizeProceduralEffectClip(timeline,clip,edge,targetU){
+    const range=resolveProceduralEffectRange(timeline,clip);
+    if(!range)return clip;
+    const minSpan=10;
+    let startU=range.startU,endU=range.endU;
+    if(edge==='start'){
+      startU=clamp(Math.round(finiteOr(targetU,startU)),0,Math.max(0,endU-minSpan));
+    }else if(edge==='end'){
+      endU=clamp(Math.round(finiteOr(targetU,endU)),Math.min(TIMELINE_BASIS,startU+minSpan),TIMELINE_BASIS);
+    }
+    return normalizeProceduralEffectClip({...clip,startU,endU,fromFrameId:null,toFrameId:null});
+  }
+  function resolveWeaponTrailPoints(asset,bounds=null){
+    const vb=Array.isArray(asset?.viewBox)&&asset.viewBox.length===4?asset.viewBox:[0,0,100,100];
+    const vw=Math.max(.0001,Number(vb[2])||100),vh=Math.max(.0001,Number(vb[3])||100);
+    const pivot={x:clamp(finiteOr(asset?.pivot?.x,.5),0,1),y:clamp(finiteOr(asset?.pivot?.y,.5),0,1)};
+    const hasConfigured=Boolean(asset?.trailStart&&asset?.trailEnd&&Number.isFinite(Number(asset.trailStart.x))&&Number.isFinite(Number(asset.trailStart.y))&&Number.isFinite(Number(asset.trailEnd.x))&&Number.isFinite(Number(asset.trailEnd.y)));
+    if(hasConfigured){
+      return {
+        pivot,
+        trailStart:{x:clamp(Number(asset.trailStart.x),0,1),y:clamp(Number(asset.trailStart.y),0,1)},
+        trailEnd:{x:clamp(Number(asset.trailEnd.x),0,1),y:clamp(Number(asset.trailEnd.y),0,1)},
+        configured:Boolean(asset.pointsConfigured)
+      };
+    }
+    const bx=bounds&&Number.isFinite(bounds.x)?bounds.x:vb[0];
+    const by=bounds&&Number.isFinite(bounds.y)?bounds.y:vb[1];
+    const bw=bounds&&Number.isFinite(bounds.width)&&bounds.width>0?bounds.width:vw;
+    const bh=bounds&&Number.isFinite(bounds.height)&&bounds.height>0?bounds.height:vh;
+    const minX=clamp((bx-vb[0])/vw,0,1),maxX=clamp((bx+bw-vb[0])/vw,0,1);
+    const minY=clamp((by-vb[1])/vh,0,1),maxY=clamp((by+bh-vb[1])/vh,0,1);
+    const midX=(minX+maxX)/2,midY=(minY+maxY)/2;
+    const aspect=Math.max(bw,bh)/Math.max(1,Math.min(bw,bh));
+    const edgeMidpoints=[{x:maxX,y:midY},{x:minX,y:midY},{x:midX,y:minY},{x:midX,y:maxY}];
+    const corners=[{x:maxX,y:minY},{x:minX,y:minY},{x:maxX,y:maxY},{x:minX,y:maxY}];
+    const candidates=aspect>=1.45?edgeMidpoints:[...edgeMidpoints,...corners];
+    let best=candidates[0],bestDist=-1;
+    for(const pt of candidates){
+      const d=Math.hypot((pt.x-pivot.x)*vw,(pt.y-pivot.y)*vh);
+      if(d>bestDist){bestDist=d;best=pt;}
+    }
+    const trailStart={
+      x:Number(clamp(pivot.x+(best.x-pivot.x)*.28,0,1).toFixed(4)),
+      y:Number(clamp(pivot.y+(best.y-pivot.y)*.28,0,1).toFixed(4))
+    };
+    const trailEnd={x:Number(best.x.toFixed(4)),y:Number(best.y.toFixed(4))};
+    return {pivot,trailStart,trailEnd,configured:false};
   }
   function upgradeTimeline(value){
     const needsAttackPointUpgrade=marker=>legacyUntypedAttackPoint(marker)||(
@@ -1000,6 +1329,7 @@
       return next;
     }).sort((a,b)=>a.u-b.u):[];
     const effects=Array.isArray(source.effects)?source.effects.map(normalizeTimelineEffectClip):[];
+    const proceduralEffects=Array.isArray(source.proceduralEffects)?source.proceduralEffects.map(normalizeProceduralEffectClip):[];
     if(legacyInvertedTargetFacing){
       for(const clip of effects){
         for(const frame of (clip.frames||[])){
@@ -1010,13 +1340,15 @@
         }
       }
     }
-    return markNormalizedTimeline({
+    const upgraded={
       schemaVersion:2,name:typeof source.name==='string'&&source.name.trim()?source.name:'新动作',
       duration:clamp(Math.round(duration),TIMELINE_MIN_DURATION,60000),timeBasis,
       playback:{loop:['none','loop'].includes(source.playback?.loop)?source.playback.loop:'none',endPolicy:['hold','return_to_start'].includes(source.playback?.endPolicy)?source.playback.endPolicy:'hold',speed:clamp(Number.isFinite(source.playback?.speed)?source.playback.speed:1,.05,8)},
       frames,rootMotion:{mode:['none','actor_relative','target_relative'].includes(rootMotion.mode)?rootMotion.mode:'none',basis:'body_height',points},markers,
-      effects,previewContext:normalizePreviewContext(source.previewContext)
-    });
+      effects,proceduralEffects,previewContext:normalizePreviewContext(source.previewContext)
+    };
+    if(proceduralEffects.length)ensureTimelineFrameIds(upgraded);
+    return markNormalizedTimeline(upgraded);
   }
   function validateTransition(transition){
     const value=normalizeTransition(transition);assert(transition===undefined||transition===null||typeof transition==='object','过渡曲线数据无效');
@@ -1046,7 +1378,7 @@
       assert(clip&&TIMELINE_ID_PATTERN.test(clip.id)&&!effectIds.has(clip.id),'特效轴实例编号重复或无效');effectIds.add(clip.id);
       assert(validName(clip.name)&&TIMELINE_ID_PATTERN.test(clip.assetId),'特效轴实例名称或素材编号无效');
       assert(clip.visible===undefined||typeof clip.visible==='boolean','特效轴显隐状态无效');
-      assert(['actor','target','path'].includes(clip.anchor)&&['behind','front'].includes(clip.layer),'特效轴位置参照或层级无效');
+      assert(TIMELINE_EFFECT_ANCHORS.includes(clip.anchor)&&['behind','front'].includes(clip.layer),'特效轴位置参照或层级无效');
       assert(clip.condition&&['always','hit','dodge','parry'].includes(clip.condition.outcome),'特效轴结果条件无效');
       assert(clip.condition.markerId===null||TIMELINE_ID_PATTERN.test(clip.condition.markerId),'特效轴关联攻击点编号无效');
       if(clip.condition.outcome!=='always')assert(clip.condition.markerId,'结果特效必须关联攻击点');
@@ -1054,7 +1386,7 @@
       assert(Array.isArray(clip.frames)&&clip.frames.length>=2&&clip.frames.length<=TIMELINE_LIMITS.maxEffectFrames,'每个特效须有开始和结束关键帧');
       let previousEffectU=-1;for(const frame of clip.frames){
         assert(frame&&Number.isInteger(frame.u)&&frame.u>=0&&frame.u<=TIMELINE_BASIS&&frame.u>previousEffectU,'特效轴关键帧时间无效或重复');
-        assert(frame.anchor===undefined||['actor','target','path'].includes(frame.anchor),'特效轴关键帧位置参照无效');
+        assert(frame.anchor===undefined||TIMELINE_EFFECT_ANCHORS.includes(frame.anchor),'特效轴关键帧位置参照无效');
         assert(frame.transform&&typeof frame.transform==='object'&&['x','y','rotation','scaleX','scaleY','pathProgress'].every(key=>Number.isFinite(frame.transform[key])),'特效轴变换数值无效');
         assert(Math.abs(frame.transform.x)<=10&&Math.abs(frame.transform.y)<=10&&Math.abs(frame.transform.rotation)<=100000&&
           Math.abs(frame.transform.scaleX)>=.01&&Math.abs(frame.transform.scaleX)<=100&&Math.abs(frame.transform.scaleY)>=.01&&Math.abs(frame.transform.scaleY)<=100&&
@@ -1066,6 +1398,26 @@
         const marker=tl.markers.find(item=>item.id===clip.condition.markerId&&item.kind==='impact'&&item.payload?.point?.space==='actor_local');
         assert(marker,'结果特效关联的攻击点不存在');
         assert(clip.frames[0].u>=marker.u,'条件特效不能早于关联攻击点');
+      }
+    }
+    if(tl.proceduralEffects!==undefined){
+      assert(Array.isArray(tl.proceduralEffects)&&tl.proceduralEffects.length<=TIMELINE_LIMITS.maxProceduralEffects,'程序化特效数量无效');
+      const procIds=new Set();
+      for(const clip of tl.proceduralEffects){
+        assert(clip&&TIMELINE_ID_PATTERN.test(clip.id)&&!procIds.has(clip.id),'程序化特效编号重复或无效');procIds.add(clip.id);
+        assert(validName(clip.name)&&PROCEDURAL_EFFECT_KINDS.includes(clip.kind),'程序化特效名称或类型无效');
+        assert(clip.visible===undefined||typeof clip.visible==='boolean','程序化特效显隐状态无效');
+        assert(['behind','front'].includes(clip.layer),'程序化特效层级无效');
+        assert(clip.fromFrameId===null||clip.fromFrameId===undefined||TIMELINE_ID_PATTERN.test(clip.fromFrameId),'程序化特效起始帧编号无效');
+        assert(clip.toFrameId===null||clip.toFrameId===undefined||TIMELINE_ID_PATTERN.test(clip.toFrameId),'程序化特效结束帧编号无效');
+        if(clip.startU!==undefined||clip.endU!==undefined){
+          assert(Number.isInteger(clip.startU)&&clip.startU>=0&&clip.startU<TIMELINE_BASIS&&Number.isInteger(clip.endU)&&clip.endU>clip.startU&&clip.endU<=TIMELINE_BASIS,'程序化特效起止时间无效');
+        }
+        assert(Number.isFinite(clip.tailMs)&&clip.tailMs>=0&&clip.tailMs<=500,'程序化特效余韵时长无效');
+        assert(HEX_OR_ACTOR_COLOR.test(String(clip.color||'')),'程序化特效主色无效');
+        assert(clip.secondaryColor===undefined||HEX_OR_ACTOR_COLOR.test(String(clip.secondaryColor||'')),'程序化特效高光色无效');
+        assert(Number.isFinite(clip.opacity)&&clip.opacity>=.05&&clip.opacity<=1,'程序化特效透明度无效');
+        assert(clip.params&&typeof clip.params==='object'&&!Array.isArray(clip.params),'程序化特效参数无效');
       }
     }
     const preview=normalizePreviewContext(tl.previewContext);for(const key of ['actor','target']){const anchor=preview.anchors[key];assert(anchor&&typeof anchor.id==='string'&&typeof anchor.label==='string'&&['ally','enemy'].includes(anchor.side)&&Number.isFinite(anchor.x)&&anchor.x>=0&&anchor.x<=1&&Number.isFinite(anchor.y)&&anchor.y>=.15&&anchor.y<=1&&[1,-1].includes(anchor.facing)&&typeof anchor.visible==='boolean'&&anchor.locked===true,'时间轴站位参考点无效');}assert(preview.anchors.actor.id!==preview.anchors.target.id,'时间轴站位参考点编号重复');assert(Math.abs(preview.anchors.actor.x-defaultPreviewContext().anchors.actor.x)<1e-9&&Math.abs(preview.anchors.target.x-defaultPreviewContext().anchors.target.x)<1e-9,'时间轴 A/B 位置必须使用固定参考点');
@@ -1126,6 +1478,27 @@
       '该关键帧攻击点被条件特效引用，请先调整特效绑定');
     next.frames.splice(index,1);
     next.markers=next.markers.filter(marker=>!(marker.kind==='impact'&&marker.frameId===frameId));
+    if(Array.isArray(next.proceduralEffects)&&next.proceduralEffects.length){
+      for(const clip of next.proceduralEffects){
+        if(clip.fromFrameId!==frameId&&clip.toFrameId!==frameId)continue;
+        if(next.frames.length<2){
+          clip.fromFrameId=next.frames[0]?.id||null;
+          clip.toFrameId=next.frames[0]?.id||null;
+          continue;
+        }
+        let fromIdx=clip.fromFrameId===frameId?Math.max(0,index-1):next.frames.findIndex(f=>f.id===clip.fromFrameId);
+        let toIdx=clip.toFrameId===frameId?Math.min(next.frames.length-1,index):next.frames.findIndex(f=>f.id===clip.toFrameId);
+        if(fromIdx<0)fromIdx=0;
+        if(toIdx<0)toIdx=Math.min(next.frames.length-1,fromIdx+1);
+        if(fromIdx===toIdx){
+          if(toIdx<next.frames.length-1)toIdx+=1;
+          else if(fromIdx>0)fromIdx-=1;
+        }
+        if(fromIdx>toIdx){const tmp=fromIdx;fromIdx=toIdx;toIdx=tmp;}
+        clip.fromFrameId=next.frames[fromIdx].id;
+        clip.toFrameId=next.frames[toIdx].id;
+      }
+    }
     validateTimeline(next);return markNormalizedTimeline(next);
   }
   function frameAtProgressNormalized(tl,u,hint=0){
@@ -1151,9 +1524,25 @@
     if(motion.mode==='actor_relative')return {x:start.x+fx*motion.progress*height+nx*motion.lateral*height,y:start.y+fy*motion.progress*height+ny*motion.lateral*height-motion.vertical*height,progress:motion.progress,lateral:motion.lateral,vertical:motion.vertical};
     return {x:start.x+dx*motion.progress+nx*motion.lateral*height,y:start.y+dy*motion.progress+ny*motion.lateral*height-motion.vertical*height,progress:motion.progress,lateral:motion.lateral,vertical:motion.vertical};
   }
+  const KEYFRAME_OVERSHOOT_SPAN_RATIO=4.2;
   function resolveKeyframePosition(position,context={}){
     const start=context.actorAnchor||{x:0,y:0},end=context.targetAnchor||start,height=Math.max(.0001,Number(context.bodyHeight)||165),dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length,value=normalizeKeyframePosition(position);
-    return {x:start.x+dx*value.progress+nx*value.lateral*height,y:start.y+dy*value.progress+ny*value.lateral*height-value.vertical*height};
+    let baseX,baseY;
+    if(value.progress>1){
+      const dir=Math.sign(dx)||(context.actorFacing===-1?-1:1);
+      const span=Math.max(Math.abs(dx),height*KEYFRAME_OVERSHOOT_SPAN_RATIO);
+      baseX=end.x+dir*(value.progress-1)*span;
+      baseY=end.y;
+    }else if(value.progress<0){
+      const dir=Math.sign(dx)||(context.actorFacing===-1?-1:1);
+      const span=Math.max(Math.abs(dx),height*KEYFRAME_OVERSHOOT_SPAN_RATIO);
+      baseX=start.x+dir*value.progress*span;
+      baseY=start.y;
+    }else{
+      baseX=start.x+dx*value.progress;
+      baseY=start.y+dy*value.progress;
+    }
+    return {x:baseX+nx*value.lateral*height,y:baseY+ny*value.lateral*height-value.vertical*height};
   }
   function impactOriginAt(timeline,markerOrU,context={}){
     const tl=upgradeTimeline(timeline),endU=lastKeyframeUNormalized(tl),u=clamp(Math.round(typeof markerOrU==='number'?markerOrU:markerOrU?.u||0),0,endU),motion=rootMotionAtNormalized(tl,u);
@@ -1672,6 +2061,7 @@
   return {base,bodyProfile,silhouetteProfile,labels,defs,chains,handleDefs,boneKeys,angleKeys,layerLabels,attachmentSocketIds,attachmentModes,ATTACHMENT_DEPTH_LAYERS,ATTACHMENT_DEPTH_LAYER_LABELS,TIMELINE_BASIS,MAX_TIMELINE_ACTIONS,MAX_TIMELINE_GROUPS,TIMELINE_LIMITS,TIMELINE_MIN_DURATION,TIMELINE_ACTION_CATEGORIES,ACTION_WEAPON_CATEGORIES,ACTION_WEAPON_CATEGORY_LABELS,ACTION_WEAPON_CATEGORY_SHORT_LABELS,normalizeActionWeaponCategories,ACTIVE_TIMELINE_ROLES,ACTIVE_TIMELINE_ROLE_LABELS,ACTIVE_TIMELINE_DEFAULT_DURATIONS,DEFAULT_ACTIVE_TIMELINE_ROLE,STRIKE_ANCHOR_MODES,activeTimelineRole,isReusableActiveRole,allowsAttackPoints,defaultDurationForAction,isTimelineEffectVisible,HIT_REACTION_PROFILE,HIT_REACTION_DURATION,HIT_REACTION_FRAMES,HIT_REGIONS,HIT_REGION_LABELS,DEFAULT_HIT_REGION,REACTION_REGION_CATEGORIES,OPTIONAL_REACTION_REGION_CATEGORIES,actionReactionRegion,hitRegionTargetPoint,hitRegionTargetOffsetRatio,clamp,shortest,rad,deg,copy,
     snapshot,defaultVisibility,defaultLibrary,upgradeLibrary,validatePose,validateLibrary,applyOperations,effectiveVisible,descendants,pathName,
     curveGeometry,footBottom,groundY,referencePose,referenceSnapshot,shadeHexColor,taperedCapsulePath,torsoSilhouettePath,renderSilhouetteSvg,resolveAttachmentDepthSlot,groupAttachmentNodesByDepthSlot,
-    rig,vector,globalAngle,parentAngle,displayAngle,displayLength,alignChainToView,alignTorsoToView,setDisplayAngle,setDisplayLength,setCurve,solveIK,moveMiddleJoint,solveIKView,moveMiddleJointView,
-    defaultTimeline,defaultPreviewContext,normalizePreviewContext,upgradeTimeline,normalizeTimeline:upgradeTimeline,normalizeHitReactionTimeline,normalizeHitReactionAction,hasHitReactionFrames,createTimelineSampler,prepareTimeline:createTimelineSampler,validateTimeline,normalizeTransition,normalizeKeyframePosition,ensureTimelineFrameIds,moveTimelineFrame,removeTimelineFrame,normalizeAttachmentTransform,normalizeAttachment,normalizeAttachments,linkedAttachments,attachmentWorldTransform,attachmentLocalFromWorld,socketTransform,interpolateAttachmentStates,interpolateAttachments,evaluateAttachments,easingProgress,normalizedTime,lastKeyframeU,lastKeyframeProgress,lastKeyframeTime,normalizeTimelineEffectFrame,normalizeTimelineEffectClip,shiftTimelineEffectClip,resizeTimelineEffectClip,sampleTimelineEffect,timelineEffectsAt,resolveTimelineEffectPosition,interpolate,frameAt,frameAtProgress,rootMotionAt,resolveRootMotion,resolveKeyframePosition,impactOriginAt,impactPointAt,attackPointType,attackPointRegion,markersBetween,impactEventsBetween,evaluateTimeline};
+    rig,vector,globalAngle,parentAngle,displayAngle,displayLength,alignChainToView,alignTorsoToView,setDisplayAngle,setDisplayLength,setCurve,solveIK,moveMiddleJoint,solveIKView,moveMiddleJointView,rotateChainFKView,
+    MIRROR_SOCKET_MAP,MIRROR_BONE_MAP,mirrorPose,mirrorVisibility,mirrorAttachment,mirrorSnapshot,
+    defaultTimeline,defaultPreviewContext,normalizePreviewContext,upgradeTimeline,normalizeTimeline:upgradeTimeline,normalizeHitReactionTimeline,normalizeHitReactionAction,hasHitReactionFrames,createTimelineSampler,prepareTimeline:createTimelineSampler,validateTimeline,normalizeTransition,normalizeKeyframePosition,ensureTimelineFrameIds,moveTimelineFrame,removeTimelineFrame,normalizeAttachmentTransform,normalizeAttachment,normalizeAttachments,linkedAttachments,attachmentWorldTransform,attachmentLocalFromWorld,socketTransform,interpolateAttachmentStates,interpolateAttachments,evaluateAttachments,easingProgress,normalizedTime,lastKeyframeU,lastKeyframeProgress,lastKeyframeTime,TIMELINE_EFFECT_ANCHORS,TIMELINE_EFFECT_ANCHOR_LABELS,normalizeTimelineEffectFrame,normalizeTimelineEffectClip,shiftTimelineEffectClip,resizeTimelineEffectClip,sampleTimelineEffect,timelineEffectsAt,resolveTimelineEffectPosition,PROCEDURAL_EFFECT_KINDS,PROCEDURAL_EFFECT_KIND_LABELS,PROCEDURAL_EFFECT_COLOR_SWATCHES,PROCEDURAL_EFFECT_PRESETS,normalizeProceduralEffectClip,resolveProceduralEffectRange,shiftProceduralEffectClip,resizeProceduralEffectClip,resolveWeaponTrailPoints,interpolate,frameAt,frameAtProgress,rootMotionAt,resolveRootMotion,resolveKeyframePosition,impactOriginAt,impactPointAt,attackPointType,attackPointRegion,markersBetween,impactEventsBetween,evaluateTimeline};
 });

@@ -101,6 +101,30 @@ function normalizedPivot(value) {
   return {x: Math.max(0, Math.min(1, finite(source.x, .5))), y: Math.max(0, Math.min(1, finite(source.y, .5)))};
 }
 
+function normalizedOptionalPoint(value) {
+  if (!value || typeof value !== 'object') return null;
+  const x = Number(value.x);
+  const y = Number(value.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return {
+    x: Number(Math.max(0, Math.min(1, x)).toFixed(4)),
+    y: Number(Math.max(0, Math.min(1, y)).toFixed(4))
+  };
+}
+
+function weaponPointFields(kind, source) {
+  if (kind !== 'weapon') return {};
+  const trailStart = normalizedOptionalPoint(source?.trailStart);
+  const trailEnd = normalizedOptionalPoint(source?.trailEnd);
+  const pointsConfigured = Boolean(source?.pointsConfigured && trailStart && trailEnd);
+  if (!trailStart && !trailEnd && !pointsConfigured) return {};
+  return {
+    ...(trailStart ? {trailStart} : {}),
+    ...(trailEnd ? {trailEnd} : {}),
+    pointsConfigured
+  };
+}
+
 function assetName(value, fallback = '') {
   const name = String(value ?? fallback).trim().slice(0, 80);
   if (!name) throw new Error('SVG 素材名称不能为空');
@@ -622,7 +646,7 @@ class Paperdoll2Storage {
         const stat = await fs.stat(file);
         const known = metadata.get(id) || {};
         assets.push({id,kind:location.kind,name:typeof known.name === 'string' && known.name.trim() ? known.name : id,fileName:entry.name,
-          viewBox:Array.isArray(known.viewBox)?known.viewBox:svgViewBox(svg),pivot:normalizedPivot(known.pivot),sha256:sha256(svg),bytes:Buffer.byteLength(svg, 'utf8'),updatedAt:stat.mtimeMs});
+          viewBox:Array.isArray(known.viewBox)?known.viewBox:svgViewBox(svg),pivot:normalizedPivot(known.pivot),...weaponPointFields(location.kind, known),sha256:sha256(svg),bytes:Buffer.byteLength(svg, 'utf8'),updatedAt:stat.mtimeMs});
       } catch (_) {}
     }
     return assets.sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
@@ -633,7 +657,7 @@ class Paperdoll2Storage {
     try {
       const svg = sanitizeSvg(await fs.readFile(path.join(location.directory, safeId + '.svg'), 'utf8'));
       const known = (await this.readAssetManifest(location.kind)).find(item => item?.id === safeId) || {};
-      return {id:safeId,kind:location.kind,name:known.name || safeId,svg,viewBox:Array.isArray(known.viewBox)?known.viewBox:svgViewBox(svg),pivot:normalizedPivot(known.pivot),sha256:sha256(svg)};
+      return {id:safeId,kind:location.kind,name:known.name || safeId,svg,viewBox:Array.isArray(known.viewBox)?known.viewBox:svgViewBox(svg),pivot:normalizedPivot(known.pivot),...weaponPointFields(location.kind, known),sha256:sha256(svg)};
     } catch (error) {
       if (error.code === 'ENOENT') throw new Error('SVG 素材不存在：' + safeId);
       throw new Error('SVG 素材读取失败：' + error.message);
@@ -688,6 +712,7 @@ class Paperdoll2Storage {
       if (existingSvg === svg) {
         const entry = {id:known.id,kind:location.kind,name:assetName(known.name || known.id),fileName:known.id + '.svg',
           viewBox:Array.isArray(known.viewBox)?known.viewBox:svgViewBox(svg),pivot:normalizedPivot(known.pivot),
+          ...weaponPointFields(location.kind, known),
           sha256:contentHash,updatedAt:known.updatedAt};
         return {ok:true,reused:true,asset:{...entry,bytes:Buffer.byteLength(svg, 'utf8')}};
       }
@@ -697,7 +722,7 @@ class Paperdoll2Storage {
     assertUniqueAssetName(manifest, name, safeId);
     const result = await atomicWriteFile(target, svg);
     const viewBox = svgViewBox(svg);
-    const entry = {id:safeId,kind:location.kind,name,fileName:safeId + '.svg',viewBox,pivot:normalizedPivot(payload?.pivot),sha256:result.sha256,updatedAt:Date.now()};
+    const entry = {id:safeId,kind:location.kind,name,fileName:safeId + '.svg',viewBox,pivot:normalizedPivot(payload?.pivot),...weaponPointFields(location.kind, payload),sha256:result.sha256,updatedAt:Date.now()};
     if (index >= 0) manifest[index] = entry; else manifest.push(entry);
     await atomicWriteFile(location.manifest, JSON.stringify(manifest.filter(item => item && ASSET_ID_PATTERN.test(item.id))));
     return {ok:true,reused:false,asset:{...entry,bytes:result.bytes}};
@@ -722,6 +747,7 @@ class Paperdoll2Storage {
     const previous = index >= 0 ? manifest[index] : {};
     const entry = {id:safeId,kind:location.kind,name,fileName:safeId + '.svg',
       viewBox:Array.isArray(previous.viewBox)?previous.viewBox:svgViewBox(svg),pivot:normalizedPivot(previous.pivot),
+      ...weaponPointFields(location.kind, previous),
       sha256:sha256(svg),updatedAt:Date.now()};
     if (index >= 0) manifest[index] = entry; else manifest.push(entry);
     await atomicWriteFile(location.manifest, JSON.stringify(manifest.filter(item => item && ASSET_ID_PATTERN.test(item.id))));
@@ -730,10 +756,12 @@ class Paperdoll2Storage {
   updateAssetPivot(payload) {
     return this.enqueueAsset(() => this.updateAssetPivotNow(payload));
   }
+  updateAssetPoints(payload) {
+    return this.enqueueAsset(() => this.updateAssetPivotNow(payload));
+  }
   async updateAssetPivotNow(payload) {
     const safeId = safeAssetId(payload?.id);
     const location = this.assetLocation(payload?.kind);
-    const pivot = normalizedPivot(payload?.pivot);
     const file = path.join(location.directory, safeId + '.svg');
     let svg;
     try { svg = sanitizeSvg(await fs.readFile(file, 'utf8')); }
@@ -744,9 +772,16 @@ class Paperdoll2Storage {
     const manifest = await this.readAssetManifest(location.kind);
     const index = manifest.findIndex(item => item?.id === safeId);
     const previous = index >= 0 ? manifest[index] : {};
+    const pivot = payload?.pivot !== undefined ? normalizedPivot(payload.pivot) : normalizedPivot(previous.pivot);
+    const nextPointsSource = {
+      trailStart: payload?.trailStart !== undefined ? payload.trailStart : previous.trailStart,
+      trailEnd: payload?.trailEnd !== undefined ? payload.trailEnd : previous.trailEnd,
+      pointsConfigured: payload?.pointsConfigured !== undefined ? payload.pointsConfigured : previous.pointsConfigured
+    };
     const name = typeof previous.name === 'string' && previous.name.trim() ? previous.name.trim().slice(0, 80) : safeId;
     const entry = {id:safeId,kind:location.kind,name,fileName:safeId + '.svg',
       viewBox:Array.isArray(previous.viewBox)?previous.viewBox:svgViewBox(svg),pivot,
+      ...weaponPointFields(location.kind, nextPointsSource),
       sha256:sha256(svg),updatedAt:Date.now()};
     if (index >= 0) manifest[index] = entry; else manifest.push(entry);
     await atomicWriteFile(location.manifest, JSON.stringify(manifest.filter(item => item && ASSET_ID_PATTERN.test(item.id))));

@@ -630,24 +630,32 @@
   }
   function currentDisplayItem(item=active()) { return isRandomEquipment(item)?previewItem(item):item; }
   function derivedCharacter(character=data.character) {
-    const c = {...DEFAULT_CHARACTER,...(character||{}),base:{...(character?.base||{})}};
+    const c = {...DEFAULT_CHARACTER,...(character||{}),base:{...(character?.base||{})},martial:{...(DEFAULT_CHARACTER.martial||{}),...(character?.martial||{})}};
     if (c.manual) return ATTRS.reduce((out,a)=>{out[a]=num(c.base[a]);return out;},{});
     const lv=Math.max(1, num(c.level) || 1), f=num(c.force), q=num(c.qi), b=num(c.bone), d=num(c.dex);
     const stdRate = 0.1 * lv / (lv + 85);
     const qiRate = 0.4 * lv / (lv + 15);
     const r2 = v => Math.round(v * 100) / 100;
+    const rtLv = Math.max(0, num(c.martial['套路']));
+    const inLv = Math.max(0, num(c.martial['内功']));
+    const lgLv = Math.max(0, num(c.martial['轻功']));
+    const baseCoeffs = window.__mudMartialStore?.peek?.()?.ratingBaselineCoeffs
+      || window.MudMartialCore?.DEFAULT_RATING_BASELINE_COEFFS
+      || {routine:{wai:90,nei:40,hit:32,crit:22,parry:24},internal:{wai_def:70,nei_def:70,qi:220,neili:140,non_crit:32},lightness:{dodge:55,hit:35,crit:20,parry:28},sectMultiplier:1};
+    const sm = num(baseCoeffs.sectMultiplier, 1) || 1;
+    const rc = baseCoeffs.routine || {}, ic = baseCoeffs.internal || {}, lc = baseCoeffs.lightness || {};
     return {
-      '外功攻击': r2(20 * (1 + f * 0.005 + 0.1 + stdRate)),
-      '内功攻击': r2(20 * (1 + q * 0.006 + 0.1 + stdRate)),
-      '外功防御': r2(20 * (1 + f * 0.003 + b * 0.006 + 0.1 + stdRate)),
-      '内功防御': r2(20 * (1 + b * 0.006 + q * 0.003 + 0.1 + stdRate)),
-      '气血上限': r2(300 * (1 + b * 0.01 + 0.1 + qiRate) + lv * 50),
-      '内力上限': r2(100 * (1 + q * 0.016 + 0.8 + stdRate)),
-      '命中': r2(10 * (1 + d * 0.007 + 0.05 + stdRate)),
-      '闪避': r2(10 * (1 + d * 0.006 - 0.1 + stdRate)),
-      '会心': r2(10 * (1 + d * 0.005 - 0.05 + stdRate)),
-      '御心': r2(10 * (1 + b * 0.005 + 0.2 + stdRate)),
-      '招架': r2(10 * (1 + d * 0.006 + 0.05 + stdRate))
+      '外功攻击': r2((20 + num(rc.wai) * rtLv / 100 * sm) * (1 + f * 0.005 + 0.1 + stdRate)),
+      '内功攻击': r2((20 + num(rc.nei) * rtLv / 100 * sm) * (1 + q * 0.006 + 0.1 + stdRate)),
+      '外功防御': r2((20 + num(ic.wai_def ?? ic.wai) * inLv / 100 * sm) * (1 + f * 0.003 + b * 0.006 + 0.1 + stdRate)),
+      '内功防御': r2((20 + num(ic.nei_def ?? ic.nei) * inLv / 100 * sm) * (1 + b * 0.006 + q * 0.003 + 0.1 + stdRate)),
+      '气血上限': r2((300 + num(ic.qi) * inLv / 100 * sm) * (1 + b * 0.01 + 0.1 + qiRate) + lv * 50),
+      '内力上限': r2((100 + num(ic.neili) * inLv / 100 * sm) * (1 + q * 0.016 + 0.8 + stdRate)),
+      '命中': r2((10 + (num(lc.hit) * lgLv / 100 + num(rc.hit) * rtLv / 100) * sm) * (1 + d * 0.007 + 0.05 + stdRate)),
+      '闪避': r2((10 + num(lc.dodge) * lgLv / 100 * sm) * (1 + d * 0.006 - 0.1 + stdRate)),
+      '会心': r2((10 + (num(lc.crit) * lgLv / 100 + num(rc.crit) * rtLv / 100) * sm) * (1 + d * 0.005 - 0.05 + stdRate)),
+      '御心': r2((10 + num(ic.non_crit) * inLv / 100 * sm) * (1 + b * 0.005 + 0.2 + stdRate)),
+      '招架': r2((10 + (num(lc.parry) * lgLv / 100 + num(rc.parry) * rtLv / 100) * sm) * (1 + d * 0.006 + 0.05 + stdRate))
     };
   }
   const nativeField = {'力道':'force','气劲':'qi','根骨':'bone','身法':'dex'};

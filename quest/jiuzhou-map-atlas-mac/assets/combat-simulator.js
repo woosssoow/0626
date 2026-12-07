@@ -15,11 +15,10 @@
 
   const {
     POSITIONS, POSITION_LABELS, WEAPON_PRESETS, WEAPON_TYPE_LABELS,
-    MARTIAL_TYPE_LABELS, MARTIAL_ROOT_LABELS, MARTIAL_LIBRARY, DEFAULT_ACTION,
+    MARTIAL_TYPE_LABELS,
     formationDisplayRows, formationDisplayPositions,
     pickUniqueUnitNamePreset,
     clone, clamp, normalizeFormula, normalizeScenario, defaultScenario, defaultUnit,
-    actionFromMartialPreset, martialPresetMatchesAction,
     estimateWeaponDps, BattleSimulation, simulateScenario, summarizeBatch
   } = Engine;
 
@@ -142,9 +141,11 @@
     clientPreview: isStandalonePreview,
     standaloneBridgeActive: false,
     standaloneWindowOpen: false,
-    standaloneWindowPinned: false,
+    standaloneWindowPinned: true,
     lastPreviewSyncSignature: '',
     previewBridgeUnsubscribes: [],
+    clientActorId: '',
+    clientDebugMode: false,
     clientTargetId: '',
     clientActionRailSelectedId: '',
     clientActionRailLastStrikeKey: '',
@@ -192,13 +193,6 @@
     formulaAttackerId: '',
     formulaTargetId: '',
     formulaActionKey: 'main',
-    martialLibrarySelectedId: MARTIAL_LIBRARY[0]?.id || '',
-    martialLibraryMode: 'role',
-    martialLibraryDirection: 'asc',
-    martialLibrarySort: 'cooldown',
-    martialLibraryKind: 'all',
-    martialLibraryActionIndex: -1,
-    martialLibraryCollapsedGroups: new Set(),
     lastFrameAt: 0,
     lastPaintAt: 0,
     lastInspectorPaintAt: 0,
@@ -417,10 +411,45 @@
     return !isStandalonePreview && state.standaloneBridgeActive;
   }
 
+  function buildPreviewSyncPayload() {
+    const payload = clone(state.planning);
+    payload.__previewContext = {
+      martialSystem: currentMartialStoreData(),
+      buffSystem: currentBuffStoreData(),
+      itemSimulation: currentItemStoreData(),
+      formulaParameters: (() => {
+        try { return clone(window.__mudFormulaStore?.peek?.() || window.__mudFormulaStore?.get?.() || null); }
+        catch (_) { return null; }
+      })()
+    };
+    return payload;
+  }
+
+  function hydrateStandalonePreviewStores(ctx) {
+    if (!isStandalonePreview || !ctx || typeof ctx !== 'object') return false;
+    const makeReadStore = value => ({
+      get: () => clone(value),
+      peek: () => value
+    });
+    if (ctx.martialSystem && Array.isArray(ctx.martialSystem.martialArts)) {
+      window.__mudMartialStore = makeReadStore(ctx.martialSystem);
+    }
+    if (ctx.buffSystem && Array.isArray(ctx.buffSystem.buffs)) {
+      window.__mudBuffStore = makeReadStore(ctx.buffSystem);
+    }
+    if (ctx.itemSimulation && Array.isArray(ctx.itemSimulation.items)) {
+      window.__mudItemStore = makeReadStore(ctx.itemSimulation);
+    }
+    if (ctx.formulaParameters && typeof ctx.formulaParameters === 'object') {
+      window.__mudFormulaStore = makeReadStore(ctx.formulaParameters);
+    }
+    return true;
+  }
+
   function pushCombatPreviewSnapshot(force = false) {
     if (isStandalonePreview || !state.standaloneBridgeActive || !window.jiuzhouNative?.syncCombatPreviewSnapshot) return;
     try {
-      const snapshot = clone(state.planning);
+      const snapshot = buildPreviewSyncPayload();
       const signature = JSON.stringify(snapshot);
       if (!force && signature === state.lastPreviewSyncSignature) return;
       state.lastPreviewSyncSignature = signature;
@@ -432,13 +461,18 @@
 
   function applyIncomingPreviewSnapshot(snapshot) {
     if (!isStandalonePreview || !snapshot || typeof snapshot !== 'object') return;
+    const previewCtx = snapshot.__previewContext && typeof snapshot.__previewContext === 'object' ? snapshot.__previewContext : null;
+    if (previewCtx) hydrateStandalonePreviewStores(previewCtx);
     const incoming = normalizePlanningContainer(snapshot);
-    const signature = JSON.stringify(incoming);
+    const ctxSig = previewCtx ? JSON.stringify(previewCtx) : '';
+    const signature = JSON.stringify({incoming, ctxSig});
     if (signature === state.lastPreviewSyncSignature && state.initialized) return;
     const scenarioChanged = !state.initialized
+      || ctxSig !== (state.lastPreviewCtxSignature || '')
       || state.planning.activeScenarioId !== incoming.activeScenarioId
       || JSON.stringify(state.planning.scenarios) !== JSON.stringify(incoming.scenarios);
     state.lastPreviewSyncSignature = signature;
+    state.lastPreviewCtxSignature = ctxSig;
     state.planning = incoming;
     if (!scenarioChanged) {
       state.sceneLayerController?.refresh();
@@ -483,8 +517,42 @@
     state.saveTimer = window.setTimeout(() => savePlanningNow(false), 700);
   }
 
+  function resolveSkillPaperdollBinding(action) {
+    if (!action || action.presentationMode === 'svg') return null;
+    const pb = action.paperdollBinding;
+    if (!pb || typeof pb !== 'object') return null;
+    const mode = pb.mode === 'combo' ? 'composed' : 'full';
+    const hasSingle = mode === 'full' && typeof pb.clipId === 'string' && pb.clipId.trim();
+    const comboList = Array.isArray(pb.comboClipIds) ? pb.comboClipIds.filter(Boolean) : [];
+    const hasComposed = mode === 'composed' && (comboList.length > 0 || Boolean(pb.startupClipId) || Boolean(pb.recoveryClipId) || Boolean(pb.clipId));
+    if (!hasSingle && !hasComposed) return null;
+    const binding = {
+      attackMode: mode,
+      attack: String(pb.clipId || comboList[0] || ''),
+      attackStartup: mode === 'composed' ? String(pb.startupClipId || '') : '',
+      attackRecovery: mode === 'composed' ? String(pb.recoveryClipId || '') : ''
+    };
+    const segments = mode === 'composed' && comboList.length
+      ? comboList.map((clipId, idx) => ({
+          power: action.segments?.[idx]?.power ?? (1 / comboList.length),
+          clipId: String(clipId),
+          markerId: String(action.segments?.[idx]?.markerId || '')
+        }))
+      : (Array.isArray(action.segments) && action.segments.length ? action.segments : [{ power: 1, markerId: String(pb.impactMarkerId || '') }]);
+    return { binding, segments, presentationMode: action.presentationMode || 'paperdoll' };
+  }
+
   function planBattlePresentation(payload) {
     if (payload.source !== 'skill') return state.paperdollPlayer?.planFor(payload);
+    const skillBind = resolveSkillPaperdollBinding(payload.action);
+    if (skillBind && state.paperdollPlayer?.planFor) {
+      const plan = state.paperdollPlayer.planFor({
+        ...payload,
+        segments: skillBind.segments,
+        bindingOverride: skillBind.binding
+      });
+      if (plan && (plan.clipId || plan.composed)) return plan;
+    }
     const profile = MartialEffects.getPerformance(payload.action?.presentationId);
     const count = clamp(number(payload.action?.targetCount, 1), 1, 9);
     const impactDelay = number(profile?.impactDelay, 260);
@@ -534,17 +602,29 @@
           const actorTeam = state.engine.getUnit(event.actorId)?.config.team || 'ally';
           triggerClientActionRailStrike(actorTeam, `${event.executionId || ''}:${event.actorId || ''}`);
         }
-        if (state.paperdollPlayer?.playAction(event)) {
+        let skillBind = null;
+        if (event.source === 'skill') {
+          const actor = state.engine.getUnit(event.actorId);
+          const action = actor?.config.actions.find(item => item.id === event.actionId);
+          skillBind = resolveSkillPaperdollBinding(action);
+        }
+        const played = skillBind
+          ? state.paperdollPlayer?.playAction({ ...event, segments: skillBind.segments }, skillBind.binding)
+          : state.paperdollPlayer?.playAction(event);
+        if (played) {
           state.paperdollActiveExecutions.add(event.executionId);
         }
       }
-      if (!suppressVisualCombat && event.type === 'damage' && event.source === 'basic_main' && event.targetId) {
+      const paperdollExecution = event.executionId && state.paperdollActiveExecutions.has(event.executionId);
+      if (!suppressVisualCombat && event.type === 'damage' && (event.source === 'basic_main' || paperdollExecution) && event.targetId) {
         state.paperdollPlayer?.playReaction(event);
       }
       if (!suppressVisualCombat && event.type === 'damage' && event.dyingHit) {
         flashPaperdollDyingHit(event.targetId);
       }
-      const paperdollExecution = event.executionId && state.paperdollActiveExecutions.has(event.executionId);
+      if (!suppressVisualCombat && state.clientPreview && ['status_applied', 'status_refreshed', 'status_expired', 'status_dispelled', 'status_tick'].includes(event.type) && event.targetId) {
+        renderClientTestStatusArea(event.targetId, presentationNow(), event.type === 'status_applied');
+      }
       if (!suppressVisualCombat
         && (event.type === 'cast_start' || (event.source === 'skill' && ['damage', 'heal', 'shield'].includes(event.type)))) {
         const actor = state.engine.getUnit(event.actorId);
@@ -559,7 +639,12 @@
         applyClientActionTestStatuses(actor, action, target ? [target] : [], event.executionId || event.id);
       }
       if (!suppressVisualCombat && event.type === 'damage' && event.actorId && event.targetId) {
-        if (paperdollExecution) presentCombatResult(event);
+        const actor = state.engine.getUnit(event.actorId);
+        const action = event.source === 'skill' ? actor?.config.actions.find(item => item.id === event.actionId) : null;
+        if (paperdollExecution) {
+          presentCombatResult(event);
+          if (action?.presentationMode === 'paperdoll_plus_svg') queueMartialOutcome(event);
+        }
         else if (event.source === 'skill') queueMartialOutcome(event);
         else presentDamageEvent(event);
       }
@@ -569,12 +654,21 @@
         presentNoTargetEvent(event);
       }
       if (!suppressVisualCombat && ['heal', 'shield'].includes(event.type) && event.targetId) {
-        if (paperdollExecution) presentCombatResult(event);
+        const actor = state.engine.getUnit(event.actorId);
+        const action = event.source === 'skill' ? actor?.config.actions.find(item => item.id === event.actionId) : null;
+        if (paperdollExecution) {
+          presentCombatResult(event);
+          if (action?.presentationMode === 'paperdoll_plus_svg') queueMartialOutcome(event);
+        }
         else if (event.source === 'skill') queueMartialOutcome(event);
         else presentCombatResult(event);
       }
       if (!suppressVisualCombat && event.type === 'cast_start' && event.executionId) {
-        presentMartialCast(event);
+        const actor = state.engine.getUnit(event.actorId);
+        const action = actor?.config.actions.find(item => item.id === event.actionId);
+        if (!paperdollExecution || action?.presentationMode === 'paperdoll_plus_svg') {
+          presentMartialCast(event);
+        }
       }
       if (['action_failed', 'action_interrupted'].includes(event.type) && event.executionId) {
         state.martialRuntime?.cancel(event.executionId, false);
@@ -651,13 +745,22 @@
         <div class="combat-client-preview-control-row">
           <button type="button" class="combat-client-preview-primary" data-action="toggle-run">开始</button>
           <button type="button" data-action="reset">重置本场</button>
-          <button type="button" class="combat-client-preview-pin" data-action="toggle-preview-pin" aria-pressed="false" title="窗口置顶，方便边编辑边观察" hidden>📌 置顶</button>
+          <button type="button" class="combat-client-preview-pin active" data-action="toggle-preview-pin" aria-pressed="true" title="窗口置顶，方便边编辑边观察" hidden>📌 已置顶</button>
           <button type="button" data-action="exit-client-preview">退出预览</button>
+          <button type="button" class="combat-client-debug-toggle" data-action="toggle-client-debug" aria-pressed="false" title="调试模式：未开战也能释放招式并触发真实动作、特效、Buff 与扣血">调试模式</button>
         </div>
         <button type="button" class="combat-client-martial-auto" data-action="toggle-client-martial-auto" aria-pressed="true"><span>武学自动释放</span><strong data-role="client-martial-auto-state">已开启</strong></button>
         <label class="combat-client-speed">整体播放速度
           <select data-control="client-speed" aria-label="手机客户端预览整体播放速度">${optionList(CLIENT_SPEED_OPTIONS.map(value => String(value)), '1', Object.fromEntries(CLIENT_SPEED_OPTIONS.map(value => [String(value), `${value}×`])) )}</select>
         </label>
+        <div class="combat-client-actor-bar" data-role="client-actor-bar" role="group" aria-label="切换操作单位" hidden></div>
+        <div class="combat-client-debug-bar" data-role="client-debug-bar" hidden>
+          <span class="combat-client-debug-badge">调试中 · 无CD/免蓝耗限制</span>
+          <div class="combat-client-debug-actions">
+            <button type="button" data-action="debug-restore-all">全员满血满蓝</button>
+            <button type="button" data-action="debug-clear-statuses">清空状态</button>
+          </div>
+        </div>
       </div>
       <div class="combat-toolbar">
         <label>战斗方案
@@ -736,21 +839,6 @@
             <button type="button" data-action="reset-formula">恢复新版预设</button>
             <button type="button" data-action="cancel-formula">取消</button>
             <button type="button" class="combat-primary" data-action="apply-formula">应用到当前战斗</button>
-          </div>
-        </form>
-      </dialog>
-      <dialog class="combat-martial-library-dialog">
-        <form method="dialog">
-          <div class="weapon-library-heading martial-library-heading">
-            <div><h3>招式库</h3><p>模拟器测试预设；每个招式保留独立的标题文字样式，应用后仍可单独调整数值。</p></div>
-            <span data-role="martial-library-mode-label"></span>
-          </div>
-          <div class="combat-martial-library-content"></div>
-          <div class="combat-dialog-actions">
-            <button type="button" data-action="preview-martial-preset">在当前阵容预演</button>
-            <span class="combat-dialog-spacer"></span>
-            <button type="button" data-action="cancel-martial-library">取消</button>
-            <button type="button" class="combat-primary" data-action="apply-martial-preset">添加到单位</button>
           </div>
         </form>
       </dialog>
@@ -1457,7 +1545,7 @@
 
   function toggleClientPreview(enabled = !state.clientPreview) {
     if (isStaticPlannerMode() && window.jiuzhouNative?.toggleCombatPreviewWindow) {
-      const snapshot = clone(state.planning);
+      const snapshot = buildPreviewSyncPayload();
       state.lastPreviewSyncSignature = JSON.stringify(snapshot);
       window.jiuzhouNative.toggleCombatPreviewWindow(snapshot)
         .then(info => {
@@ -1612,10 +1700,70 @@
     if (!enabledActions.length) return;
     const nextEnabled = !enabledActions.every(action => action.auto);
     actions.forEach(action => { if (action.enabled) action.auto = nextEnabled; });
-    state.engine.updateUnit(actor.config.id, {actions});
+    const patch = {actions};
+    const MartialCore = window.MudMartialCore;
+    if (MartialCore?.normalizeUnitMartialLoadout && (actor.config.martialDriven || MartialCore.hasExcitedMartialLoadout?.(actor.config.martialLoadout))) {
+      const nextLoadout = MartialCore.normalizeUnitMartialLoadout(actor.config.martialLoadout);
+      enabledActions.forEach(action => {
+        const moveKey = action.moveKey || (action.martialArtId && action.presetId ? `${action.martialArtId}::${action.presetId}` : '');
+        if (!moveKey) return;
+        nextLoadout.moveOverrides[moveKey] = {
+          ...(nextLoadout.moveOverrides[moveKey] || {}),
+          auto: nextEnabled
+        };
+      });
+      patch.martialLoadout = nextLoadout;
+    }
+    state.engine.updateUnit(actor.config.id, patch);
     updateScenarioFromEngine();
     render();
-    toast(`主角武学自动释放已${nextEnabled ? '开启' : '关闭'}`);
+    toast(`${actor.config.name}武学自动释放已${nextEnabled ? '开启' : '关闭'}`);
+  }
+
+  function paintClientDebugControls() {
+    const toggleBtn = root.querySelector('[data-action="toggle-client-debug"]');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', state.clientDebugMode);
+      toggleBtn.setAttribute('aria-pressed', String(state.clientDebugMode));
+    }
+    const debugBar = root.querySelector('[data-role="client-debug-bar"]');
+    if (debugBar) debugBar.hidden = !state.clientDebugMode;
+    root.classList.toggle('client-debug-mode', state.clientDebugMode);
+  }
+
+  function toggleClientDebugMode() {
+    state.clientDebugMode = !state.clientDebugMode;
+    if (state.clientDebugMode) {
+      state.martialRuntime?.resume?.();
+    } else if (state.clientActorId) {
+      const current = state.engine?.getUnit(state.clientActorId);
+      if (current && current.config.team !== 'ally') state.clientActorId = '';
+    }
+    paintClientDebugControls();
+    renderClientActionDock();
+    toast(state.clientDebugMode ? '调试模式已开启：未开战也可随时施放招式并正常扣血' : '调试模式已关闭');
+  }
+
+  function debugRestoreAllUnits() {
+    if (!state.engine?.debugRestoreAllUnits) return;
+    state.martialHpPresentation.clear();
+    state.engine.debugRestoreAllUnits();
+    paintBattlefieldLive(performance.now());
+    renderClientCombatLog();
+    renderScoreboard();
+    renderToolbar();
+    paintClientActionDock();
+    toast('已恢复全员满血满蓝并复位倒地/死亡单位');
+  }
+
+  function debugClearAllStatuses() {
+    if (!state.engine?.debugClearAllStatuses) return;
+    clearClientTestStatuses();
+    state.engine.debugClearAllStatuses();
+    paintBattlefieldLive(performance.now());
+    renderClientCombatLog();
+    paintClientActionDock();
+    toast('已清空全场状态');
   }
 
   function closeClientStatsForExternalButton(event) {
@@ -1719,7 +1867,8 @@
       add('的普攻没有合法目标，攻击落空。', 'dodge');
       return {category: 'system', fragments};
     }
-    if (event?.type === 'action_failed' || event?.type === 'action_interrupted') {
+    if (event?.type === 'action_failed' || event?.type === 'action_interrupted'
+      || event?.type === 'debug_restore' || event?.type === 'debug_clear_statuses') {
       add(String(event.message || '本次行动未能完成。'), 'system');
       return {category: 'system', fragments};
     }
@@ -1836,14 +1985,38 @@
       .sort((left, right) => left.startedAt - right.startedAt);
   }
 
+  function formalEngineStatusMarkup(unitId) {
+    const unit = state.engine?.getUnit(unitId);
+    const list = Array.isArray(unit?.runtime?.statuses) ? unit.runtime.statuses : [];
+    if (!list.length) return '';
+    const battleTime = state.engine?.time || 0;
+    return list.map(inst => {
+      const def = state.engine.resolveBuffDef?.(inst.buffId) || {};
+      const polRaw = inst.polarity || def.polarity;
+      const polarity = polRaw === 'debuff' ? 'debuff' : polRaw === 'neutral' ? 'neutral' : 'buff';
+      const permanent = !Number.isFinite(inst.expiresAt) || def.durationType === 'permanent';
+      const total = Math.max(0.1, Number(inst.duration) || Number(def.duration) || 1);
+      const remaining = permanent ? total : Math.max(0, Number(inst.expiresAt) - battleTime);
+      const ratio = permanent ? 1 : clamp(remaining / total, 0, 1);
+      const stackText = inst.stacks > 1 ? `×${inst.stacks}` : '';
+      const secText = permanent ? '常驻' : `${Math.max(1, Math.ceil(remaining))}秒`;
+      const name = inst.name || def.name || inst.buffId;
+      const key = inst.instanceId || inst.buffId;
+      const title = `${name}${stackText} · 剩余${secText}${def.description ? ' · ' + def.description : ''}`;
+      return `<span class="combat-client-status ${polarity} is-formal" data-formal-status-key="${escapeHtml(key)}" data-unit-id="${escapeHtml(unitId)}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" style="--client-status-ratio:${ratio}"><i></i><span>${escapeHtml(name)}${stackText}</span></span>`;
+    }).join('');
+  }
+
   function clientTestStatusMarkup(unitId, now = presentationNow()) {
-    return visibleClientTestStatuses(unitId).map(status => {
+    const formalHtml = formalEngineStatusMarkup(unitId);
+    const testHtml = visibleClientTestStatuses(unitId).map(status => {
       const remaining = Math.max(0, status.expiresAt - now);
       const ratio = clamp(remaining / status.durationMs, 0, 1);
       const seconds = Math.max(1, Math.ceil(remaining / 1000));
       const title = `${status.name} · 剩余${seconds}秒 · 点击移除测试状态`;
       return `<span class="combat-client-status ${status.nature}" role="button" data-action="remove-client-status" data-unit-id="${escapeHtml(unitId)}" data-status-instance-id="${escapeHtml(status.instanceId)}" aria-label="${escapeHtml(title)}" title="${escapeHtml(title)}" style="--client-status-ratio:${ratio}"><i></i><span>${escapeHtml(status.name)}</span></span>`;
     }).join('');
+    return formalHtml + testHtml;
   }
 
   function renderClientTestStatusArea(unitId, now = presentationNow(), scrollToNewest = false) {
@@ -1988,6 +2161,28 @@
       bar.title = title;
       bar.setAttribute('aria-label', title);
     });
+    const battleTime = state.engine?.time || 0;
+    for (const unit of state.engine?.units || []) {
+      const uid = unit.config.id;
+      const area = root.querySelector(`[data-client-statuses="${CSS.escape(uid)}"]`);
+      if (!area) continue;
+      const formalNodes = area.querySelectorAll('.combat-client-status[data-formal-status-key]');
+      const formalList = Array.isArray(unit.runtime?.statuses) ? unit.runtime.statuses : [];
+      if (formalNodes.length !== formalList.length) {
+        renderClientTestStatusArea(uid, now);
+        continue;
+      }
+      formalNodes.forEach(node => {
+        const inst = formalList.find(s => (s.instanceId || s.buffId) === node.dataset.formalStatusKey);
+        if (!inst) return;
+        const def = state.engine.resolveBuffDef?.(inst.buffId) || {};
+        const permanent = !Number.isFinite(inst.expiresAt) || def.durationType === 'permanent';
+        const total = Math.max(0.1, Number(inst.duration) || Number(def.duration) || 1);
+        const remaining = permanent ? total : Math.max(0, Number(inst.expiresAt) - battleTime);
+        const ratio = permanent ? 1 : clamp(remaining / total, 0, 1);
+        node.style.setProperty('--client-status-ratio', ratio);
+      });
+    }
   }
 
   function unitMaxHp(unit) {
@@ -2064,9 +2259,19 @@
   }
 
   function clientActionActor() {
-    return state.engine?.teamUnits('ally').find(unit => unit.config.isSelf)
-      || state.engine?.getUnit(state.selectedUnitId)
-      || state.engine?.teamUnits('ally')[0]
+    const allies = state.engine?.teamUnits('ally') || [];
+    if (state.clientActorId) {
+      if (state.clientDebugMode) {
+        const picked = state.engine?.getUnit(state.clientActorId);
+        if (picked) return picked;
+      } else {
+        const picked = allies.find(unit => unit.config.id === state.clientActorId);
+        if (picked) return picked;
+      }
+    }
+    return allies.find(unit => unit.config.isSelf)
+      || allies[0]
+      || (state.clientDebugMode ? (state.engine?.teamUnits('enemy') || [])[0] : null)
       || null;
   }
 
@@ -2079,26 +2284,74 @@
     return actor && action ? state.engine.selectTarget(actor, action) : null;
   }
 
+  function clientActionTooltip(action) {
+    const kindLabel = action.rescue ? '救治' : (MARTIAL_MOVE_KIND_LABELS[action.kind] || action.kind || '伤害');
+    const src = action.martialArtName
+      ? `${action.martialArtName}${action.martialLevel ? ` Lv.${action.martialLevel}` : ''}`
+      : '主动武学';
+    const triggerText = action.triggerMode === 'on_bar'
+      ? `随行动条发动（${({basic_then_skill: '普攻后技能', skill_then_basic: '技能后普攻', replace_basic: '替代普攻', enhance_basic: '强化普攻'})[action.barRelation] || '替代普攻'}）`
+      : '点击立即发动';
+    const powerText = `${action.kind === 'damage' ? '倍率' : '系数'} ${round(action.power, 2)}${Number(action.fixedValue) > 0 ? ` +${round(action.fixedValue, 0)}` : ''}`;
+    const mpText = action.mpCostMode === 'percent_max' ? `${round(action.mpCost, 1)}% 内力` : `${round(action.mpCost, 0)} 内力`;
+    const rangeText = action.ignoreDistance || action.distanceSource === 'ignore'
+      ? '无视距离'
+      : action.distanceSource === 'weapon' ? '继承兵器距离' : `距 ${action.minRange}~${action.maxRange}`;
+    const buffList = currentBuffStoreData().buffs || [];
+    const buffMap = new Map(buffList.map(b => [b.id, b.name]));
+    const statuses = (action.statusApplications || []).map(a => buffMap.get(a.buffId) || a.buffId);
+    const lines = [
+      `${action.name}（${kindLabel}）· ${src}`,
+      `${triggerText}`,
+      `${powerText} · ${mpText} · CD ${round(action.cooldown, 1)}s · ${rangeText}`
+    ];
+    if (statuses.length) lines.push(`附带状态：${statuses.join('、')}`);
+    return lines.join('\n');
+  }
+
   function clientActionButton(action) {
     const kind = action.kind || 'damage';
-    return `<button type="button" class="combat-client-action kind-${kind}" data-action="client-preview-action" data-client-action-id="${escapeHtml(action.id)}" title="${escapeHtml(action.name)} · 预演专属效果">
-      <span class="combat-client-action-name">${escapeHtml(shortClientLabel(action.name))}</span><small class="combat-client-action-meta" data-client-action-status="${escapeHtml(action.id)}">${round(action.mpCost, 0)} 内力</small>
+    const mpLabel = action.mpCostMode === 'percent_max' ? `${round(action.mpCost, 0)}%内` : `${round(action.mpCost, 0)} 内力`;
+    return `<button type="button" class="combat-client-action kind-${kind}" data-action="client-preview-action" data-client-action-id="${escapeHtml(action.id)}" title="${escapeHtml(clientActionTooltip(action))}">
+      <span class="combat-client-action-name">${escapeHtml(shortClientLabel(action.name))}</span><small class="combat-client-action-meta" data-client-action-status="${escapeHtml(action.id)}">${escapeHtml(mpLabel)}</small>
     </button>`;
   }
 
   function renderClientActionDock() {
     const dock = root.querySelector('.combat-client-action-dock');
+    const actorBar = root.querySelector('[data-role="client-actor-bar"]');
     if (!dock || !state.engine) return;
+    paintClientDebugControls();
+    const allies = [...(state.engine.teamUnits('ally') || [])].sort((a, b) => Number(b.config.isSelf) - Number(a.config.isSelf));
+    const enemies = state.clientDebugMode ? [...(state.engine.teamUnits('enemy') || [])] : [];
+    const candidates = [...allies, ...enemies];
     const actor = clientActionActor();
+    if (actorBar) {
+      if (!candidates.length) {
+        actorBar.hidden = true;
+        actorBar.innerHTML = '';
+      } else {
+        const actorTabs = candidates.map(u => {
+          const count = u.config.actions.filter(a => a.enabled).length;
+          const active = actor && u.config.id === actor.config.id;
+          const isEnemy = u.config.team === 'enemy';
+          return `<button type="button" class="combat-client-actor-pill${active ? ' active' : ''}${isEnemy ? ' is-enemy' : ''}${count > 0 ? ' has-skills' : ''}" data-action="select-client-actor" data-client-actor-id="${escapeHtml(u.config.id)}" aria-pressed="${Boolean(active)}" title="切换操作单位为「${escapeHtml(u.config.name)}」（${isEnemy ? '敌方' : '我方'} · 已解锁 ${count} 招）"><span>${escapeHtml(shortClientLabel(u.config.name, 5))}</span></button>`;
+        }).join('');
+        actorBar.hidden = false;
+        actorBar.innerHTML = `<span class="combat-client-actor-label">操作单位</span><div class="combat-client-actor-list">${actorTabs}</div>`;
+      }
+    }
     if (!actor) {
-      dock.innerHTML = '<p class="combat-client-action-empty">当前方案没有可操作的我方单位。</p>';
+      dock.innerHTML = '<p class="combat-client-action-empty">当前方案没有可操作的单位。</p>';
+      paintClientMartialAutoToggle();
       return;
     }
     const actions = actor.config.actions.filter(action => action.enabled).slice(0, 16);
     const actionButtons = actions.map(clientActionButton).join('');
     const placeholders = Array.from({length: Math.max(0, 16 - actions.length)}, () => '<button type="button" class="combat-client-action empty" disabled aria-label="未配置技能位"><span class="combat-client-action-name"></span><small class="combat-client-action-meta"></small></button>').join('');
-    dock.innerHTML = `<div class="combat-client-action-grid">${actionButtons}${placeholders}</div>`;
+    dock.innerHTML = `${actionButtons}${placeholders}`;
     paintClientActionDock();
+    paintClientMartialAutoToggle();
   }
 
   function clientStatsValue(unit, metric, duration) {
@@ -2155,13 +2408,16 @@
       const button = dock.querySelector(`[data-client-action-id="${CSS.escape(action.id)}"]`);
       if (!button) return;
       const readyAt = actor.runtime.actionStates[action.id]?.readyAt || 0;
-      const remaining = Math.max(0, readyAt - state.engine.time);
+      const remaining = state.clientDebugMode ? 0 : Math.max(0, readyAt - state.engine.time);
       const ratio = action.cooldown > 0 ? clamp(remaining / action.cooldown, 0, 1) : 0;
       button.style.setProperty('--client-cooldown-ratio', ratio);
       button.classList.toggle('cooling', remaining > 0.01);
-      button.classList.toggle('insufficient', state.engine.availableMp(actor) < action.mpCost);
+      button.classList.toggle('insufficient', !state.clientDebugMode && state.engine.availableMp(actor) < action.mpCost);
+      const isQueued = !state.clientDebugMode && actor.runtime.queuedBarActionId === action.id;
+      button.classList.toggle('queued', isQueued);
       const label = button.querySelector(`[data-client-action-status="${CSS.escape(action.id)}"]`);
-      setText(label, remaining > 0.01 ? `${remaining.toFixed(1)}秒` : `${round(action.mpCost, 0)} 内力`);
+      const mpLabel = action.mpCostMode === 'percent_max' ? `${round(action.mpCost, 0)}%内` : `${round(action.mpCost, 0)} 内力`;
+      setText(label, isQueued ? '已预约' : (remaining > 0.01 ? `${remaining.toFixed(1)}秒` : mpLabel));
     });
   }
 
@@ -2360,13 +2616,28 @@
         facing: unit?.config.team === 'enemy' ? -1 : 1
       });
     });
+    const formationCenters = {};
+    ['ally', 'enemy'].forEach(team => {
+      const centerSlot = root.querySelector(`.combat-slot[data-team="${team}"][data-slot="middle_center"]`);
+      if (centerSlot) {
+        const slotRect = centerSlot.getBoundingClientRect();
+        const bodyHeight = Math.max(28, Math.min(100, slotRect.height / zoom - 36));
+        formationCenters[team] = {
+          x: (slotRect.left + slotRect.width / 2 - stageRect.left) / zoom,
+          y: (slotRect.bottom - stageRect.top - 5) / zoom,
+          bodyHeight: bodyHeight * (state.clientPreview ? 0.7 : 1),
+          facing: team === 'enemy' ? -1 : 1
+        };
+      }
+    });
     state.battlefieldGeometry = {
       version: state.battlefieldGeometryVersion,
       stage,
       width: stageRect.width / zoom,
       height: stageRect.height / zoom,
       cards,
-      actors
+      actors,
+      formationCenters
     };
     return state.battlefieldGeometry;
   }
@@ -2387,6 +2658,12 @@
       await player.load();
       state.paperdollActions = player.actions();
       state.paperdollLibraryReady = true;
+      window.__mudPaperdollLibrary = {
+        peek: () => ({ timelineActions: state.paperdollActions || [] }),
+        get: () => ({ timelineActions: state.paperdollActions || [] }),
+        pickerData: () => player.pickerData?.() || { library: null, assets: null }
+      };
+      window.dispatchEvent(new CustomEvent('mud-paperdoll-library-ready', { detail: { count: state.paperdollActions.length } }));
       if (state.pendingWeaponPaperdollSyncIds?.size && state.engine) {
         const ids = [...state.pendingWeaponPaperdollSyncIds];
         state.pendingWeaponPaperdollSyncIds.clear();
@@ -3341,213 +3618,142 @@
     });
   }
 
-  function martialPresetById(id) {
-    return MARTIAL_LIBRARY.find(item => item.id === id) || null;
-  }
+  const MARTIAL_SLOT_DEFS = Object.freeze([
+    {slot: 'routine', label: '套路', short: '套'},
+    {slot: 'internal', label: '内功', short: '内'},
+    {slot: 'lightness', label: '轻功', short: '轻'},
+    {slot: 'special', label: '奇门', short: '奇'}
+  ]);
+  const MARTIAL_MOVE_KIND_LABELS = Object.freeze({
+    damage: '伤害', heal: '治疗', rescue: '救治', shield: '护盾', utility: '功能'
+  });
 
-  function martialRoleKey(preset) {
-    if (preset.kind === 'heal' && preset.rescue) return 'rescue';
-    if (preset.kind === 'heal') return preset.area === 'single' ? 'single-heal' : 'group-heal';
-    if (preset.kind === 'shield') return preset.area === 'single' ? 'single-shield' : 'group-shield';
-    return preset.area === 'single' ? 'single-damage' : 'group-damage';
-  }
-
-  const MARTIAL_ROLE_LABELS = {
-    'single-damage': '单体伤害', 'group-damage': '群体伤害',
-    'single-heal': '单体治疗', 'group-heal': '群体治疗',
-    rescue: '倒地救治', 'single-shield': '单体护盾', 'group-shield': '群体护盾'
-  };
-  const MARTIAL_ROLE_ORDER = Object.keys(MARTIAL_ROLE_LABELS);
-
-  function martialLibraryItems() {
-    const direction = state.martialLibraryDirection === 'desc' ? -1 : 1;
-    const items = MARTIAL_LIBRARY.filter(item => state.martialLibraryKind === 'all' || item.kind === state.martialLibraryKind);
-    items.sort((a, b) => {
-      const key = state.martialLibrarySort;
-      const valueA = key === 'mpCost' ? a.mpCost : key === 'power' ? a.power : a.cooldown;
-      const valueB = key === 'mpCost' ? b.mpCost : key === 'power' ? b.power : b.cooldown;
-      return direction * (valueA - valueB) || a.name.localeCompare(b.name, 'zh-CN');
-    });
-    return items;
-  }
-
-  function martialLibraryCard(preset) {
-    const selected = preset.id === state.martialLibrarySelectedId;
-    const typeLabel = MARTIAL_TYPE_LABELS[preset.martialType] || preset.martialType;
-    const roleLabel = MARTIAL_ROLE_LABELS[martialRoleKey(preset)];
-    const testStatus = CLIENT_TEST_STATUS_BY_PRESET[preset.id];
-    const testStatusText = preset.id === JINGHONG_RANDOM_STATUS_PRESET_ID
-      ? '随机状态：100种 · 指定一人'
-      : testStatus ? `预览状态：${testStatus.name} ${testStatus.duration}秒` : '';
-    return `<button type="button" class="weapon-library-card martial-library-card${selected ? ' selected' : ''}" data-martial-preset-id="${escapeHtml(preset.id)}" aria-pressed="${selected}">
-      <span class="weapon-card-head"><strong>${escapeHtml(preset.name)}</strong><em>${escapeHtml(typeLabel)}</em></span>
-      <span class="martial-card-school">${escapeHtml(preset.martialArtName)} · ${escapeHtml(MARTIAL_ROOT_LABELS[preset.rootType] || preset.rootType)}</span>
-      <span class="weapon-card-stats"><span>${escapeHtml(roleLabel)}</span><span>${preset.releaseType === 'cast' ? `读条 ${round(preset.castTime, 2)}秒` : '即时'}</span><span>冷却 ${round(preset.cooldown, 1)}秒</span><b>${round(preset.mpCost)} 内力</b></span>
-      <small>${escapeHtml(preset.description)}${testStatusText ? ` · ${escapeHtml(testStatusText)}` : ''}</small>
-    </button>`;
-  }
-
-  function martialLibraryList(items) {
-    if (!items.length) return '<div class="weapon-library-empty">没有符合当前筛选条件的招式。</div>';
-    const groups = new Map();
-    items.forEach(preset => {
-      const key = state.martialLibraryMode === 'root' ? preset.rootType : martialRoleKey(preset);
-      const group = groups.get(key) || [];
-      group.push(preset);
-      groups.set(key, group);
-    });
-    const orderedKeys = state.martialLibraryMode === 'root'
-      ? Object.keys(MARTIAL_ROOT_LABELS).filter(key => groups.has(key))
-      : MARTIAL_ROLE_ORDER.filter(key => groups.has(key));
-    return orderedKeys.map(key => {
-      const group = groups.get(key);
-      const groupKey = `${state.martialLibraryMode}:${key}`;
-      const open = !state.martialLibraryCollapsedGroups.has(groupKey);
-      const label = state.martialLibraryMode === 'root' ? MARTIAL_ROOT_LABELS[key] : MARTIAL_ROLE_LABELS[key];
-      return `<details class="weapon-distance-group martial-library-group" data-martial-library-group="${escapeHtml(groupKey)}"${open ? ' open' : ''}>
-        <summary><strong>${escapeHtml(label)}</strong><span>${group.length}招</span></summary>
-        <div class="weapon-library-cards">${group.map(martialLibraryCard).join('')}</div>
-      </details>`;
-    }).join('');
-  }
-
-  function martialParameter(label, value) {
-    return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
-  }
-
-  function martialLibraryDetails(preset) {
-    if (!preset) return '<div class="weapon-library-empty">请选择一个招式查看详细参数与专属演出。</div>';
-    const current = state.martialLibraryActionIndex >= 0
-      ? state.engine.getUnit(state.selectedUnitId)?.config.actions[state.martialLibraryActionIndex]
-      : null;
-    const roleLabel = MARTIAL_ROLE_LABELS[martialRoleKey(preset)];
-    const testStatus = CLIENT_TEST_STATUS_BY_PRESET[preset.id];
-    const randomTestStatus = preset.id === JINGHONG_RANDOM_STATUS_PRESET_ID;
-    const sourceState = current
-      ? current.presetId === preset.id
-        ? (martialPresetMatchesAction(preset, current) ? '当前招式正使用这一预设' : '当前招式源自这一预设，但数值已经调整')
-        : `将替换“${current.name}”的完整配置`
-      : '将作为新的独立招式添加到单位';
-    const parameters = [
-      ['战斗作用', roleLabel], ['释放方式', preset.releaseType === 'cast' ? `读条 ${round(preset.castTime, 2)}秒` : '即时'],
-      ['优先级', preset.priority], ['独立冷却', `${round(preset.cooldown, 2)}秒`],
-      ['收招时间', `${round(preset.recovery, 2)}秒`], ['内力消耗', round(preset.mpCost)],
-      ['效果系数', round(preset.power, 2)], ['固定值', round(preset.fixedValue, 1)],
-      ['目标上限比例', percent(preset.percentMax)], ['最短 / 最远距离', preset.ignoreDistance ? '忽略距离' : `${preset.minRange} / ${preset.maxRange}`],
-      ['破阵层数', preset.breakLayers], ['作用范围', AREA_LABELS[preset.area] || preset.area],
-      ['最多目标', preset.targetCount], ['次目标倍率', percent(preset.secondaryMultiplier)],
-      ['外功 / 内功构成', `${round(preset.externalRatio)}% / ${round(preset.internalRatio)}%`],
-      ['会心 / 招架', `${preset.canCrit ? '可会心' : '不可会心'} / ${preset.canParry ? '可招架' : '不可招架'}`],
-      ...(randomTestStatus
-        ? [['预览测试状态', '100种随机状态 · 当前指定一人 · 增减益各半']]
-        : testStatus ? [['预览测试状态', `${testStatus.name} · ${testStatus.duration}秒 · ${testStatus.target === 'actor' ? '施展者' : '效果目标'}`]] : [])
-    ].map(([label, value]) => martialParameter(label, value)).join('');
-    return `<article class="weapon-library-detail martial-library-detail">
-      <header><div><span>${escapeHtml(MARTIAL_TYPE_LABELS[preset.martialType])} · ${escapeHtml(MARTIAL_ROOT_LABELS[preset.rootType])}</span><h4>${escapeHtml(preset.name)}</h4><p>${escapeHtml(preset.description)}</p></div><em>推荐：${escapeHtml(preset.recommendedPosition)}</em></header>
-        <section class="martial-presentation-preview"><div><span>所属武学</span><strong>${escapeHtml(preset.martialArtName)}</strong></div><div><span>标题演出</span><strong>${preset.id === 'thunder_reverberation' ? '放大淡出题字；从施展者向敌方全体同步发射连线' : '招式名题字；末段强放大并淡出'}</strong></div></section>
-      <div class="martial-role-tags">${preset.roleTags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</div>
-      <section class="weapon-library-parameters"><h5>完整招式参数</h5><dl>${parameters}</dl></section>
-      <p class="weapon-library-formula-note">${escapeHtml(sourceState)}。${randomTestStatus ? '惊鸿一剑会给当前指定角色随机施加一种测试状态，增益与减益各五十种。' : testStatus ? `“${escapeHtml(testStatus.name)}”只用于手机客户端预览的倒计时与移除测试，不产生任何战斗效果。` : ''}预设是只读模板；应用后复制完整快照，后续修改不会反向影响招式库，也不会随招式库更新而自动变化。</p>
-    </article>`;
-  }
-
-  function renderMartialLibraryDialog() {
-    const dialog = root.querySelector('.combat-martial-library-dialog');
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!dialog || !unit) return;
-    const items = martialLibraryItems();
-    if (!items.some(item => item.id === state.martialLibrarySelectedId)) state.martialLibrarySelectedId = items[0]?.id || '';
-    const selected = items.find(item => item.id === state.martialLibrarySelectedId) || null;
-    const replacing = state.martialLibraryActionIndex >= 0 && unit.config.actions[state.martialLibraryActionIndex];
-    dialog.querySelector('[data-role="martial-library-mode-label"]').textContent = replacing ? `正在替换：${replacing.name}` : `正在添加到：${unit.config.name}`;
-    dialog.querySelector('[data-action="apply-martial-preset"]').textContent = replacing ? '替换当前招式' : '添加到单位';
-    dialog.querySelector('[data-action="apply-martial-preset"]').disabled = !selected;
-    dialog.querySelector('[data-action="preview-martial-preset"]').disabled = !selected;
-    dialog.querySelector('.combat-martial-library-content').innerHTML = `<div class="weapon-library-layout martial-library-layout">
-      <div class="weapon-library-browser">
-        <div class="weapon-library-controls martial-library-controls">
-          <label><span>作用类型</span><select data-control="martial-library-kind">${optionList(['all', 'damage', 'heal', 'shield'], state.martialLibraryKind, {all: '全部', damage: '伤害', heal: '治疗 / 救治', shield: '护盾'})}</select></label>
-          <fieldset><legend>分类方式</legend><button type="button" data-martial-library-mode="role" class="${state.martialLibraryMode === 'role' ? 'active' : ''}" aria-pressed="${state.martialLibraryMode === 'role'}">按作用</button><button type="button" data-martial-library-mode="root" class="${state.martialLibraryMode === 'root' ? 'active' : ''}" aria-pressed="${state.martialLibraryMode === 'root'}">按体系</button></fieldset>
-          <label><span>排序指标</span><select data-control="martial-library-sort">${optionList(['cooldown', 'mpCost', 'power'], state.martialLibrarySort, {cooldown: '冷却时间', mpCost: '内力消耗', power: '效果系数'})}</select></label>
-          <fieldset class="weapon-library-direction-buttons"><legend>排列</legend><button type="button" data-martial-library-direction="asc" class="${state.martialLibraryDirection === 'asc' ? 'active' : ''}" aria-label="升序" title="升序" aria-pressed="${state.martialLibraryDirection === 'asc'}">▲</button><button type="button" data-martial-library-direction="desc" class="${state.martialLibraryDirection === 'desc' ? 'active' : ''}" aria-label="降序" title="降序" aria-pressed="${state.martialLibraryDirection === 'desc'}">▼</button></fieldset>
-        </div>
-        <div class="weapon-library-list martial-library-list">${martialLibraryList(items)}</div>
-      </div>
-      <div class="weapon-library-detail-pane">${martialLibraryDetails(selected)}</div>
-    </div>`;
-  }
-
-  function openMartialLibrary(actionIndex = -1) {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit) return;
-    state.martialLibraryActionIndex = Number.isInteger(actionIndex) ? actionIndex : -1;
-    const current = actionIndex >= 0 ? unit.config.actions[actionIndex] : null;
-    state.martialLibrarySelectedId = martialPresetById(current?.presetId)?.id || state.martialLibrarySelectedId || MARTIAL_LIBRARY[0]?.id || '';
-    renderMartialLibraryDialog();
-    root.querySelector('.combat-martial-library-dialog').showModal();
-  }
-
-  function applyMartialPreset() {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    const preset = martialPresetById(state.martialLibrarySelectedId);
-    if (!unit || !preset) return;
-    const actions = clone(unit.config.actions);
-    const current = state.martialLibraryActionIndex >= 0 ? actions[state.martialLibraryActionIndex] : null;
-    const action = actionFromMartialPreset(preset, current?.id || makeId('action'));
-    if (current) {
-      action.enabled = current.enabled;
-      action.auto = current.auto;
-      actions[state.martialLibraryActionIndex] = action;
-    } else actions.push(action);
+  function currentMartialStoreData() {
     try {
-      state.engine.updateUnit(unit.config.id, {actions});
+      const data = window.__mudMartialStore?.peek?.() || window.__mudMartialStore?.get?.();
+      if (data && Array.isArray(data.martialArts)) return data;
+    } catch (_) {}
+    return window.MudMartialCore?.createStarterMartialSystem?.() || {martialArts: [], foundations: []};
+  }
+
+  function currentBuffStoreData() {
+    try {
+      const data = window.__mudBuffStore?.peek?.() || window.__mudBuffStore?.get?.();
+      if (data && Array.isArray(data.buffs)) return data;
+    } catch (_) {}
+    return {buffs: []};
+  }
+
+  function unitPrimaryWeaponCategory(unit) {
+    const MartialCore = window.MudMartialCore;
+    if (unit?.martialSummary?.primaryWeaponCat) return unit.martialSummary.primaryWeaponCat;
+    const eqMain = unit?.equipmentSummary?.equippedBySlot?.mainWeapon || null;
+    if (eqMain?.weaponCategory) return eqMain.weaponCategory === '空手' ? '拳套' : eqMain.weaponCategory;
+    const hand = state.engine?.primaryBasicHand?.(unit)?.hand || unit?.config?.mainHand;
+    if (hand?.weaponCategory) return hand.weaponCategory === '空手' ? '拳套' : hand.weaponCategory;
+    return MartialCore?.ENGINE_TO_WEAPON_CATEGORY?.[hand?.weaponType] || '拳套';
+  }
+
+  function updateUnitMartialLoadout(mutator, {liveOnly = false, toastMsg = ''} = {}) {
+    const unit = state.engine?.getUnit(state.selectedUnitId);
+    const MartialCore = window.MudMartialCore;
+    if (!unit || !MartialCore) return;
+    const nextLoadout = MartialCore.normalizeUnitMartialLoadout(unit.config.martialLoadout);
+    mutator(nextLoadout, unit);
+    try {
+      state.engine.updateUnit(unit.config.id, {martialLoadout: nextLoadout, martialBuildId: ''});
       updateScenarioFromEngine();
-      root.querySelector('.combat-martial-library-dialog').close();
-      render();
-      toast(`${preset.name}已${current ? '替换当前招式' : '添加到单位'}`);
+      render({liveOnly});
+      if (!liveOnly) renderEditor();
+      if (toastMsg) toast(toastMsg);
     } catch (error) {
       toast(error.message, true);
     }
   }
 
-  function previewMartialPreset() {
-    const actor = state.engine.getUnit(state.selectedUnitId);
-    const preset = martialPresetById(state.martialLibrarySelectedId);
-    if (!actor || !preset) return;
-    const action = actionFromMartialPreset(preset, `preview-${preset.id}`);
-    const friendly = action.kind !== 'damage';
-    const team = friendly ? actor.config.team : (actor.config.team === 'ally' ? 'enemy' : 'ally');
-    let primary = state.engine.selectTarget(actor, action);
-    if (!primary) primary = state.engine.activeUnits(team)[0] || null;
-    if (!primary) return toast('当前阵容没有可用于预演的目标', true);
-    let targets = state.engine.areaTargets(actor, primary, action, `preview|${preset.id}`);
-    if (!targets.length) targets = [primary];
-    const executionId = `preview|${preset.id}|${performance.now()}`;
-    const outcomes = targets.slice(0, action.targetCount).map((target, index) => ({
-      id: `${executionId}|${index}`,
-      type: action.kind,
-      actorId: actor.config.id,
-      targetId: target.config.id,
-      actionId: action.id,
-      actionName: action.name,
-      executionId,
-      targetIndex: index,
-      targetCount: targets.length,
-      isPrimary: target.config.id === primary.config.id,
-      hit: {success: true}, crit: {success: false}, parry: {success: false},
-      damage: {hpDamage: 0, shieldAbsorbed: 0}, amount: 0, effectiveAmount: 0,
-      preview: true, requiresResult: false
-    }));
-    root.querySelector('.combat-martial-library-dialog').close();
-    state.martialRuntime?.dispatch({
-      executionId, preview: true, phase: 'resolve', kind: action.kind,
-      actorId: actor.config.id, primaryTargetId: primary.config.id,
-      actionId: action.id, actionName: action.name,
-      presetId: preset.id, presentationId: preset.presentationId,
-      martialArtId: preset.martialArtId, martialArtName: preset.martialArtName,
-      martialType: preset.martialType, rootType: preset.rootType,
-      sourceStyle: traceSourceStyle(actor), outcomes
+  function openUnitMartialPicker(slot) {
+    const unit = state.engine?.getUnit(state.selectedUnitId);
+    const Pickers = window.MudMartialPickers;
+    const MartialCore = window.MudMartialCore;
+    if (!unit || !Pickers?.openMartialPicker || !MartialCore) return;
+    const sys = currentMartialStoreData();
+    const buffSys = currentBuffStoreData();
+    const loadout = MartialCore.normalizeUnitMartialLoadout(unit.config.martialLoadout);
+    const slotDef = MARTIAL_SLOT_DEFS.find(s => s.slot === slot) || MARTIAL_SLOT_DEFS[0];
+    const currentEntry = loadout.slots[slot] || {martialArtId: '', level: 100};
+    const mainWeaponCategory = unitPrimaryWeaponCategory(unit);
+
+    Pickers.openMartialPicker({
+      martialArts: sys.martialArts || [],
+      buffCatalog: buffSys.buffs || [],
+      category: slot,
+      selectedId: currentEntry.martialArtId,
+      playerSectId: 'auto',
+      exiled: loadout.exiled,
+      mainWeaponCategory,
+      effectiveLevel: currentEntry.level || 100,
+      title: `为「${unit.config.name}」选择${slotDef.label}武学`,
+      emptyLabel: `清空${slotDef.label}槽位`,
+      confirmLabel: `激发到此${slotDef.label}槽位`,
+      allowEmpty: true,
+      showPreview: true,
+      onSelect: (pickedId) => {
+        const picked = (sys.martialArts || []).find(m => m.id === pickedId) || null;
+        updateUnitMartialLoadout(next => {
+          next.slots[slot].martialArtId = picked ? picked.id : '';
+          if (picked && (!Number.isFinite(next.slots[slot].level) || next.slots[slot].level < 1)) {
+            next.slots[slot].level = 100;
+          }
+        }, {
+          toastMsg: picked ? `已为「${unit.config.name}」激发${slotDef.label}：${picked.name}` : `已清空「${unit.config.name}」的${slotDef.label}槽位`
+        });
+      }
     });
+  }
+
+  function clearUnitMartialSlot(slot) {
+    const slotDef = MARTIAL_SLOT_DEFS.find(s => s.slot === slot);
+    updateUnitMartialLoadout(next => {
+      if (next.slots[slot]) next.slots[slot].martialArtId = '';
+    }, {toastMsg: slotDef ? `已清空${slotDef.label}槽位` : '已清空槽位'});
+  }
+
+  function toggleUnitExiled() {
+    updateUnitMartialLoadout(next => {
+      next.exiled = !next.exiled;
+    });
+  }
+
+  function applyMartialSlotLevelInput(input, liveOnly = false) {
+    const slot = input.dataset.martialSlotLevel;
+    if (!slot) return;
+    const raw = Math.round(Number(input.value));
+    if (!Number.isFinite(raw)) return;
+    const level = clamp(raw, 1, 1000);
+    updateUnitMartialLoadout(next => {
+      if (next.slots[slot]) next.slots[slot].level = level;
+    }, {liveOnly});
+  }
+
+  function applyMartialMoveToggle(input) {
+    const prop = input.dataset.martialMoveToggle;
+    const moveKey = input.dataset.moveKey;
+    if (!moveKey || (prop !== 'enabled' && prop !== 'auto')) return;
+    const checked = input.checked === true;
+    updateUnitMartialLoadout(next => {
+      next.moveOverrides[moveKey] = {
+        ...(next.moveOverrides[moveKey] || {}),
+        [prop]: checked
+      };
+    });
+  }
+
+  function syncUnitsAfterMartialOrBuffChange() {
+    if (!state.engine) return;
+    state.engine.refreshAllUnitEquipment({martialSystem: currentMartialStoreData()});
+    updateScenarioFromEngine(false);
+    pushCombatPreviewSnapshot(true);
+    if (isCombatPageActive()) render();
   }
 
   function previewClientBasicAttack() {
@@ -3574,6 +3780,28 @@
     const actor = clientActionActor();
     const action = actor?.config.actions.find(item => item.id === actionId && item.enabled);
     if (!actor || !action) return;
+    const lockedTarget = state.clientTargetId ? state.engine?.getUnit(state.clientTargetId) : null;
+    const lockedId = lockedTarget && state.engine?.actionCanTarget?.(actor, lockedTarget, action)
+      ? lockedTarget.config.id
+      : '';
+    if (state.clientDebugMode && typeof state.engine?.triggerDebugSkill === 'function') {
+      state.martialRuntime?.resume?.();
+      const res = state.engine.triggerDebugSkill(actor.config.id, action.id, lockedId);
+      paintBattlefieldLive(performance.now());
+      paintClientActionDock();
+      renderClientCombatLog();
+      renderScoreboard();
+      if (!res?.ok && res?.reason) toast(`无法施放「${action.name}」：${res.reason}`, true);
+      return;
+    }
+    if (state.engine?.status === 'running' && typeof state.engine.queueOrTriggerSkill === 'function') {
+      const res = state.engine.queueOrTriggerSkill(actor.config.id, action.id, lockedId);
+      paintClientActionDock();
+      renderClientCombatLog();
+      if (!res?.ok && res?.reason) toast(`无法施放「${action.name}」：${res.reason}`, true);
+      else if (res?.mode === 'queued') toast(res.queuedActionId ? `已预约「${action.name}」，等待读条满格随招` : `已取消预约「${action.name}」`);
+      return;
+    }
     let primary = clientPreviewTarget(actor, action);
     const friendly = action.kind !== 'damage';
     const team = friendly ? actor.config.team : (actor.config.team === 'ally' ? 'enemy' : 'ally');
@@ -3606,16 +3834,6 @@
       martialType: action.martialType || 'routine', rootType: action.rootType || 'fist',
       weaponUsage: action.weaponUsage || 'none', sourceStyle: traceSourceStyle(actor), outcomes
     });
-  }
-
-  function addCustomAction() {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit) return;
-    const actions = clone(unit.config.actions);
-    actions.push({...clone(DEFAULT_ACTION), id: makeId('action'), name: `新招式${actions.length + 1}`});
-    state.engine.updateUnit(unit.config.id, {actions});
-    updateScenarioFromEngine();
-    render();
   }
 
   function basicAttackSummaryEditor(unit) {
@@ -3685,45 +3903,152 @@
     </details>`;
   }
 
-  function actionEditor(action, index) {
-    const scope = `action-${index}`;
-    const preset = martialPresetById(action.presetId);
-    const sourceState = preset
-      ? (martialPresetMatchesAction(preset, action) ? '招式库预设' : '招式库预设 · 已调整')
-      : '自定义招式';
-    return `<details class="combat-action-card" data-editor-section="action-slot:${index}">
-      <summary>${escapeHtml(action.name)} · ${action.kind === 'damage' ? '伤害' : action.kind === 'heal' ? '治疗' : '护盾'}</summary>
-      <div class="combat-field-grid">
-        <div class="combat-field wide"><span>招式来源</span><button type="button" class="combat-weapon-picker combat-martial-picker" data-action="open-martial-library" data-index="${index}"><strong>${escapeHtml(action.name)}</strong><small>${escapeHtml(action.martialArtName || '自定义武学')} · ${escapeHtml(MARTIAL_TYPE_LABELS[action.martialType] || '套路')} · ${escapeHtml(sourceState)} · 专属演出</small></button></div>
-        ${checkField('启用', 'enabled', action.enabled, scope)}
-        ${checkField('自动施放', 'auto', action.auto, scope)}
-        ${field('名称', 'name', action.name, {scope, type: 'text', wide: true})}
-        ${field('类型', 'kind', action.kind, {scope, values: ['damage', 'heal', 'shield'], labels: {damage: '伤害', heal: '治疗', shield: '护盾'}})}
-        ${field('施放', 'releaseType', action.releaseType, {scope, values: ['instant', 'cast'], labels: {instant: '即时', cast: '读条'}})}
-        ${field('优先级', 'priority', action.priority, {scope, step: 1})}
-        ${field('读条秒数', 'castTime', action.castTime, {scope, min: 0, step: 0.1})}
-        ${field('冷却秒数', 'cooldown', action.cooldown, {scope, min: 0, step: 0.1})}
-        ${field('收招秒数', 'recovery', action.recovery, {scope, min: 0, step: 0.1})}
-        ${field('内力消耗', 'mpCost', action.mpCost, {scope, min: 0, step: 1})}
-        ${field('伤害/治疗系数', 'power', action.power, {scope, min: 0, step: 0.05})}
-        ${field('固定值', 'fixedValue', action.fixedValue, {scope, min: 0, step: 1})}
-        ${field('目标上限比例', 'percentMax', action.percentMax, {scope, min: 0, step: 0.01})}
-        ${field('外功构成 %', 'externalRatio', action.externalRatio, {scope, min: 0, step: 1})}
-        ${field('内功构成 %', 'internalRatio', action.internalRatio, {scope, min: 0, step: 1})}
-        ${field('额外外攻', 'externalPower', action.externalPower, {scope, step: 1})}
-        ${field('额外内攻', 'internalPower', action.internalPower, {scope, step: 1})}
-        ${field('最短距离', 'minRange', action.minRange, {scope, min: 1, max: 5, step: 1})}
-        ${field('最远距离', 'maxRange', action.maxRange, {scope, min: 1, max: 5, step: 1})}
-        ${field('破阵层数', 'breakLayers', action.breakLayers, {scope, min: 0, max: 2, step: 1})}
-        ${field('范围', 'area', action.area, {scope, values: Object.keys(AREA_LABELS), labels: AREA_LABELS})}
-        ${field('最多目标', 'targetCount', action.targetCount, {scope, min: 1, max: 9, step: 1})}
-        ${field('次目标倍率', 'secondaryMultiplier', action.secondaryMultiplier, {scope, min: 0, step: 0.05})}
-        ${checkField('无视距离', 'ignoreDistance', action.ignoreDistance, scope)}
-        ${checkField('可以会心', 'canCrit', action.canCrit, scope)}
-        ${checkField('可以招架', 'canParry', action.canParry, scope)}
-        ${checkField('倒地救治', 'rescue', action.rescue, scope)}
+  function renderMartialLoadoutEditor(unit) {
+    const MartialCore = window.MudMartialCore;
+    const sys = currentMartialStoreData();
+    const buffSys = currentBuffStoreData();
+    const maMap = new Map((sys.martialArts || []).map(m => [m.id, m]));
+    const buffMap = new Map((buffSys.buffs || []).map(b => [b.id, b]));
+    const loadout = MartialCore?.normalizeUnitMartialLoadout
+      ? MartialCore.normalizeUnitMartialLoadout(unit.config.martialLoadout)
+      : {exiled: false, slots: {routine: {martialArtId: '', level: 100}, internal: {martialArtId: '', level: 100}, lightness: {martialArtId: '', level: 100}, special: {martialArtId: '', level: 100}}, moveOverrides: {}};
+    const martialSummary = unit.martialSummary || null;
+    const primaryWeaponCat = unitPrimaryWeaponCategory(unit);
+    const primaryWeaponKey = MartialCore?.WEAPON_CATEGORY_TO_ENGINE?.[primaryWeaponCat] || 'fist';
+
+    let excitedCount = 0;
+    const slotRows = MARTIAL_SLOT_DEFS.map(({slot, label, short}) => {
+      const entry = loadout.slots[slot] || {martialArtId: '', level: 100};
+      const ma = entry.martialArtId ? maMap.get(entry.martialArtId) : null;
+      if (ma) excitedCount += 1;
+      const tier = ma ? (MartialCore?.TIER_MAP?.[ma.tier] || {short: '', color: '#94a3b8'}) : null;
+      const sectName = ma ? (MartialCore?.SECT_MAP?.[ma.sectId]?.name?.replace(' / 无门派', '') || '通用') : '';
+      const isExiledAffected = Boolean(ma && loadout.exiled && ma.sectId && ma.sectId !== 'none');
+      const isCompat = !ma || slot !== 'routine' || !MartialCore?.isRoutineCompatibleWithWeapon
+        ? true
+        : MartialCore.isRoutineCompatibleWithWeapon(ma, primaryWeaponKey);
+      const missingRef = Boolean(entry.martialArtId && !ma);
+
+      return `<div class="combat-ma-slot-row ${ma ? 'is-equipped' : 'is-empty'} ${!isCompat ? 'is-incompat' : ''}" data-martial-slot-row="${slot}">
+        <span class="combat-ma-slot-tag" title="${label}槽位">${short}</span>
+        <button type="button" class="combat-ma-pick-btn ${ma ? '' : 'is-empty'}" data-action="open-unit-martial-picker" data-martial-slot="${slot}" title="点击打开武学图鉴选择器">
+          ${ma ? `
+            <span class="combat-ma-pick-stack">
+              <span class="combat-ma-pick-top">
+                <i class="combat-ma-tier-dot" style="background:${tier.color}"></i>
+                <strong title="${escapeHtml(ma.name)}">${escapeHtml(ma.name)}</strong>
+              </span>
+              <span class="combat-ma-pick-sub">
+                <small>${escapeHtml(tier.short)} · ${escapeHtml(sectName)} · ${(ma.moves || []).length}招</small>
+                ${!isCompat ? '<em class="combat-ma-badge danger">兵器不匹配</em>' : ''}
+                ${isExiledAffected ? '<em class="combat-ma-badge warn">×75%</em>' : ''}
+              </span>
+            </span>
+          ` : `
+            <span class="combat-ma-pick-main">
+              <strong class="is-placeholder">${missingRef ? '武学已删除（点击重选）' : `选择${label}武学…`}</strong>
+            </span>
+          `}
+        </button>
+        <label class="combat-ma-lv-field" title="${label}有效激发等级（1～1000），决定公式数值与招式解锁">
+          <span>Lv</span>
+          <input type="number" min="1" max="1000" step="1" value="${entry.level}" data-martial-slot-level="${slot}"${ma ? '' : ' disabled'}>
+        </label>
+        <div class="combat-ma-slot-ops">
+          ${ma ? `<button type="button" class="combat-ma-mini-btn" data-action="edit-unit-martial" data-martial-id="${escapeHtml(ma.id)}" title="跳转到「武学系统」页编辑「${escapeHtml(ma.name)}」">✎</button>` : ''}
+          ${entry.martialArtId ? `<button type="button" class="combat-ma-mini-btn is-clear" data-action="clear-unit-martial-slot" data-martial-slot="${slot}" title="清空${label}槽位">×</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+
+    const rtResolved = martialSummary?.resolvedSlots?.routine;
+    const weaponWarning = rtResolved && !rtResolved.compatible && rtResolved.fallbackReason
+      ? `<div class="combat-ma-warning">⚠ ${escapeHtml(rtResolved.fallbackReason)}</div>`
+      : '';
+
+    const auras = martialSummary?.passiveAuraBuffIds || [];
+    const auraMarkup = auras.length
+      ? `<div class="combat-ma-auras"><span>开战光环</span>${auras.map(a => {
+        const b = buffMap.get(a.buffId);
+        return `<em class="combat-ma-aura-chip" title="${escapeHtml(b?.description || a.buffId)}">${escapeHtml(b?.name || a.buffId)}</em>`;
+      }).join('')}</div>`
+      : '';
+
+    const allMoves = martialSummary?.allMoves || [];
+    const actionByKey = new Map((unit.config.actions || []).map(a => [a.moveKey || a.id, a]));
+    const unlockedEntries = allMoves.filter(entry => entry.unlocked && !entry.weaponBlocked);
+    const lockedEntries = allMoves.filter(entry => !entry.unlocked || entry.weaponBlocked);
+
+    const unlockedHtml = unlockedEntries.length
+      ? unlockedEntries.map(entry => {
+        const mv = entry.move;
+        const ev = entry.evaluated;
+        const moveKey = `${entry.martialArtId}::${mv.id}`;
+        const act = actionByKey.get(moveKey);
+        const enabled = act ? act.enabled !== false : true;
+        const auto = act ? act.auto !== false : true;
+        const kindLabel = MARTIAL_MOVE_KIND_LABELS[mv.kind] || mv.kind;
+        const kindClass = mv.kind === 'heal' || mv.kind === 'rescue' ? 'heal' : mv.kind === 'shield' ? 'shield' : mv.kind === 'utility' ? 'utility' : 'damage';
+        const rangeText = mv.distanceSource === 'ignore'
+          ? '无视距离'
+          : mv.distanceSource === 'weapon' ? '继承兵器距' : `距 ${mv.minRange}~${mv.maxRange}`;
+        const statusNames = (mv.statusApplications || []).map(app => buffMap.get(app.buffId)?.name || app.buffId);
+        const metaParts = [
+          mv.kind === 'damage' ? `倍率 ${round(ev.power, 2)}` : `系数 ${round(ev.power, 2)}`,
+          ev.fixedValue > 0 ? `+${round(ev.fixedValue, 0)}` : '',
+          `${mv.mpCost || 0}${mv.mpCostMode === 'percent_max' ? '%内力' : '内力'}`,
+          `CD ${round(mv.cooldown || 0, 1)}s`,
+          rangeText
+        ].filter(Boolean);
+        return `<div class="combat-ma-move-card ${enabled ? '' : 'is-disabled'}" data-martial-move-card="${escapeHtml(moveKey)}">
+          <div class="combat-ma-move-top">
+            <div class="combat-ma-move-title">
+              <strong title="${escapeHtml(mv.name)}">${escapeHtml(mv.name)}</strong>
+              <em class="combat-ma-kind-pill ${kindClass}">${escapeHtml(kindLabel)}</em>
+            </div>
+            <div class="combat-ma-move-toggles">
+              <label title="是否加入技能栏允许手动或自动释放"><input type="checkbox" data-martial-move-toggle="enabled" data-move-key="${escapeHtml(moveKey)}"${enabled ? ' checked' : ''}>启用</label>
+              <label title="战斗自动运行时是否按优先级施放"><input type="checkbox" data-martial-move-toggle="auto" data-move-key="${escapeHtml(moveKey)}"${auto ? ' checked' : ''}${enabled ? '' : ' disabled'}>自动</label>
+            </div>
+          </div>
+          <div class="combat-ma-move-src">${escapeHtml(entry.martialArtName)} · Lv.${entry.martialLevel}</div>
+          <div class="combat-ma-move-meta">${escapeHtml(metaParts.join(' · '))}${statusNames.length ? ` · <em>状态：${escapeHtml(statusNames.join(' / '))}</em>` : ''}</div>
+        </div>`;
+      }).join('')
+      : `<p class="combat-field-note" style="padding:4px 2px">${excitedCount ? '当前已激发武学在所填等级下尚无已解锁招式，调高有效等级即可自动解锁。' : '尚未激发任何武学，点击上方槽位从武学库选择；无招式时行动条满后仅普攻。'}</p>`;
+
+    const lockedHtml = lockedEntries.length
+      ? `<details class="combat-ma-locked-drawer" data-editor-section="martial-locked-moves">
+          <summary>未解锁 / 受限招式（${lockedEntries.length}）</summary>
+          <div class="combat-ma-locked-list">${lockedEntries.map(entry => {
+            const mv = entry.move;
+            return `<div class="combat-ma-locked-item">
+              <span><strong>${escapeHtml(mv.name)}</strong> <small>${escapeHtml(entry.martialArtName)}</small></span>
+              <em class="${entry.weaponBlocked ? 'is-danger' : ''}">${escapeHtml(entry.lockReason || `需 Lv.${mv.unlockLevel || 1} 解锁`)}</em>
+            </div>`;
+          }).join('')}</div>
+        </details>`
+      : '';
+
+    return `<details data-editor-section="actions">
+      <summary>武学激发与招式（${excitedCount}/4 槽 · 已解锁 ${unlockedEntries.length} 招）</summary>
+      <div class="combat-ma-panel">
+        <div class="combat-ma-toolbar">
+          <span class="combat-ma-weapon-hint">当前兵器：<strong>${escapeHtml(primaryWeaponCat)}</strong></span>
+          <div class="combat-ma-toolbar-btns">
+            <button type="button" class="combat-exiled-btn ${loadout.exiled ? 'active' : ''}" data-action="toggle-unit-exiled" aria-pressed="${loadout.exiled}" title="开启后表示离门/叛门：所有门派武学公式与独立招式数值触发单次 ×75% 衰减（通用武学不衰减）">${loadout.exiled ? '已叛门 ×75%' : '叛门'}</button>
+            <button type="button" data-action="open-martial-page" title="前往「武学系统」页面新建或修改武学与招式">武学库</button>
+          </div>
+        </div>
+        <div class="combat-ma-slots">${slotRows}</div>
+        ${weaponWarning}
+        ${auraMarkup}
+        <div class="combat-ma-moves-block">
+          <div class="combat-ma-moves-head"><strong>已解锁招式（${unlockedEntries.length}）</strong><span>自动进入底部技能栏，点击即可释放</span></div>
+          ${unlockedHtml}
+          ${lockedHtml}
+        </div>
       </div>
-      <div class="combat-action-head"><span>运行中修改后，下一次合法施放即生效。</span><button type="button" data-action="delete-action" data-index="${index}">删除招式</button></div>
     </details>`;
   }
 
@@ -4283,12 +4608,25 @@
       return;
     }
     const {config, runtime} = unit;
-    const summary = unit.equipmentSummary || window.MudCombatEquipment?.computeUnitEffectiveStats?.(config, currentItemStoreData()) || null;
+    const eqSummary = unit.equipmentSummary || window.MudCombatEquipment?.computeUnitEffectiveStats?.(config, currentItemStoreData()) || null;
+    const ms = unit.martialSummary || null;
+    const summary = ms
+      ? {
+        bare: ms.bare,
+        bonus: ms.bonus,
+        final: ms.finalEffective,
+        nativeBonus: ms.nativeBonus,
+        nativeFinal: ms.nativeFinal,
+        damageReductionCapped: ms.damageReductionCapped
+      }
+      : eqSummary;
+    const martialDerived = Boolean(ms);
+    const statBare = key => (martialDerived ? (ms.bare?.[key] ?? config[key]) : config[key]);
     const maxHp = unitMaxHp(unit);
     const maxMp = unitMaxMp(unit);
     const nativeBase = config.nativeStats || {force: 20, qi: 20, bone: 20, dex: 20};
     const nativeCard = `<div class="combat-native-stats-card">
-      <div class="combat-native-stats-head"><strong>基础四维</strong><span>默认 20 可手动调整，叠加装备四维自动折算衍生增量</span></div>
+      <div class="combat-native-stats-head"><strong>基础四维</strong><span>${martialDerived ? '基础值叠加武学被动与装备四维，实时参与武学公式推导' : '默认 20 可手动调整，叠加装备四维自动折算衍生增量'}</span></div>
       <div class="combat-native-stats-grid">${(window.MudCombatEquipment?.NATIVE_ATTR_DEFS || [['force','力道'],['qi','气劲'],['bone','根骨'],['dex','身法']]).map(([key, label]) => {
         const b = Number(summary?.nativeBonus?.[key] || 0);
         const f = summary?.nativeFinal?.[key] ?? nativeBase[key];
@@ -4310,48 +4648,45 @@
         ${field('锁定目标', 'lockedTargetId', config.lockedTargetId, {values: ['', ...enemyIds], labels: {'': '未锁定', ...targetLabels}})}
       </div></details>
       ${renderEquipmentEditor(unit)}
-      <details data-editor-section="resources"><summary>气血、内力与护盾</summary><div class="combat-field-grid">
-        ${statFieldWithBonus('气血上限', 'maxHp', config.maxHp, summary, {min: 1, step: 100})}
+      ${renderMartialLoadoutEditor(unit)}
+      <details data-editor-section="resources"><summary>气血、内力与护盾${martialDerived ? ' · 武学推导' : ''}</summary><div class="combat-field-grid">
+        ${statFieldWithBonus('气血上限', 'maxHp', statBare('maxHp'), summary, {min: 1, step: 100, disabled: martialDerived})}
         ${field('本场当前气血', 'hp', runtime.hp, {scope: 'runtime', min: 1, max: maxHp, step: 100})}
         ${field('本场生命状态', 'state', runtime.state, {scope: 'runtime', values: ['standing', 'downed', 'dead', 'escaped'], labels: STATUS_LABELS})}
-        ${statFieldWithBonus('内力上限', 'maxMp', config.maxMp, summary, {min: 0, step: 100})}
+        ${statFieldWithBonus('内力上限', 'maxMp', statBare('maxMp'), summary, {min: 0, step: 100, disabled: martialDerived})}
         ${field('本场当前内力', 'mp', runtime.mp, {scope: 'runtime', min: 0, max: maxMp, step: 100})}
         ${field('本场当前护盾', 'shield', runtime.shield, {scope: 'runtime', min: 0, step: 100})}
         ${field('濒死打击', 'dyingHits', runtime.dyingHits, {scope: 'runtime', min: 0, max: 3, step: 1})}
         <p class="combat-field-note">气血降到1后倒地；倒地仍占位但不保护阵线。每次普攻最多累计1次濒死打击，累计3次死亡；全队倒地时直接进入死亡与胜负结算。</p>
       </div></details>
-      <details data-editor-section="derived-stats"><summary>11项战斗衍生数值</summary><div class="combat-field-grid">
+      <details data-editor-section="derived-stats"><summary>11项战斗衍生数值${martialDerived ? ' · 武学自动推导' : ''}</summary><div class="combat-field-grid">
         ${nativeCard}
-        ${statFieldWithBonus('外攻', 'externalAttack', config.externalAttack, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('内攻', 'internalAttack', config.internalAttack, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('外防', 'externalDefense', config.externalDefense, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('内防', 'internalDefense', config.internalDefense, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('命中', 'hit', config.hit, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('闪避', 'dodge', config.dodge, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('会心', 'crit', config.crit, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('御心', 'antiCrit', config.antiCrit, summary, {min: 0, step: 1})}
-        ${statFieldWithBonus('招架', 'parry', config.parry, summary, {min: 0, step: 1})}
-        <p class="combat-field-note">输入框为裸装基础值；绿色标签为「四维/装备加成 → 最终生效值」，战斗判定与公式页对比实时采用最终值。</p>
+        ${statFieldWithBonus('外攻', 'externalAttack', statBare('externalAttack'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('内攻', 'internalAttack', statBare('internalAttack'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('外防', 'externalDefense', statBare('externalDefense'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('内防', 'internalDefense', statBare('internalDefense'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('命中', 'hit', statBare('hit'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('闪避', 'dodge', statBare('dodge'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('会心', 'crit', statBare('crit'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('御心', 'antiCrit', statBare('antiCrit'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        ${statFieldWithBonus('招架', 'parry', statBare('parry'), summary, {min: 0, step: 1, disabled: martialDerived})}
+        <p class="combat-field-note">${martialDerived ? '当前单位已激发武学，11 项裸装值由「等级 + 四维 + 已激发武学有效等级」按正式公式自动推导（只读）；绿色标签为叠加装备后的最终生效值。' : '尚未激发武学时输入框为裸装基础值；激发任意武学后将自动切换为正式公式推导。'}</p>
       </div></details>
       <details data-editor-section="modifiers"><summary>战斗修正与控制状态</summary><div class="combat-field-grid">
-        ${modFieldWithBonus('最终攻速加成', 'attackSpeedBonus', config.attackSpeedBonus, summary, {min: -0.9, step: 0.01})}
-        ${modFieldWithBonus('造成伤害倍率', 'outgoingDamageMultiplier', config.outgoingDamageMultiplier, summary, {min: 0, step: 0.01})}
-        ${modFieldWithBonus('受到伤害倍率', 'incomingDamageMultiplier', config.incomingDamageMultiplier, summary, {min: 0, step: 0.01})}
-        ${modFieldWithBonus('造成治疗倍率', 'outgoingHealingMultiplier', config.outgoingHealingMultiplier, summary, {min: 0, step: 0.01})}
-        ${modFieldWithBonus('受到治疗倍率', 'incomingHealingMultiplier', config.incomingHealingMultiplier, summary, {min: 0, step: 0.01})}
-        ${modFieldWithBonus('额外回内概率', 'energyReturnChanceBonus', config.energyReturnChanceBonus, summary, {step: 0.01})}
-        ${modFieldWithBonus('额外回内比例', 'energyReturnRatioBonus', config.energyReturnRatioBonus, summary, {step: 0.01})}
+        ${modFieldWithBonus('最终攻速加成', 'attackSpeedBonus', statBare('attackSpeedBonus'), summary, {min: -0.9, step: 0.01})}
+        ${modFieldWithBonus('造成伤害倍率', 'outgoingDamageMultiplier', statBare('outgoingDamageMultiplier'), summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('受到伤害倍率', 'incomingDamageMultiplier', statBare('incomingDamageMultiplier'), summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('造成治疗倍率', 'outgoingHealingMultiplier', statBare('outgoingHealingMultiplier'), summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('受到治疗倍率', 'incomingHealingMultiplier', statBare('incomingHealingMultiplier'), summary, {min: 0, step: 0.01})}
+        ${modFieldWithBonus('额外回内概率', 'energyReturnChanceBonus', statBare('energyReturnChanceBonus'), summary, {step: 0.01})}
+        ${modFieldWithBonus('额外回内比例', 'energyReturnRatioBonus', statBare('energyReturnRatioBonus'), summary, {step: 0.01})}
         ${checkField('眩晕（禁普攻与主动）', 'stunned', config.stunned)}
         ${checkField('沉默（禁主动）', 'silenced', config.silenced)}
         ${checkField('滞攻/禁普攻', 'basicBlocked', config.basicBlocked)}
         <p class="combat-field-note">攻速变化保留行动条的已完成比例。眩晕与滞攻会把普攻进度清零；沉默不影响普攻。</p>
       </div></details>
       ${basicAttackSummaryEditor(unit)}
-      ${renderPaperdollEditor(config)}
-      <details data-editor-section="actions"><summary>自动主动招式（${config.actions.length}）</summary>
-        <div class="combat-action-head"><span>按优先级、内力、GCD和独立冷却自动选择。</span><span class="combat-action-buttons"><button type="button" data-action="add-action">打开招式库</button><button type="button" data-action="add-custom-action">新建自定义</button></span></div>
-        ${config.actions.map(actionEditor).join('') || '<p class="combat-field-note" style="padding:0 9px 9px">当前没有主动招式，行动条满后进行一次普攻。</p>'}
-      </details>`;
+      ${renderPaperdollEditor(config)}`;
     container.querySelectorAll('details[data-editor-section]').forEach(details => {
       details.open = state.editorOpenSections.has(details.dataset.editorSection);
     });
@@ -5351,26 +5686,6 @@
     }
   }
 
-  function applyActionInput(input, liveOnly = false) {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit) return;
-    const attribute = [...input.attributes].find(item => /^data-action-\d+-field$/.test(item.name));
-    if (!attribute) return;
-    const index = Number(attribute.name.match(/\d+/)[0]);
-    const key = attribute.value;
-    const actions = clone(unit.config.actions);
-    if (!actions[index]) return;
-    actions[index][key] = coerceInput(input);
-    try {
-      state.engine.updateUnit(unit.config.id, {actions});
-      updateScenarioFromEngine();
-      markFieldCommitted(input);
-      finishFieldRender(liveOnly);
-    } catch (error) {
-      toast(error.message, true);
-    }
-  }
-
   function switchScenario(id) {
     const scenario = state.planning.scenarios.find(item => item.id === id);
     if (!scenario) return;
@@ -5507,20 +5822,6 @@
     render({liveOnly: true});
     renderEditor();
     if (restored > 0) spawnCombatFloat(unitId, 'heal', restored, `restore|${unitId}|${performance.now()}`);
-  }
-
-  function addAction() {
-    openMartialLibrary(-1);
-  }
-
-  function deleteAction(index) {
-    const unit = state.engine.getUnit(state.selectedUnitId);
-    if (!unit) return;
-    const actions = clone(unit.config.actions);
-    actions.splice(index, 1);
-    state.engine.updateUnit(unit.config.id, {actions});
-    updateScenarioFromEngine();
-    render();
   }
 
   function toggleRun() {
@@ -5710,7 +6011,7 @@
     if (input.matches?.('[data-paperdoll-field]')) return 'paperdoll';
     if (input.matches?.('[data-basic-segment-field], [data-basic-segment-count]')) return 'basicSegment';
     if (input.matches?.('[data-basic-override-field]')) return 'basicOverride';
-    if ([...(input.attributes || [])].some(item => /^data-action-\d+-field$/.test(item.name))) return 'action';
+    if (input.matches?.('[data-martial-slot-level]')) return 'martialLevel';
     return '';
   }
 
@@ -5728,7 +6029,7 @@
     else if (kind === 'basicOverride') applyBasicOverrideInput(input, liveOnly);
     else if (kind === 'paperdoll') applyPaperdollInput(input, liveOnly);
     else if (kind === 'basicSegment') applyBasicSegmentInput(input, liveOnly);
-    else applyActionInput(input, liveOnly);
+    else if (kind === 'martialLevel') applyMartialSlotLevelInput(input, liveOnly);
     return true;
   }
 
@@ -5776,13 +6077,6 @@
 
     root.addEventListener('toggle', event => {
       const details = event.target;
-      if (details.matches?.('[data-martial-library-group]')) {
-        const groupKey = details.dataset.martialLibraryGroup;
-        if (!groupKey) return;
-        if (details.open) state.martialLibraryCollapsedGroups.delete(groupKey);
-        else state.martialLibraryCollapsedGroups.add(groupKey);
-        return;
-      }
       if (!details.matches?.('.combat-editor details[data-editor-section]')) return;
       const section = details.dataset.editorSection;
       if (!section) return;
@@ -5822,8 +6116,7 @@
         return;
       }
       const input = event.target;
-      const scopedField = input.matches?.('input[data-unit-field], input[data-runtime-field], input[data-basic-segment-field], input[data-basic-override-field]')
-        || [...(input.attributes || [])].some(item => /^data-action-\d+-field$/.test(item.name));
+      const scopedField = input.matches?.('input[data-unit-field], input[data-runtime-field], input[data-basic-segment-field], input[data-basic-override-field], input[data-martial-slot-level]');
       if (event.key !== 'Enter' || !scopedField) return;
       event.preventDefault();
       input.blur();
@@ -5831,14 +6124,8 @@
 
     root.addEventListener('change', event => {
       const input = event.target;
-      if (input.matches?.('[data-control="martial-library-kind"]')) {
-        state.martialLibraryKind = ['damage', 'heal', 'shield'].includes(input.value) ? input.value : 'all';
-        renderMartialLibraryDialog();
-        return;
-      }
-      if (input.matches?.('[data-control="martial-library-sort"]')) {
-        state.martialLibrarySort = ['cooldown', 'mpCost', 'power'].includes(input.value) ? input.value : 'cooldown';
-        renderMartialLibraryDialog();
+      if (input.matches?.('[data-martial-move-toggle]')) {
+        applyMartialMoveToggle(input);
         return;
       }
       if (input.matches?.('[data-formula-shortcut]')) {
@@ -5915,25 +6202,6 @@
         renderClientStatsDrawer();
         return;
       }
-      const martialMode = event.target.closest('[data-martial-library-mode]');
-      if (martialMode) {
-        state.martialLibraryMode = martialMode.dataset.martialLibraryMode === 'root' ? 'root' : 'role';
-        renderMartialLibraryDialog();
-        return;
-      }
-      const martialDirection = event.target.closest('[data-martial-library-direction]');
-      if (martialDirection) {
-        state.martialLibraryDirection = martialDirection.dataset.martialLibraryDirection === 'desc' ? 'desc' : 'asc';
-        renderMartialLibraryDialog();
-        return;
-      }
-      const martialPreset = event.target.closest('[data-martial-preset-id]');
-      if (martialPreset) {
-        state.martialLibrarySelectedId = martialPreset.dataset.martialPresetId;
-        renderMartialLibraryDialog();
-        root.querySelector(`[data-martial-preset-id="${CSS.escape(state.martialLibrarySelectedId)}"]`)?.focus();
-        return;
-      }
       const formulaTab = event.target.closest('[data-formula-tab]');
       if (formulaTab) {
         state.formulaTab = formulaTab.dataset.formulaTab;
@@ -6003,8 +6271,15 @@
         'toggle-client-preview': toggleClientPreview,
         'toggle-preview-pin': togglePreviewWindowPin,
         'exit-client-preview': exitClientPreview,
+        'toggle-client-debug': toggleClientDebugMode,
+        'debug-restore-all': debugRestoreAllUnits,
+        'debug-clear-statuses': debugClearAllStatuses,
         'client-preview-basic': previewClientBasicAttack,
         'client-preview-action': () => previewClientAction(button.dataset.clientActionId),
+        'select-client-actor': () => {
+          state.clientActorId = button.dataset.clientActorId || '';
+          renderClientActionDock();
+        },
         'toggle-client-martial-auto': toggleClientMartialAuto,
         'toggle-client-stats': () => {
           state.clientStatsOpen = !state.clientStatsOpen;
@@ -6034,17 +6309,22 @@
           switchPage('items');
           window.requestAnimationFrame(() => window.__mudOpenItemInEditor?.(itemId));
         },
+        'open-martial-page': () => switchPage('martial'),
+        'edit-unit-martial': () => {
+          const maId = button.dataset.martialId;
+          if (maId && typeof window.__mudOpenMartialById === 'function') window.__mudOpenMartialById(maId);
+          else switchPage('martial');
+        },
+        'open-unit-martial-picker': () => openUnitMartialPicker(button.dataset.martialSlot),
+        'clear-unit-martial-slot': () => clearUnitMartialSlot(button.dataset.martialSlot),
+        'toggle-unit-exiled': toggleUnitExiled,
         'clear-basic-override': () => clearBasicOverride(),
-        'open-martial-library': () => openMartialLibrary(Number(button.dataset.index)),
         'open-paperdoll-pro': () => switchPage('paperdoll2'),
         'paperdoll-autofill-weapon': () => autofillPaperdollForCurrentWeapon(),
         'equip-import-item-sim': () => importItemSimulatorEquipment(),
         'equip-clear-all': () => clearAllEquipment(),
         'equip-reroll': () => rerollEquipSlot(button.dataset.equipRerollSlot),
         'pick-paperdoll-action': () => openPaperdollActionPicker(button),
-        'cancel-martial-library': () => root.querySelector('.combat-martial-library-dialog').close(),
-        'apply-martial-preset': applyMartialPreset,
-        'preview-martial-preset': previewMartialPreset,
         formula: () => {
           renderFormulaDialog();
           root.querySelector('.combat-formula-dialog').showModal();
@@ -6083,9 +6363,6 @@
         'context-restore-hp': () => restoreUnitHp(button.dataset.contextUnitId),
         'duplicate-unit': duplicateUnit,
         'delete-unit': deleteUnit,
-        'add-action': addAction,
-        'add-custom-action': addCustomAction,
-        'delete-action': () => deleteAction(Number(button.dataset.index)),
         'export-log': exportLog,
         'clear-log': () => {
           state.engine.events = [];
@@ -6104,10 +6381,6 @@
       event.preventDefault();
       applyFormula(event.currentTarget);
       root.querySelector('.combat-formula-dialog').close();
-    });
-    root.querySelector('.combat-martial-library-dialog form').addEventListener('submit', event => {
-      event.preventDefault();
-      applyMartialPreset();
     });
     root.querySelector('.combat-prompt-dialog form').addEventListener('submit', event => {
       event.preventDefault();
@@ -6174,7 +6447,8 @@
   }
 
   function switchPage(page) {
-    const next = page === 'combat' ? 'combat' : (page === 'items' ? 'items' : (page === 'formulas' ? 'formulas' : (page === 'paperdoll2' ? 'paperdoll2' : 'map')));
+    const validPages = ['map', 'combat', 'items', 'martial', 'buffs', 'formulas', 'paperdoll2'];
+    const next = validPages.includes(page) ? page : 'map';
     if (next !== 'items') {
       try { window.__mudFlushItemEditor?.(); } catch (_) {}
     }
@@ -6186,6 +6460,8 @@
     document.getElementById('map-planning-page')?.classList.toggle('active', next === 'map');
     document.getElementById('combat-simulation-page')?.classList.toggle('active', next === 'combat');
     document.getElementById('item-simulation-page')?.classList.toggle('active', next === 'items');
+    document.getElementById('martial-simulation-page')?.classList.toggle('active', next === 'martial');
+    document.getElementById('buff-simulation-page')?.classList.toggle('active', next === 'buffs');
     document.getElementById('formula-simulation-page')?.classList.toggle('active', next === 'formulas');
     document.getElementById('paperdoll2-simulation-page')?.classList.toggle('active', next === 'paperdoll2');
     getStore()?.setPage?.(next);
@@ -6202,8 +6478,11 @@
       if (next === 'map') window.__mudOnMapPageActivated?.();
       else if (next === 'formulas') window.__mudOnFormulaPageActivated?.();
       else if (next === 'items') window.__mudOnItemsPageActivated?.();
+      else if (next === 'martial') window.__mudOnMartialPageActivated?.();
+      else if (next === 'buffs') window.__mudOnBuffsPageActivated?.();
     }
   }
+  window.__mudSwitchPage = switchPage;
 
   function animationFrame(timestamp) {
     state.frameId = 0;
@@ -6229,13 +6508,25 @@
         state.lastInspectorPaintAt = timestamp;
         renderInspector();
       }
+    } else if (state.engine?.hasActiveDebugAction?.() && delta > 0) {
+      if (state.engine.advanceDebugActions(delta * state.speed)) {
+        renderClientCombatLog();
+        paintBattlefieldLive(timestamp);
+        if (timestamp - state.lastPaintAt >= 100 || !state.engine.hasActiveDebugAction()) {
+          state.lastPaintAt = timestamp;
+          renderScoreboard();
+        }
+      }
     }
+    const presentationStatus = state.engine?.status === 'running' || state.clientDebugMode || state.engine?.hasActiveDebugAction?.()
+      ? 'running'
+      : (state.engine?.status || 'setup');
     state.effectRuntime?.frame({
       realNow: timestamp,
       battleTime: state.engine?.time || 0,
       delta,
       speed: state.speed,
-      status: state.engine?.status || 'setup'
+      status: presentationStatus
     });
     if (state.paperdollPlayer && state.engine) {
       const geometry = readBattlefieldGeometry();
@@ -6246,7 +6537,7 @@
         presentation: null
       } : {
         speed: state.speed,
-        status: state.engine.status,
+        status: presentationStatus,
         presentation: state.engine.getPresentation() || state.paperdollCompletedPresentation
       });
       if (state.clientPreview) paintPaperdollHudPositions();
@@ -6479,10 +6770,13 @@
     }
 
     updateScenarioFromEngine(false);
+    pushCombatPreviewSnapshot(true);
     if (isCombatPageActive()) render();
   }
 
     window.addEventListener('mud-item-store-changed', syncUnitsAfterItemStoreChange);
+    window.addEventListener('mud-martial-store-changed', syncUnitsAfterMartialOrBuffChange);
+    window.addEventListener('mud-buff-store-changed', syncUnitsAfterMartialOrBuffChange);
     window.__mudCombatApplyItemSimEquipmentToSelf = () => {
       if (!state.engine) return {ok: false, reason: 'engine-not-ready'};
       const selfUnit = state.engine.units.find(u => u.config?.isSelf)

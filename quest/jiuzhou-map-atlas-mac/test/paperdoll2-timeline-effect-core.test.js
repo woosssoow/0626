@@ -363,3 +363,69 @@ test('时间轴特效素材库支持多级嵌套分组并拦截循环与超深�
   }
   assert.throws(() => Core.validateLibrary(deep), /最多支持 32 层/);
 });
+
+test('新增施展绝对位、目标绝对位与敌阵绝对位参照正确定位并通过校验', () => {
+  assert.deepEqual([...Core.TIMELINE_EFFECT_ANCHORS], ['actor','actor_fixed','target_fixed','target','path','enemy_formation']);
+  assert.equal(Core.TIMELINE_EFFECT_ANCHOR_LABELS.target, '目标定格点');
+  assert.equal(Core.TIMELINE_EFFECT_ANCHOR_LABELS.actor_fixed, '施展绝对位');
+  assert.equal(Core.TIMELINE_EFFECT_ANCHOR_LABELS.target_fixed, '目标绝对位');
+  assert.equal(Core.TIMELINE_EFFECT_ANCHOR_LABELS.enemy_formation, '敌阵绝对位');
+
+  const ctx = {
+    actorAnchor: {x: 100, y: 300},
+    actorFixedAnchor: {x: 260, y: 290},
+    actorVisualAnchor: {x: 140, y: 300},
+    targetAnchor: {x: 620, y: 300},
+    targetVisualAnchor: {x: 690, y: 280},
+    enemyFormationAnchor: {x: 720, y: 310, bodyHeight: 100},
+    actorFacing: 1,
+    targetFacing: -1,
+    bodyHeight: 100,
+    targetBodyHeight: 100
+  };
+
+  // 1. actor_fixed: detached at actorFixedAnchor (not pulled back to actorVisualAnchor)
+  const actorFixed = Core.resolveTimelineEffectPosition({
+    anchor: 'actor_fixed',
+    transform: {x: 0.5, y: -0.4, rotation: 0, scaleX: 1, scaleY: 1, pathProgress: 0},
+    opacity: 1
+  }, ctx);
+  approx(actorFixed.x, 260 + 50);
+  approx(actorFixed.y, 290 - 40);
+
+  // 2. target_fixed: anchored to fixed targetAnchor slot, +X follows attacker facing (+1), ignores knockback
+  const targetFixed = Core.resolveTimelineEffectPosition({
+    anchor: 'target_fixed',
+    transform: {x: 0.5, y: -0.3, rotation: 0, scaleX: 1, scaleY: 1, pathProgress: 0},
+    opacity: 1
+  }, ctx);
+  approx(targetFixed.x, 620 + 50);
+  approx(targetFixed.y, 300 - 30);
+
+  // 3. legacy target (目标定格点): keeps targetVisualAnchor + targetFacing (-1)
+  const targetSnap = Core.resolveTimelineEffectPosition({
+    anchor: 'target',
+    transform: {x: 0.5, y: -0.3, rotation: 0, scaleX: 1, scaleY: 1, pathProgress: 0},
+    opacity: 1
+  }, ctx);
+  approx(targetSnap.x, 690 - 50);
+  approx(targetSnap.y, 280 - 30);
+
+  // 4. enemy_formation: anchored to enemy 3x3 grid center, +X follows attacker facing
+  const enemyForm = Core.resolveTimelineEffectPosition({
+    anchor: 'enemy_formation',
+    transform: {x: -0.4, y: -1.0, rotation: 0, scaleX: 1, scaleY: 1, pathProgress: 0},
+    opacity: 1
+  }, ctx);
+  approx(enemyForm.x, 720 - 40);
+  approx(enemyForm.y, 310 - 100);
+
+  // 5. Validation accepts all 6 anchors on clip and frames
+  const timeline = Core.defaultTimeline();
+  const c1 = clip('abs_fx', 'svg_abs', 1000, 7000);
+  c1.anchor = 'target_fixed';
+  c1.frames[0].anchor = 'actor_fixed';
+  c1.frames[1].anchor = 'enemy_formation';
+  timeline.effects = [Core.normalizeTimelineEffectClip(c1)];
+  Core.validateTimeline(timeline);
+});

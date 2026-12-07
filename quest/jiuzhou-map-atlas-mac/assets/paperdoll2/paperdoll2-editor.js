@@ -58,6 +58,9 @@
     // views share the sample for the current time so one RAF never evaluates
     // the pose independently in draw(), syncInputs() and the preview.
     timelineSampler:null,timelineSamplerGeneration:-1,sampleCache:null,sampledAttachmentTransforms:null,playbackMarkers:[],
+    selectedProceduralEffectId:null,procLibraryFilter:'all',
+    weaponEditorAssetId:null,weaponEditorDrag:null,weaponEditorSwing:false,weaponEditorSwingRaf:0,weaponEditorSwingStart:0,weaponEditorDraftPoints:null,
+    effectWorkspaceFolderId:null,effectWorkspaceAssetId:null,
     drag:null,canvasPan:null,weaponDrag:null,weaponTransformMode:false,weaponTransformSnapshot:null,nodeFocus:null,wheelTimer:0,width:700,height:470,view:{x:350,y:210,scale:1},hits:[],message:'正在读取火柴人库…',error:false};
   const blankDraftJson=JSON.stringify(state.lib.draft);
   let framePoseFolderId=null,framePosePickerMode='keyframe';
@@ -65,7 +68,7 @@
   window.__paperdoll2PlaybackMarkers=[];
   const q=id=>root.querySelector('#sf-'+id),current=()=>state.turn?.pose||state.lib.draft.pose;
   root.innerHTML=`<div class="sf-app">
-    <header class="sf-toolbar"><nav class="sf-view-tabs" aria-label="纸娃娃系统编辑工作区"><button type="button" id="sf-view-timeline" class="sf-view-tab sf-active" aria-selected="true">时间轴编辑</button><button type="button" id="sf-view-skeleton" class="sf-view-tab" aria-selected="false">骨骼编辑</button></nav>
+    <header class="sf-toolbar"><nav class="sf-view-tabs" aria-label="纸娃娃系统编辑工作区"><button type="button" id="sf-view-timeline" class="sf-view-tab sf-active" aria-selected="true">时间轴编辑</button><button type="button" id="sf-view-skeleton" class="sf-view-tab" aria-selected="false">骨骼编辑</button><button type="button" id="sf-view-weapons" class="sf-view-tab" aria-selected="false">武器素材</button><button type="button" id="sf-view-effects" class="sf-view-tab" aria-selected="false">特效素材</button></nav>
       <span id="sf-save-state" role="status">正在读取…</span>
       <button type="button" id="sf-undo" class="sf-history-button" aria-label="撤销" title="撤销（⌘Z / Ctrl+Z）">${undoIcon}</button><button type="button" id="sf-redo" class="sf-history-button" aria-label="重做" title="重做（⇧⌘Z / Ctrl+Y）">${redoIcon}</button>
       <div id="sf-pose-actions" class="sf-toolbar-actions" hidden><button type="button" id="sf-new">新姿势</button><button type="button" id="sf-save-as">另存为</button><button type="button" id="sf-save" class="sf-primary" title="⌘S / Ctrl+S">保存姿势</button></div>
@@ -80,7 +83,7 @@
         <p class="sf-hint">点击姿势继续编辑；拖到项目上、下边缘可排序，拖到分组中间可移入组。组的眼睛影响子项目，眼睛不删除数据。</p>
       </aside>
       <main class="sf-center"><div id="sf-keyframe-edit-banner" class="sf-keyframe-edit-banner sf-panel" hidden role="region" aria-label="关键帧编辑返回条"><div class="sf-kf-banner-info"><span class="sf-kf-banner-badge">关键帧编辑</span><span id="sf-kf-banner-text" class="sf-kf-banner-text"></span></div><div class="sf-kf-banner-actions"><label id="sf-kf-prev-ref-wrap" class="sf-kf-prev-ref-toggle" hidden title="临时将时间轴里的上一关键帧作为浅蓝参考残影叠加在画布上，返回时间轴后自动恢复原参考设置"><input id="sf-kf-prev-ref" type="checkbox">显示上一关键帧作参考</label><button type="button" id="sf-kf-save-return" class="sf-primary">保存并返回时间轴</button><button type="button" id="sf-kf-cancel-return">放弃并返回</button></div></div><div class="sf-pose-meta sf-panel"><label>姿势名称<input id="sf-name" maxlength="80" aria-label="姿势名称"></label><label>保存到<select id="sf-destination" aria-label="姿势保存分组"></select></label></div>
-        <div class="sf-stage-wrap"><div class="sf-stage-tools"><div class="sf-stage-control-group"><label><input id="sf-arrow" type="checkbox" checked>朝向箭头</label><label title="在骨骼编辑画布用蓝／红区分左右四肢，并在手腕脚踝标注左／右；仅用于编辑辅助，不影响时间轴预览与战斗模拟"><input id="sf-side-colors" type="checkbox" checked>区分左右</label><label title="选中单根骨骼时仍保留全部关节点显示，方便连续摆姿势"><input id="sf-all-joints" type="checkbox">常显关节</label><label title="隐藏长度拉伸方点并锁定当前骨骼长度，防止摆姿势时误改身体比例"><input id="sf-lock-lengths" type="checkbox">锁定骨长</label></div><div class="sf-stage-control-group"><button type="button" id="sf-fk-mode" class="sf-stage-toggle" aria-pressed="false" title="开启后拖动肘／膝关节做纯 FK 旋转（整条手臂/腿及绑定武器刚性一起转动）">纯 FK 旋转</button><button type="button" id="sf-pin-left-foot" class="sf-stage-toggle" aria-pressed="false" title="钉住左脚踝位置：拖动腰胯下蹲或移动重心时左腿自动 IK 保持踩地">钉左脚</button><button type="button" id="sf-pin-right-foot" class="sf-stage-toggle" aria-pressed="false" title="钉住右脚踝位置：拖动腰胯下蹲或移动重心时右腿自动 IK 保持踩地">钉右脚</button><button type="button" id="sf-ground-lock" role="switch" aria-checked="false" title="点击切换自动贴脚／锁定地面"><span class="sf-ground-switch" aria-hidden="true"></span><span id="sf-ground-mode-label">自动贴脚</span></button><div class="sf-reference-controls"><label title="浅蓝实线仅作参考，与当前人物使用同一地面和比例"><input id="sf-reference" type="checkbox">显示参考</label><label title="取消勾选后隐藏骨骼编辑锚点"><input id="sf-handles" type="checkbox" checked>显示锚点</label><select id="sf-reference-source" aria-label="参考来源" title="默认参考随当前转向；已保存姿势保留原动作和朝向。选择来源会显示参考。"><option value="default">默认参考</option><option value="pose">已保存姿势</option></select><select id="sf-reference-pose" class="sf-frame-pose-source" aria-label="选择参考姿势" aria-hidden="true" tabindex="-1" hidden></select><button type="button" id="sf-reference-pose-toggle" class="sf-reference-pose-toggle" aria-label="选择参考姿势" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-frame-pose-picker" hidden><span id="sf-reference-pose-label">暂无已保存姿势</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><button type="button" id="sf-fit">适应画布</button></div></div>
+        <div class="sf-stage-wrap"><div class="sf-stage-tools"><div class="sf-stage-control-group"><label><input id="sf-arrow" type="checkbox" checked>朝向箭头</label><label title="在骨骼编辑画布用蓝／红区分左右四肢，并在手腕脚踝标注左／右；仅用于编辑辅助，不影响时间轴预览与战斗模拟"><input id="sf-side-colors" type="checkbox" checked>区分左右</label><label title="选中单根骨骼时仍保留全部关节点显示，方便连续摆姿势"><input id="sf-all-joints" type="checkbox">常显关节</label><label title="隐藏长度拉伸方点并锁定当前骨骼长度，防止摆姿势时误改身体比例"><input id="sf-lock-lengths" type="checkbox">锁定骨长</label></div><div class="sf-stage-control-group"><button type="button" id="sf-mirror-pose" class="sf-stage-toggle" title="左右镜像当前骨骼、武器层与特效层（围绕角色中心原地翻面，支持 ⌘Z 撤销）">镜像</button><button type="button" id="sf-fk-mode" class="sf-stage-toggle" aria-pressed="false" title="开启后拖动肘／膝关节做纯 FK 旋转（整条手臂/腿及绑定武器刚性一起转动）">纯 FK 旋转</button><button type="button" id="sf-pin-left-foot" class="sf-stage-toggle" aria-pressed="false" title="钉住左脚踝位置：拖动腰胯下蹲或移动重心时左腿自动 IK 保持踩地">钉左脚</button><button type="button" id="sf-pin-right-foot" class="sf-stage-toggle" aria-pressed="false" title="钉住右脚踝位置：拖动腰胯下蹲或移动重心时右腿自动 IK 保持踩地">钉右脚</button><button type="button" id="sf-ground-lock" role="switch" aria-checked="false" title="点击切换自动贴脚／锁定地面"><span class="sf-ground-switch" aria-hidden="true"></span><span id="sf-ground-mode-label">自动贴脚</span></button><div class="sf-reference-controls"><label title="浅蓝实线仅作参考，与当前人物使用同一地面和比例"><input id="sf-reference" type="checkbox">显示参考</label><label title="取消勾选后隐藏骨骼编辑锚点"><input id="sf-handles" type="checkbox" checked>显示锚点</label><select id="sf-reference-source" aria-label="参考来源" title="默认参考随当前转向；已保存姿势保留原动作和朝向。选择来源会显示参考。"><option value="default">默认参考</option><option value="pose">已保存姿势</option></select><select id="sf-reference-pose" class="sf-frame-pose-source" aria-label="选择参考姿势" aria-hidden="true" tabindex="-1" hidden></select><button type="button" id="sf-reference-pose-toggle" class="sf-reference-pose-toggle" aria-label="选择参考姿势" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-frame-pose-picker" hidden><span id="sf-reference-pose-label">暂无已保存姿势</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><button type="button" id="sf-fit">适应画布</button></div></div>
           <div class="sf-stage-canvas"><svg id="sf-stage" role="img" aria-label="火柴人骨骼编辑画布"></svg><svg id="sf-socket-flash" aria-hidden="true"></svg></div><div id="sf-hidden" class="sf-hidden-note" hidden>当前姿势已隐藏，点击眼睛重新显示</div>
           <div id="sf-stage-footer" class="sf-stage-footer"><div class="sf-stage-legend"><span id="sf-node-mode" class="sf-node-mode">全部关节点 · 点击节点显示相关控制</span><span id="sf-side-legend" class="sf-side-legend"><i class="sf-side-chip sf-side-left"></i>左肢<i class="sf-side-chip sf-side-right"></i>右肢</span><span><i class="sf-dot"></i>圆点调姿势／角度</span><span><i class="sf-square"></i>方点调长度</span><span><i class="sf-diamond"></i>菱形调弧度</span><span id="sf-reference-hint" hidden>参考残影</span></div><div class="sf-zoom-controls" role="group" aria-label="画布视图缩放" title="在画布内滚动鼠标滚轮缩放，范围 25%～400%"><button type="button" id="sf-zoom-out" aria-label="缩小视图">−</button><output id="sf-zoom-value" aria-label="当前视图缩放">100%</output><button type="button" id="sf-zoom-in" aria-label="放大视图">＋</button><button type="button" id="sf-zoom-reset" title="回到 100% 并居中">重置</button></div></div></div>
         <div class="sf-facing sf-panel"><div class="sf-row"><strong>身体转向</strong><output id="sf-facing-value"></output><label class="sf-yaw-toggle" title="关闭时范围 -90°～+90°；开启后支持 -180°～+180° 全周 360° 转向"><input id="sf-allow-full-yaw" type="checkbox">允许 360°</label><button type="button" id="sf-turn">预览 180° 转身</button></div>
@@ -230,6 +233,7 @@
             <div class="sf-nle-transport-right">
               <div id="sf-playback-speed" class="sf-nle-speed" role="group" aria-label="预览倍速" title="仅用于编辑器演示，不写入动作存档、不影响战斗模拟"><div class="sf-speed-presets"><button type="button" data-playback-speed="0.25" aria-pressed="false">0.25x</button><button type="button" data-playback-speed="0.5" aria-pressed="false">0.5x</button><button type="button" data-playback-speed="0.75" aria-pressed="false">0.75x</button><button type="button" data-playback-speed="1" aria-pressed="false">1x</button><button type="button" data-playback-speed="1.5" aria-pressed="false">1.5x</button><button type="button" data-playback-speed="2" aria-pressed="false">2x</button></div></div>
               <button type="button" id="sf-tl-effect-library-toggle" class="sf-nle-tool-btn" aria-expanded="false" aria-controls="sf-tl-effect-library">＋ 添加特效</button>
+              <button type="button" id="sf-tl-proc-library-toggle" class="sf-nle-tool-btn sf-proc-tool-btn" aria-expanded="false" aria-controls="sf-tl-proc-library">＋ 程序化特效</button>
               <button type="button" id="sf-combo-toggle" class="sf-nle-tool-btn sf-combo-toggle" aria-expanded="false" aria-controls="sf-combo-panel">组合连播</button>
             </div>
           </div>
@@ -272,7 +276,7 @@
                 <div class="sf-nle-track-overlay sf-nle-main-overlay" aria-hidden="true">
                   <div id="sf-ab-loop-overlay" class="sf-ab-loop-overlay"></div>
                   <div id="sf-timeline-guides" class="sf-timeline-guides"></div>
-                  <i class="sf-timeline-cursor"></i>
+                  <i class="sf-timeline-cursor"><b class="sf-timeline-cursor-head" aria-hidden="true"></b></i>
                 </div>
               </div>
             </div>
@@ -288,6 +292,7 @@
                   <button type="button" id="sf-tl-effect-duplicate">复制为新特效</button>
                   <button type="button" id="sf-tl-effect-delete-frame">删除当前帧</button>
                 </div>
+                <div class="sf-nle-track-overlay sf-nle-effect-header-overlay" aria-hidden="true"><i class="sf-tl-effect-header-cursor" aria-hidden="true"></i></div>
               </div>
               <div class="sf-tl-effect-display sf-nle-effect-viewport">
                 <div class="sf-nle-effect-scroll-inner">
@@ -299,7 +304,34 @@
           </div>
         </div>
         <div id="sf-frames" class="sf-frames" aria-hidden="true"></div>
-        <div id="sf-tl-effect-inspector" class="sf-tl-effect-inspector" hidden><div class="sf-tl-effect-inspector-head"><strong id="sf-tl-effect-selected-title">当前特效</strong><button type="button" id="sf-tl-effect-up" title="将特效实例上移">上移</button><button type="button" id="sf-tl-effect-down" title="将特效实例下移">下移</button><button type="button" id="sf-tl-effect-go-first" title="定位到此特效真正的出现关键帧">定位首帧</button><label class="sf-tl-effect-first-toggle" title="显示或隐藏所选特效的首帧位置参考"><input id="sf-tl-effect-show-first" type="checkbox" checked>首帧参考</label><button type="button" id="sf-tl-effect-remove" class="sf-danger">删除此特效</button></div><div class="sf-tl-effect-fields"><label>实例名称<input id="sf-tl-effect-name" type="text" maxlength="80"></label><div class="sf-tl-effect-asset-field"><span>SVG 素材</span><select id="sf-tl-effect-asset" class="sf-frame-pose-source" hidden aria-hidden="true" tabindex="-1"></select><button type="button" id="sf-tl-effect-asset-toggle" class="sf-tl-effect-asset-toggle" aria-label="更换当前特效的 SVG 素材" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-tl-effect-library"><span id="sf-tl-effect-asset-label">暂无 SVG 素材</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><label>显示层级<select id="sf-tl-effect-layer"><option value="front">人物前方</option><option value="behind">人物后方</option></select></label><label>关联攻击点<select id="sf-tl-effect-marker"></select></label><label>结果条件<select id="sf-tl-effect-outcome"><option value="always">始终播放</option><option value="hit">命中</option><option value="dodge">闪避／未命中</option><option value="parry">招架</option></select></label></div><p class="sf-hint">结果条件仅在战斗方案把关联攻击点选为打击段时触发；普通预览显示所有开启眼睛的特效，关闭眼睛后编辑器与战斗均不播放。</p><div id="sf-tl-effect-frame-fields" class="sf-tl-effect-frame-fields"><strong id="sf-tl-effect-frame-title">特效关键帧</strong><div class="sf-tl-effect-fields"><label>此帧位置参照<select id="sf-tl-effect-anchor" aria-label="当前特效关键帧的位置参照"><option value="actor">跟随施展者</option><option value="target">跟随目标</option><option value="path">沿 A→B 路径</option></select></label><label>横向 X<input id="sf-tl-effect-x" type="number" step="0.01"></label><label>纵向 Y<input id="sf-tl-effect-y" type="number" step="0.01"></label><label id="sf-tl-effect-path-wrap">路径进度<input id="sf-tl-effect-path" type="number" min="0" max="1" step="0.01"></label><label>旋转 °<input id="sf-tl-effect-rotation" type="number" step="1"></label><label>横向缩放<input id="sf-tl-effect-scale-x" type="number" step="0.01"></label><label>纵向缩放<input id="sf-tl-effect-scale-y" type="number" step="0.01"></label><label>透明度 %<input id="sf-tl-effect-opacity" type="range" min="0" max="100" step="1"><output id="sf-tl-effect-opacity-value">100%</output></label><label>到下一帧的过渡<select id="sf-tl-effect-transition"><option value="linear">匀速</option><option value="smooth">平滑</option></select></label></div><p id="sf-tl-effect-frame-hint" class="sf-hint"></p></div></div>
+        <div id="sf-tl-effect-inspector" class="sf-tl-effect-inspector" hidden><div class="sf-tl-effect-inspector-head"><strong id="sf-tl-effect-selected-title">当前特效</strong><button type="button" id="sf-tl-effect-up" title="将特效实例上移">上移</button><button type="button" id="sf-tl-effect-down" title="将特效实例下移">下移</button><button type="button" id="sf-tl-effect-go-first" title="定位到此特效真正的出现关键帧">定位首帧</button><label class="sf-tl-effect-first-toggle" title="显示或隐藏所选特效的首帧位置参考"><input id="sf-tl-effect-show-first" type="checkbox" checked>首帧参考</label><button type="button" id="sf-tl-effect-remove" class="sf-danger">删除此特效</button></div><div class="sf-tl-effect-fields"><label>实例名称<input id="sf-tl-effect-name" type="text" maxlength="80"></label><div class="sf-tl-effect-asset-field"><span>SVG 素材</span><select id="sf-tl-effect-asset" class="sf-frame-pose-source" hidden aria-hidden="true" tabindex="-1"></select><button type="button" id="sf-tl-effect-asset-toggle" class="sf-tl-effect-asset-toggle" aria-label="更换当前特效的 SVG 素材" aria-haspopup="dialog" aria-expanded="false" aria-controls="sf-tl-effect-library"><span id="sf-tl-effect-asset-label">暂无 SVG 素材</span><span class="sf-action-picker-arrow" aria-hidden="true">▾</span></button></div><label>显示层级<select id="sf-tl-effect-layer"><option value="front">人物前方</option><option value="behind">人物后方</option></select></label><label>关联攻击点<select id="sf-tl-effect-marker"></select></label><label>结果条件<select id="sf-tl-effect-outcome"><option value="always">始终播放</option><option value="hit">命中</option><option value="dodge">闪避／未命中</option><option value="parry">招架</option></select></label></div><p class="sf-hint">结果条件仅在战斗方案把关联攻击点选为打击段时触发；普通预览显示所有开启眼睛的特效，关闭眼睛后编辑器与战斗均不播放。</p><div id="sf-tl-effect-frame-fields" class="sf-tl-effect-frame-fields"><strong id="sf-tl-effect-frame-title">特效关键帧</strong><div class="sf-tl-effect-fields"><label>此帧位置参照<select id="sf-tl-effect-anchor" aria-label="当前特效关键帧的位置参照"><option value="actor">跟随施展者</option><option value="actor_fixed">施展绝对位</option><option value="target_fixed">目标绝对位</option><option value="target">目标定格点</option><option value="path">沿 A→B 路径</option><option value="enemy_formation">敌阵绝对位</option></select></label><label>横向 X<input id="sf-tl-effect-x" type="number" step="0.01"></label><label>纵向 Y<input id="sf-tl-effect-y" type="number" step="0.01"></label><label id="sf-tl-effect-path-wrap">路径进度<input id="sf-tl-effect-path" type="number" min="0" max="1" step="0.01"></label><label>旋转 °<input id="sf-tl-effect-rotation" type="number" step="1"></label><label>横向缩放<input id="sf-tl-effect-scale-x" type="number" step="0.01"></label><label>纵向缩放<input id="sf-tl-effect-scale-y" type="number" step="0.01"></label><label>透明度 %<input id="sf-tl-effect-opacity" type="range" min="0" max="100" step="1"><output id="sf-tl-effect-opacity-value">100%</output></label><label>到下一帧的过渡<select id="sf-tl-effect-transition"><option value="linear">匀速</option><option value="smooth">平滑</option></select></label></div><p id="sf-tl-effect-frame-hint" class="sf-hint"></p></div></div>
+        <div id="sf-tl-proc-inspector" class="sf-tl-effect-inspector sf-tl-proc-inspector" hidden>
+          <div class="sf-tl-effect-inspector-head">
+            <strong id="sf-tl-proc-selected-title">程序化特效</strong>
+            <button type="button" id="sf-tl-proc-up" title="将程序化特效上移">上移</button>
+            <button type="button" id="sf-tl-proc-down" title="将程序化特效下移">下移</button>
+            <button type="button" id="sf-tl-proc-duplicate" title="复制为新的程序化特效">复制</button>
+            <button type="button" id="sf-tl-proc-remove" class="sf-danger">删除此特效</button>
+          </div>
+          <div class="sf-tl-effect-fields sf-tl-proc-common-fields">
+            <label>实例名称<input id="sf-tl-proc-name" type="text" maxlength="80"></label>
+            <label>开始时间 ms<input id="sf-tl-proc-start-ms" type="number" min="0" step="10" aria-label="程序化特效开始时间"></label>
+            <label>结束时间 ms<input id="sf-tl-proc-end-ms" type="number" min="1" step="10" aria-label="程序化特效结束时间"></label>
+            <label>对齐起始帧<select id="sf-tl-proc-from-frame" aria-label="快速对齐起始关键帧"></select></label>
+            <label>对齐结束帧<select id="sf-tl-proc-to-frame" aria-label="快速对齐结束关键帧"></select></label>
+            <label>显示层级<select id="sf-tl-proc-layer"><option value="front">人物前方</option><option value="behind">人物后方</option></select></label>
+            <label id="sf-tl-proc-tail-wrap">余韵消散<span class="sf-range-inline"><input id="sf-tl-proc-tail" class="sf-modern-range" type="range" min="0" max="500" step="10"><output id="sf-tl-proc-tail-val">120 ms</output></span></label>
+            <label>透明度<span class="sf-range-inline"><input id="sf-tl-proc-opacity" class="sf-modern-range" type="range" min="5" max="100" step="1"><output id="sf-tl-proc-opacity-val">90%</output></span></label>
+          </div>
+          <div class="sf-tl-proc-color-bar">
+            <span class="sf-tl-proc-color-label">武侠配色</span>
+            <div id="sf-tl-proc-swatches" class="sf-tl-proc-swatches"></div>
+            <label class="sf-tl-proc-color-pick">主色<input id="sf-tl-proc-color" type="color" value="#62d0ca"></label>
+            <label class="sf-tl-proc-color-pick">高光<input id="sf-tl-proc-secondary" type="color" value="#f0ffff"></label>
+          </div>
+          <div id="sf-tl-proc-params" class="sf-tl-effect-fields sf-tl-proc-param-fields"></div>
+          <p id="sf-tl-proc-hint" class="sf-hint">支持在特效层直接拖动首尾菱形或两端边缘自由拉动时长，按住条身整条平移；也可直接输入毫秒或通过下拉框一键对齐主轴关键帧。</p>
+        </div>
         <p class="sf-hint sf-timeline-help">点击菱形定位关键帧；拖动时间尺或红色游标线定位时间；右键空白轨道新建关键帧。特效层支持拖条整体平移、拖两端改时长，点击眼睛单独开关显示，点击 ▸ 展开消失滑块。</p>
         <details class="sf-timeline-details sf-advanced-details">
           <summary><span>高级：根部位移与事件标记</span><small>战斗接入时使用；普通动作编辑可以保持收起</small></summary>
@@ -328,6 +360,75 @@
       </section>
       </div>
     </div>
+    </div>
+    <div id="sf-weapons-view" class="sf-view sf-asset-workspace-view" hidden>
+      <div class="sf-asset-workspace sf-weapon-workspace">
+        <aside class="sf-panel sf-asset-ws-sidebar" aria-label="武器素材库">
+          <div class="sf-panel-title"><strong>武器素材库</strong><span id="sf-wa-count" class="sf-weapon-gallery-count">0 个素材</span></div>
+          <div class="sf-asset-ws-tools">
+            <input id="sf-wa-search" type="search" placeholder="搜索武器素材名称…" aria-label="搜索武器素材">
+            <button type="button" id="sf-wa-import" class="sf-primary">导入 SVG</button>
+          </div>
+          <div id="sf-wa-grid" class="sf-asset-ws-grid" role="listbox" aria-label="武器素材列表"></div>
+        </aside>
+        <section class="sf-panel sf-asset-ws-main" aria-label="武器点位标定画布">
+          <div class="sf-weapon-editor-head">
+            <div class="sf-weapon-editor-title-wrap">
+              <strong id="sf-wa-title">未选择武器</strong>
+              <span id="sf-wa-status-pill" class="sf-wa-status-pill" hidden></span>
+            </div>
+            <div class="sf-weapon-editor-actions">
+              <button type="button" id="sf-wa-swing-toggle" class="sf-nle-tool-btn" aria-pressed="false" title="模拟挥砍弧线，实时检验刃尖与刃根拉出的刀光效果">试挥预览</button>
+              <button type="button" id="sf-wa-confirm-points" class="sf-nle-tool-btn" title="将当前点位确认并保存，消除待标点角标">确认当前点位</button>
+              <button type="button" id="sf-wa-reset-points" class="sf-nle-tool-btn" title="按紧包围盒重新自动估算刃根与刃尖">重置估算</button>
+              <button type="button" id="sf-wa-sync-pivot" class="sf-nle-tool-btn" title="可选：将当前握点批量同步到已有姿势和动作里引用了该武器的实例">同步握点到已有姿势</button>
+            </div>
+          </div>
+          <div class="sf-weapon-editor-stage-wrap">
+            <svg id="sf-wa-stage" class="sf-weapon-editor-stage" viewBox="0 0 640 420" role="img" aria-label="武器握点与刀光刃段标定画布"></svg>
+            <div id="sf-wa-empty" class="sf-weapon-editor-empty">请从左侧选择或导入一把武器 SVG，直接拖动画布中的控制点标定握点、刃根与刃尖。</div>
+          </div>
+          <div id="sf-wa-coords" class="sf-weapon-editor-coords">
+            <div class="sf-wa-coord-group sf-wa-coord-grip"><span class="sf-wa-dot sf-wa-dot-grip"></span><strong>握点</strong><label>X<input id="sf-wa-pivot-x" type="number" min="0" max="1" step="0.01"></label><label>Y<input id="sf-wa-pivot-y" type="number" min="0" max="1" step="0.01"></label></div>
+            <div class="sf-wa-coord-group sf-wa-coord-root"><span class="sf-wa-dot sf-wa-dot-root"></span><strong>刃根</strong><label>X<input id="sf-wa-root-x" type="number" min="0" max="1" step="0.01"></label><label>Y<input id="sf-wa-root-y" type="number" min="0" max="1" step="0.01"></label></div>
+            <div class="sf-wa-coord-group sf-wa-coord-tip"><span class="sf-wa-dot sf-wa-dot-tip"></span><strong>刃尖</strong><label>X<input id="sf-wa-tip-x" type="number" min="0" max="1" step="0.01"></label><label>Y<input id="sf-wa-tip-y" type="number" min="0" max="1" step="0.01"></label></div>
+            <span id="sf-wa-autosave-hint" class="sf-wa-autosave-hint">拖动松手即自动保存 · 刃尖/刃根修改实时同步到所有动作刀光；握点仅作新加默认（不破坏旧姿势）</span>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div id="sf-effects-view" class="sf-view sf-asset-workspace-view" hidden>
+      <div class="sf-asset-workspace sf-effect-workspace">
+        <section class="sf-panel sf-asset-ws-main sf-effect-ws-browser" aria-label="特效素材库浏览">
+          <div class="sf-effect-ws-head">
+            <div class="sf-effect-ws-title-row">
+              <strong>特效素材库</strong>
+              <div id="sf-ea-breadcrumb" class="sf-frame-pose-breadcrumb" aria-label="特效素材当前路径"></div>
+              <span id="sf-ea-count" class="sf-weapon-gallery-count">0 个素材</span>
+            </div>
+            <div class="sf-asset-ws-tools">
+              <input id="sf-ea-search" type="search" placeholder="搜索文件夹或特效素材（空格分隔多关键词）…" aria-label="搜索特效素材">
+              <button type="button" id="sf-ea-import" class="sf-primary">导入 SVG</button>
+              <button type="button" id="sf-ea-new-group">新建分组</button>
+            </div>
+          </div>
+          <div id="sf-ea-grid" class="sf-frame-pose-gallery sf-tl-effect-gallery sf-ea-grid" role="listbox" aria-label="特效素材与分组"></div>
+        </section>
+        <aside class="sf-panel sf-effect-ws-preview" aria-label="特效素材预览">
+          <div class="sf-panel-title"><strong id="sf-ea-preview-name">素材预览</strong></div>
+          <div class="sf-ea-preview-box">
+            <svg id="sf-ea-preview-svg" class="sf-ea-preview-svg" viewBox="0 0 320 260" role="img" aria-label="选中的特效素材预览"></svg>
+            <div id="sf-ea-preview-empty" class="sf-ea-preview-empty">点击左侧任意特效素材卡片查看详情与大图预览</div>
+          </div>
+          <div id="sf-ea-preview-meta" class="sf-ea-preview-meta" hidden></div>
+          <div id="sf-ea-preview-actions" class="sf-ea-preview-actions" hidden>
+            <button type="button" id="sf-ea-rename">改名</button>
+            <button type="button" id="sf-ea-move">移动分组</button>
+            <button type="button" id="sf-ea-delete" class="sf-danger">删除</button>
+          </div>
+          <p class="sf-hint">此工作区与时间轴特效层、骨骼特效层共用同一特效素材库，便于集中管理分类并预留后续可视化素材编辑入口。</p>
+        </aside>
+      </div>
     </div>
     <div id="sf-frame-pose-picker" class="sf-frame-pose-picker sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="选择骨骼姿势">
       <div class="sf-frame-pose-modal">
@@ -366,6 +467,22 @@
         </div>
       </div>
     </div>
+    <div id="sf-tl-proc-library" class="sf-tl-effect-library sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="添加程序化特效">
+      <div class="sf-frame-pose-modal sf-tl-effect-modal sf-tl-proc-modal">
+        <div class="sf-frame-pose-modal-head">
+          <div class="sf-frame-pose-modal-title-row">
+            <strong>添加程序化特效</strong>
+            <span id="sf-tl-proc-bind-hint" class="sf-weapon-gallery-count">将自动绑定当前两帧之间</span>
+            <button type="button" id="sf-tl-proc-library-close" class="sf-frame-pose-close-btn" aria-label="关闭程序化特效库" title="关闭（Esc）">✕</button>
+          </div>
+          <div id="sf-tl-proc-filter-bar" class="sf-tl-proc-filter-bar" role="tablist" aria-label="程序化特效类型筛选"></div>
+        </div>
+        <div id="sf-tl-proc-preset-grid" class="sf-frame-pose-gallery sf-tl-proc-preset-grid" role="listbox" aria-label="程序化特效预设"></div>
+        <div class="sf-tl-effect-library-foot">
+          <span class="sf-tl-effect-library-hint">点击任意预设立即作为独立轨道添加到「特效层」，自动绑定当前红线所在的两帧之间；支持后续调整起止帧、颜色、余韵与强度。</span>
+        </div>
+      </div>
+    </div>
     <div id="sf-weapon-gallery" class="sf-frame-pose-picker sf-frame-pose-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="武器素材库">
       <div class="sf-frame-pose-modal sf-tl-effect-modal">
         <div class="sf-frame-pose-modal-head">
@@ -400,7 +517,7 @@
   });}
   const cancel={value:'cancel',label:'取消'};
   function history(){
-    const payload={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),keyframeEditSession:C.copy(state.keyframeEditSession),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId};
+    const payload={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),keyframeEditSession:C.copy(state.keyframeEditSession),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId,bone:state.bone,nodeFocus:C.copy(state.nodeFocus),pinLeftFoot:state.pinLeftFoot,pinRightFoot:state.pinRightFoot};
     const sig=JSON.stringify(payload);
     if(state.undo.at(-1)?._sig!==sig){
       payload._sig=sig;
@@ -850,37 +967,83 @@
   function timelineEffectCatalog(){return state.lib.timelineEffectCatalog||(state.lib.timelineEffectCatalog={groups:[],items:[]});}
   function timelineEffectAssets(){return Object.values(state.assets).filter(isEffectAsset);}
   function timelineEffects(){return state.lib.timeline.effects||[];}
+  function proceduralEffects(){if(!Array.isArray(state.lib.timeline.proceduralEffects))state.lib.timeline.proceduralEffects=[];return state.lib.timeline.proceduralEffects;}
   function selectedTimelineEffect(){return timelineEffects().find(clip=>clip.id===state.timelineEffectId)||null;}
+  function selectedProceduralEffect(){return proceduralEffects().find(clip=>clip.id===state.selectedProceduralEffectId)||null;}
   function selectedTimelineEffectFrame(){return selectedTimelineEffect()?.frames.find(frame=>frame.u===Math.round(timelineU()))||null;}
   function timelineEffectPercent(u){return Math.max(1.4,Math.min(98.6,u/C.TIMELINE_BASIS*100));}
   function timelineEffectTimeLabel(u){const ms=Math.round(u/C.TIMELINE_BASIS*(state.lib.timeline.duration||1500));return `${ms} ms (${(u/100).toFixed(1)}%)`;}
   function showTimelineEffectFirstFrameReference(){return state.lib.editor?.showEffectFirstFrameReference!==false;}
   function renderTimelineEffectAxis(){
-    const track=q('tl-effect-track'),effects=timelineEffects(),selected=selectedTimelineEffect(),u=timelineU();
+    const track=q('tl-effect-track'),effects=timelineEffects(),procs=proceduralEffects(),selected=selectedTimelineEffect(),selectedProc=selectedProceduralEffect(),u=timelineU();
     const laneSample=track.querySelector('.sf-tl-effect-lane'),trackWidth=laneSample?.getBoundingClientRect().width||Math.max(200,(track.getBoundingClientRect().width||760)-176);
-    const allVisible=effects.length>0&&effects.every(clip=>clip.visible!==false);
-    const anyVisible=effects.some(clip=>clip.visible!==false);
+    const totalCount=effects.length+procs.length;
+    const allClips=[...effects,...procs];
+    const allVisible=totalCount>0&&allClips.every(clip=>clip.visible!==false);
+    const anyVisible=allClips.some(clip=>clip.visible!==false);
     if(q('tl-effect-master-eye')){
-      q('tl-effect-master-eye').innerHTML=eye(anyVisible||!effects.length);
-      q('tl-effect-master-eye').classList.toggle('sf-eye-off',effects.length>0&&!anyVisible);
+      q('tl-effect-master-eye').innerHTML=eye(anyVisible||!totalCount);
+      q('tl-effect-master-eye').classList.toggle('sf-eye-off',totalCount>0&&!anyVisible);
       q('tl-effect-master-eye').setAttribute('aria-pressed',String(allVisible));
-      q('tl-effect-master-eye').disabled=!effects.length||state.playing||state.blocked;
+      q('tl-effect-master-eye').disabled=!totalCount||state.playing||state.blocked;
     }
-    if(q('tl-effect-count'))q('tl-effect-count').textContent=`${effects.length} 层`;
-    const lanes=[...effects].reverse().map((clip,index)=>{
+    if(q('tl-effect-count'))q('tl-effect-count').textContent=`${totalCount} 层`;
+    const duration=Math.max(1,state.lib.timeline.duration||1500);
+    const disabled=state.playing||state.blocked?' disabled':'';
+    const procLanes=[...procs].reverse().map((clip)=>{
+      const visible=clip.visible!==false;
+      const range=C.resolveProceduralEffectRange(state.lib.timeline,clip);
+      const kindLabel=C.PROCEDURAL_EFFECT_KIND_LABELS?.[clip.kind]||clip.kind;
+      const accent=clip.color&&clip.color!=='actor'?clip.color:'#62d0ca';
+      const isSelected=clip.id===selectedProc?.id;
+      let barHtml='';
+      let rangeDesc='需至少 2 个关键帧';
+      if(range){
+        const left=range.startU/C.TIMELINE_BASIS*100;
+        const width=Math.max(.8,(range.endU-range.startU)/C.TIMELINE_BASIS*100);
+        const tailU=clip.kind==='ink_phase'?0:Math.round((clip.tailMs||0)/duration*C.TIMELINE_BASIS);
+        const tailWidth=Math.min(100-(left+width),tailU/C.TIMELINE_BASIS*100);
+        const startMs=Math.round(range.startU/C.TIMELINE_BASIS*duration),endMs=Math.round(range.endU/C.TIMELINE_BASIS*duration);
+        rangeDesc=`${startMs}→${endMs} ms`;
+        const startActive=isSelected&&Math.abs(Math.round(u)-range.startU)<=12;
+        const endActive=isSelected&&Math.abs(Math.round(u)-range.endU)<=12;
+        barHtml=`<div class="sf-tl-effect-bar sf-tl-proc-bar" style="left:${left}%;width:${width}%" data-tl-proc-bar="${esc(clip.id)}">
+          <span class="sf-tl-effect-resize sf-resize-start" data-tl-proc-resize="start" data-tl-proc-bar-id="${esc(clip.id)}" title="拖动自由调整开始时间"></span>
+          <span class="sf-tl-effect-bar-body sf-tl-proc-bar-body" data-tl-proc-move="${esc(clip.id)}" title="按住拖动可整条平移 · ${esc(clip.name)} (${rangeDesc})"><em>${esc(clip.name)}</em></span>
+          <span class="sf-tl-effect-resize sf-resize-end" data-tl-proc-resize="end" data-tl-proc-bar-id="${esc(clip.id)}" title="拖动自由调整结束时间"></span>
+        </div>${tailWidth>0.2?`<div class="sf-tl-proc-tail-bar" style="left:${left+width}%;width:${tailWidth}%" title="余韵淡出 ${clip.tailMs||0} ms"></div>`:''}
+        <button type="button" class="sf-tl-effect-frame sf-tl-proc-endpoint${startActive?' sf-active':''}" style="left:${timelineEffectPercent(range.startU)}%" data-tl-proc-endpoint="start" data-tl-proc-bar-id="${esc(clip.id)}" data-tl-proc-u="${range.startU}" title="拖动自由移动开始时间 · ${startMs} ms" aria-label="拖动调整 ${esc(clip.name)} 开始时间"><span aria-hidden="true"></span></button>
+        <button type="button" class="sf-tl-effect-frame sf-end sf-tl-proc-endpoint${endActive?' sf-active':''}" style="left:${timelineEffectPercent(range.endU)}%" data-tl-proc-endpoint="end" data-tl-proc-bar-id="${esc(clip.id)}" data-tl-proc-u="${range.endU}" title="拖动自由移动结束时间 · ${endMs} ms" aria-label="拖动调整 ${esc(clip.name)} 结束时间"><span aria-hidden="true"></span></button>`;
+      }else{
+        barHtml=`<span class="sf-tl-proc-inactive-hint">添加第 2 个关键帧后自动激活</span>`;
+      }
+      return `<div class="sf-tl-effect-pair sf-tl-proc-pair${isSelected?' sf-selected':''}${visible?'':' sf-effect-hidden'}" style="--sf-effect-accent:${esc(accent)}">
+        <div class="sf-nle-row sf-nle-effect-row sf-nle-proc-row">
+          <div class="sf-nle-head sf-nle-effect-head">
+            <button type="button" class="sf-nle-eye${visible?'':' sf-eye-off'}" data-tl-proc-eye="${esc(clip.id)}" aria-pressed="${visible}" aria-label="${visible?'隐藏':'显示'}程序化特效“${esc(clip.name)}”" title="${visible?'点击关闭显示':'点击开启显示'}"${disabled}>${eye(visible)}</button>
+            <span class="sf-proc-badge" title="${esc(kindLabel)}">程序</span>
+            <button type="button" class="sf-nle-effect-name-btn" data-tl-proc-select="${esc(clip.id)}" title="${esc(clip.name)} · ${esc(kindLabel)} · ${rangeDesc}">${esc(clip.name)}</button>
+          </div>
+          <div class="sf-nle-lane sf-tl-effect-lane sf-tl-proc-lane${isSelected?' sf-selected':''}" style="height:28px" data-tl-proc-clip="${esc(clip.id)}" aria-label="${esc(clip.name)} 的程序化特效轴">
+            ${barHtml}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    const svgLanes=[...effects].reverse().map((clip,index)=>{
       const start=clip.frames[0]?.u??0,end=clip.frames.at(-1)?.u??start,left=start/C.TIMELINE_BASIS*100,width=Math.max(.6,(end-start)/C.TIMELINE_BASIS*100);
       const visible=clip.visible!==false,expanded=state.expandedEffectIds.has(clip.id);
       const centers=clip.frames.map(frame=>timelineEffectPercent(frame.u)/100*trackWidth),stackRows=new Array(clip.frames.length).fill(-1);
       for(let first=0;first<centers.length;){let last=first+1;while(last<centers.length&&centers[last]-centers[last-1]<24)last++;if(last-first>1)for(let i=first;i<last;i++)stackRows[i]=i-first;first=last;}
       const laneHeight=Math.max(28,14*(Math.max(-1,...stackRows)+1));
       const markers=clip.frames.map((frame,frameIndex)=>{
-        const anchor=frame.anchor||clip.anchor||'actor',anchorLabel={actor:'跟随施展者',target:'跟随目标',path:'沿 A→B 路径'}[anchor],frameType=frameIndex===0?'出现':frameIndex===clip.frames.length-1?'结束':'变换',timeLabel=timelineEffectTimeLabel(frame.u);
+        const anchor=frame.anchor||clip.anchor||'actor',anchorLabel=(C.TIMELINE_EFFECT_ANCHOR_LABELS&&C.TIMELINE_EFFECT_ANCHOR_LABELS[anchor])||anchor,frameType=frameIndex===0?'出现':frameIndex===clip.frames.length-1?'结束':'变换',timeLabel=timelineEffectTimeLabel(frame.u);
         return `<button type="button" class="sf-tl-effect-frame${clip.id===selected?.id&&frame.u===Math.round(u)?' sf-active':''}${frameIndex===clip.frames.length-1?' sf-end':''}" style="left:${timelineEffectPercent(frame.u)}%${stackRows[frameIndex]>=0?`;top:${stackRows[frameIndex]*14}px;height:14px`:''}" data-tl-effect-frame="${esc(clip.id)}" data-tl-effect-u="${frame.u}" data-tl-effect-anchor="${anchor}" title="${esc(clip.name)} · ${timeLabel} · ${frameType}关键帧 · ${anchorLabel}" aria-label="定位到 ${esc(clip.name)} ${timeLabel} ${frameType}关键帧，${anchorLabel}"><span aria-hidden="true"></span></button>`;
       }).join('');
-      const exitStart=Math.round(C.clamp(Number(clip.exit?.start)||0,0,.95)*100),mode=clip.exit?.mode==='shrink'?'shrink':'fade',legacy=!clip.exit,disabled=state.playing||state.blocked?' disabled':'';
+      const exitStart=Math.round(C.clamp(Number(clip.exit?.start)||0,0,.95)*100),mode=clip.exit?.mode==='shrink'?'shrink':'fade',legacy=!clip.exit;
       const accent=['#34d399','#38bdf8','#a78bfa','#f59e0b'][index%4];
       const exitGrad=!legacy?`style="left:${exitStart}%;width:${Math.max(0,100-exitStart)}%"`:'hidden';
-      const startMs=Math.round(start/C.TIMELINE_BASIS*(state.lib.timeline.duration||1500)),endMs=Math.round(end/C.TIMELINE_BASIS*(state.lib.timeline.duration||1500));
+      const startMs=Math.round(start/C.TIMELINE_BASIS*duration),endMs=Math.round(end/C.TIMELINE_BASIS*duration);
       return `<div class="sf-tl-effect-pair${clip.id===selected?.id?' sf-selected':''}${visible?'':' sf-effect-hidden'}${expanded?' sf-expanded':''}" style="--sf-effect-accent:${accent};--sf-effect-link-left:${timelineEffectPercent(start)}%">
         <div class="sf-nle-row sf-nle-effect-row">
           <div class="sf-nle-head sf-nle-effect-head">
@@ -909,7 +1072,8 @@
         </div>
       </div>`;
     }).join('');
-    track.innerHTML=lanes||'<div class="sf-nle-row sf-tl-effect-empty-row"><div class="sf-nle-head sf-nle-empty-head">暂无特效</div><div class="sf-nle-lane sf-tl-effect-empty" aria-label="特效轴暂无特效"><span class="sf-tl-effect-empty-hint">点击上方「＋ 添加特效」从素材库叠加特效层</span></div></div>';
+    const lanes=procLanes+svgLanes;
+    track.innerHTML=lanes||'<div class="sf-nle-row sf-tl-effect-empty-row"><div class="sf-nle-head sf-nle-empty-head">暂无特效</div><div class="sf-nle-lane sf-tl-effect-empty" aria-label="特效轴暂无特效"><span class="sf-tl-effect-empty-hint">点击上方「＋ 添加特效」或「＋ 程序化特效」叠加特效层</span></div></div>';
     q('tl-effect-record').disabled=!selected||state.playing||state.blocked||u<selected.frames[0].u||u>selected.frames.at(-1).u;
     q('tl-effect-duplicate').disabled=!selected||state.playing||state.blocked;
     q('tl-effect-delete-frame').disabled=!selectedTimelineEffectFrame()||selected.frames.length<=2||state.playing||state.blocked;
@@ -937,7 +1101,15 @@
     q('tl-effect-outcome').value=clip.condition?.outcome||'always';
     const frameIndex=frame?clip.frames.indexOf(frame):-1,frameType=frameIndex===0?'出现':frameIndex===clip.frames.length-1?'结束':'变换';
     q('tl-effect-frame-title').textContent=frame?`${timelineEffectTimeLabel(frame.u)} · ${frameType}关键帧`:'当前时间没有此特效的关键帧';
-    q('tl-effect-frame-hint').textContent=frame?(frameAnchor==='target'?'敌方 B 的站姿用于定位参考；特效开始时锁定目标位置，之后目标移动不会带走已出现的特效。':'每个特效关键帧都可独立选择位置参照；相邻帧会平滑衔接。')+(frame===clip.frames.at(-1)?'末帧画布显示仅供编辑的参考，实际播放到此已消失。':'拖动画布或变换角可调整位置和缩放，按 Shift 等比缩放。'):'点击“设置特效关键帧”，可在当前时间调整该帧的位置参照和变换。';
+    const anchorHintMap={
+      actor:'实时跟随施展者当前身体位置（施展者前冲/回位时特效同步移动）。',
+      actor_fixed:'锁定在特效出现瞬间的施展者位置（脱手定格），之后施展者回位不会拉动特效。',
+      target_fixed:'以目标站位格脚底为绝对原点，X 正方向沿进攻方向，不受双方位移或受击击退影响。',
+      target:'特效出现瞬间定格在目标当时位置（兼容旧动作；之后目标受击移动不会带走特效）。',
+      path:'按施展者站位 → 目标站位的路径进度（0～1）定位，适合飞行道具。',
+      enemy_formation:'以敌方九宫格中心为绝对原点，X 正方向沿进攻方向，适合群体技与全屏大招。'
+    };
+    q('tl-effect-frame-hint').textContent=frame?(anchorHintMap[frameAnchor]||'每个特效关键帧都可独立选择位置参照；相邻帧会平滑衔接。')+(frame===clip.frames.at(-1)?' 末帧画布显示仅供编辑参考，实际播放到此已消失。':' 拖动画布或变换角可调整位置和缩放，按 Shift 等比缩放。'):'点击“设置特效关键帧”，可在当前时间调整该帧的位置参照和变换。';
     const values={x:transform?.x??0,y:transform?.y??0,path:transform?.pathProgress??0,rotation:transform?.rotation??0,'scale-x':transform?.scaleX??1,'scale-y':transform?.scaleY??1,opacity:Math.round((sample?.baseOpacity??sample?.opacity??1)*100),transition:frame?.transition||'linear'};
     for(const [key,value]of Object.entries(values))setInput('tl-effect-'+key,typeof value==='number'&&key!=='opacity'?Math.round(value*10000)/10000:value);
     q('tl-effect-opacity-value').textContent=values.opacity+'%';q('tl-effect-path-wrap').hidden=frameAnchor!=='path';
@@ -1025,8 +1197,8 @@
     try{
       const parsed=new DOMParser().parseFromString(asset.svg,'image/svg+xml'),source=parsed.documentElement;
       if(!source||source.localName!=='svg')return null;
-      const vb=assetViewBox(asset),pad=Math.max(vb[2],vb[3])*0.08;
-      const wrap=el('svg',{viewBox:`${vb[0]-pad} ${vb[1]-pad} ${vb[2]+pad*2} ${vb[3]+pad*2}`,preserveAspectRatio:'xMidYMid meet',class:'sf-tl-effect-thumb-svg','aria-hidden':'true'});
+      const vb=assetViewBox(asset),bb=assetContentBounds(asset),pad=Math.max(bb.width,bb.height)*0.08;
+      const wrap=el('svg',{viewBox:`${bb.x-pad} ${bb.y-pad} ${bb.width+pad*2} ${bb.height+pad*2}`,preserveAspectRatio:'xMidYMid meet',class:'sf-tl-effect-thumb-svg','aria-hidden':'true'});
       const copyRoot=document.importNode(source,true);
       copyRoot.setAttribute('x',String(vb[0]));copyRoot.setAttribute('y',String(vb[1]));
       copyRoot.setAttribute('width',String(vb[2]));copyRoot.setAttribute('height',String(vb[3]));
@@ -1265,8 +1437,12 @@
   function setTimelineCursor(u=timelineU()){
     const tl=state.lib.timeline,cursor=q('timeline-track').querySelector('.sf-timeline-cursor');
     if(!cursor||!tl?.timeBasis)return;
-    cursor.style.left=`${C.clamp(Number(u)||0,0,tl.timeBasis)/tl.timeBasis*100}%`;
-    q('tl-effect-axis').querySelector('.sf-tl-effect-cursor').style.left=`${C.clamp(Number(u)||0,0,tl.timeBasis)/tl.timeBasis*100}%`;
+    const pct=`${C.clamp(Number(u)||0,0,tl.timeBasis)/tl.timeBasis*100}%`;
+    cursor.style.left=pct;
+    const headerCursor=q('tl-effect-axis').querySelector('.sf-tl-effect-header-cursor');
+    if(headerCursor)headerCursor.style.left=pct;
+    const effectCursor=q('tl-effect-axis').querySelector('.sf-tl-effect-cursor');
+    if(effectCursor)effectCursor.style.left=pct;
   }
   let timelineContext=null;
   function hideTimelineContextMenu(){const menu=q('timeline-context-menu');if(!menu)return;menu.hidden=true;menu.replaceChildren();timelineContext=null;}
@@ -2408,9 +2584,16 @@
     render();
     notice('已放弃本次修改并返回时间轴');
   }
+  function stopWeaponSwingPreview(){
+    state.weaponEditorSwing=false;
+    if(state.weaponEditorSwingRaf){cancelAnimationFrame(state.weaponEditorSwingRaf);state.weaponEditorSwingRaf=0;}
+    const btn=q('wa-swing-toggle');
+    if(btn){btn.setAttribute('aria-pressed','false');btn.classList.remove('sf-active');}
+  }
   function setViewMode(mode){
-    const nextMode=mode==='timeline'?'timeline':'skeleton';
+    const nextMode=['timeline','skeleton','weapons','effects'].includes(mode)?mode:'skeleton';
     if(nextMode!==state.viewMode&&state.playing){if(state.turn)stop();else pauseTimelinePlayback('');}
+    if(nextMode!=='weapons'&&state.weaponEditorSwing)stopWeaponSwingPreview();
     if(nextMode==='timeline'){
       if(state.keyframeEditSession&&state.viewMode==='skeleton'){
         const s=state.keyframeEditSession;
@@ -2426,7 +2609,7 @@
       state.effectGradientDrawMode=false;state.effectGradientDrag=null;
       state.keyframeEditSession=null;
     }
-    if(nextMode==='timeline'&&state.viewMode!=='timeline'){
+    if(nextMode==='timeline'&&state.viewMode==='skeleton'){
       state.poseDraftBeforePreview=C.copy(state.lib.draft);
       state.timeDirty=false;
       applySampledPose(sampleTimeline(state.time));
@@ -2440,17 +2623,26 @@
     if(nextMode!=='skeleton')clearSocketFlash();
     if(nextMode!==state.viewMode&&!q('frame-pose-picker').hidden)setFramePosePickerOpen(false);
     if(nextMode!==state.viewMode&&!q('tl-effect-library').hidden)setTimelineEffectLibraryOpen(false);
+    if(nextMode!==state.viewMode&&q('tl-proc-library')&&!q('tl-proc-library').hidden)setProceduralLibraryOpen(false);
     if(nextMode!==state.viewMode&&q('weapon-gallery')&&!q('weapon-gallery').hidden)setWeaponGalleryOpen(false);
     if(nextMode!=='skeleton'){state.spacePanning=false;svg.classList.remove('sf-stage-pan-ready');}
     state.viewMode=nextMode;
-    q('skeleton-view').hidden=state.viewMode!=='skeleton';q('timeline-view').hidden=state.viewMode!=='timeline';
-    q('pose-actions').hidden=state.viewMode!=='skeleton';q('timeline-actions').hidden=state.viewMode!=='timeline';
-    q('view-skeleton').classList.toggle('sf-active',state.viewMode==='skeleton');q('view-timeline').classList.toggle('sf-active',state.viewMode==='timeline');
-    q('view-skeleton').setAttribute('aria-selected',String(state.viewMode==='skeleton'));
-    q('view-timeline').setAttribute('aria-selected',String(state.viewMode==='timeline'));
+    q('skeleton-view').hidden=state.viewMode!=='skeleton';
+    q('timeline-view').hidden=state.viewMode!=='timeline';
+    if(q('weapons-view'))q('weapons-view').hidden=state.viewMode!=='weapons';
+    if(q('effects-view'))q('effects-view').hidden=state.viewMode!=='effects';
+    q('pose-actions').hidden=state.viewMode!=='skeleton';
+    q('timeline-actions').hidden=state.viewMode!=='timeline';
+    for(const [id,key] of [['view-timeline','timeline'],['view-skeleton','skeleton'],['view-weapons','weapons'],['view-effects','effects']]){
+      const tab=q(id);if(!tab)continue;
+      tab.classList.toggle('sf-active',state.viewMode===key);
+      tab.setAttribute('aria-selected',String(state.viewMode===key));
+    }
     render({forceAll:true});
     if(state.viewMode==='timeline')requestAnimationFrame(drawTimelinePreview);
-    else requestAnimationFrame(()=>{const rect=svg.getBoundingClientRect();if(rect.width){state.width=Math.max(240,rect.width);state.height=Math.max(300,rect.height);draw();}});
+    else if(state.viewMode==='skeleton')requestAnimationFrame(()=>{const rect=svg.getBoundingClientRect();if(rect.width){state.width=Math.max(240,rect.width);state.height=Math.max(300,rect.height);draw();}});
+    else if(state.viewMode==='weapons')requestAnimationFrame(renderWeaponEditorCanvas);
+    else if(state.viewMode==='effects')requestAnimationFrame(renderEffectWorkspacePreview);
   }
   function setReferencePanelOpen(open){
     q('reference-panel-body').hidden=!open;
@@ -2470,11 +2662,18 @@
       renderTree();renderLayers();renderReferences();
     }
     if(all||state.viewMode==='timeline'){
-      renderFrames();renderTimelineEffectInspector();renderFramePoses();renderTimelineActions();renderReferenceActions();
+      renderFrames();renderTimelineEffectInspector();renderProceduralEffectInspector();renderFramePoses();renderTimelineActions();renderReferenceActions();
+    }
+    if(all||state.viewMode==='weapons'){
+      renderWeaponWorkspace();
+    }
+    if(all||state.viewMode==='effects'){
+      renderEffectWorkspace();
     }
     if(!q('tl-effect-library').hidden)renderTimelineEffectLibrary();
-    syncInputs();syncNodeFocus();
-    if(state.viewMode==='timeline')drawTimelinePreview();else draw();
+    syncInputs();syncNodeFocus();syncAllModernRanges();
+    if(state.viewMode==='timeline')drawTimelinePreview();
+    else if(state.viewMode==='skeleton')draw();
     syncStatus();
   }
   function setInput(id,value){if(document.activeElement!==q(id))q(id).value=String(value);}
@@ -2523,6 +2722,7 @@
     q('length').disabled=state.playing||state.lockBoneLengths;
     if(q('all-joints'))q('all-joints').checked=state.alwaysShowJoints;
     if(q('lock-lengths'))q('lock-lengths').checked=state.lockBoneLengths;
+    if(q('mirror-pose'))q('mirror-pose').disabled=state.playing||state.blocked;
     if(q('fk-mode')){q('fk-mode').classList.toggle('sf-active',state.fkMode);q('fk-mode').setAttribute('aria-pressed',String(state.fkMode));q('fk-mode').disabled=state.playing||state.blocked;}
     if(q('pin-left-foot')){q('pin-left-foot').classList.toggle('sf-active',state.pinLeftFoot);q('pin-left-foot').setAttribute('aria-pressed',String(state.pinLeftFoot));q('pin-left-foot').disabled=state.playing||state.blocked;}
     if(q('pin-right-foot')){q('pin-right-foot').classList.toggle('sf-active',state.pinRightFoot);q('pin-right-foot').setAttribute('aria-pressed',String(state.pinRightFoot));q('pin-right-foot').disabled=state.playing||state.blocked;}
@@ -2572,6 +2772,106 @@
   }
   function world(e){const r=svg.getBoundingClientRect(),v=state.view;return{x:(e.clientX-r.left-v.x)/v.scale,y:(e.clientY-r.top-v.y)/v.scale};}
   function assetViewBox(asset){const value=Array.isArray(asset?.viewBox)&&asset.viewBox.length===4?asset.viewBox.map(Number):[0,0,100,100];return value.every(Number.isFinite)&&value[2]>0&&value[3]>0?value:[0,0,100,100];}
+  let svgMeasureHost=null;
+  const assetContentBoundsCache=new Map();
+  function ensureSvgMeasureHost(){
+    if(svgMeasureHost&&svgMeasureHost.isConnected)return svgMeasureHost;
+    svgMeasureHost=el('svg',{width:'0',height:'0',overflow:'visible','aria-hidden':'true'});
+    svgMeasureHost.style.cssText='position:fixed;left:-99999px;top:-99999px;width:0;height:0;visibility:hidden;pointer-events:none;overflow:visible;';
+    document.body.append(svgMeasureHost);
+    return svgMeasureHost;
+  }
+  function parseSvgRawViewBox(source,fallback=[0,0,100,100]){
+    const attr=source?.getAttribute?.('viewBox');
+    if(attr){
+      const parts=attr.trim().split(/[\s,]+/).map(Number);
+      if(parts.length===4&&parts.every(Number.isFinite)&&parts[2]>0&&parts[3]>0)return parts;
+    }
+    const w=parseFloat(source?.getAttribute?.('width')||'');
+    const h=parseFloat(source?.getAttribute?.('height')||'');
+    if(Number.isFinite(w)&&w>0&&Number.isFinite(h)&&h>0)return [0,0,w,h];
+    return fallback;
+  }
+  function measureSvgElementBBox(source,viewBox){
+    if(!source||typeof document==='undefined'||!document.body)return null;
+    const host=ensureSvgMeasureHost();
+    const copyRoot=document.importNode(source,true);
+    copyRoot.setAttribute('x','0');
+    copyRoot.setAttribute('y','0');
+    copyRoot.setAttribute('width',String(viewBox[2]));
+    copyRoot.setAttribute('height',String(viewBox[3]));
+    if(!copyRoot.getAttribute('viewBox'))copyRoot.setAttribute('viewBox',viewBox.join(' '));
+    copyRoot.setAttribute('overflow','visible');
+    host.append(copyRoot);
+    let bbox=null;
+    try{
+      // Hide invisible artboard placeholder rects (fill:none & stroke:none) so Figma/Sketch exports still get tight bounds
+      for(const rect of copyRoot.querySelectorAll('rect')){
+        const cs=window.getComputedStyle(rect);
+        if(cs&&(cs.fill==='none'||cs.fillOpacity==='0')&&(cs.stroke==='none'||cs.strokeOpacity==='0'||cs.strokeWidth==='0px')){
+          rect.setAttribute('display','none');
+        }
+      }
+      const raw=copyRoot.getBBox();
+      if(raw&&Number.isFinite(raw.x)&&Number.isFinite(raw.y)&&Number.isFinite(raw.width)&&Number.isFinite(raw.height)&&(raw.width>0||raw.height>0)){
+        bbox={x:raw.x,y:raw.y,width:raw.width,height:raw.height};
+      }
+    }catch(_){}
+    copyRoot.remove();
+    return bbox;
+  }
+  function assetContentBounds(asset){
+    const vb=assetViewBox(asset);
+    const fallback={x:vb[0],y:vb[1],width:vb[2],height:vb[3]};
+    if(!asset?.svg)return fallback;
+    const key=`${asset.id||''}:${asset.sha256||''}:${asset.svg.length}`;
+    if(assetContentBoundsCache.has(key))return assetContentBoundsCache.get(key);
+    const source=parsedSvgTemplate(asset.svg);
+    const bbox=source?measureSvgElementBBox(source,vb):null;
+    let result=fallback;
+    if(bbox){
+      const pad=Math.min(Math.max(bbox.width,bbox.height)*0.02,4);
+      const minX=bbox.x-pad;
+      const minY=bbox.y-pad;
+      const w=Math.max(4,bbox.width+pad*2);
+      const h=Math.max(4,bbox.height+pad*2);
+      if(Number.isFinite(minX)&&Number.isFinite(minY)&&w>0&&h>0){
+        result={x:minX,y:minY,width:w,height:h};
+      }
+    }
+    if(assetContentBoundsCache.size>400)assetContentBoundsCache.clear();
+    assetContentBoundsCache.set(key,result);
+    return result;
+  }
+  function trimSvgViewBoxToContent(svgText){
+    try{
+      const parsed=new DOMParser().parseFromString(svgText,'image/svg+xml');
+      const source=parsed.documentElement;
+      if(!source||source.localName!=='svg'||parsed.querySelector('parsererror'))return {svg:svgText,trimmed:false};
+      const vb=parseSvgRawViewBox(source,[0,0,100,100]);
+      const bbox=measureSvgElementBBox(source,vb);
+      if(!bbox)return {svg:svgText,trimmed:false,originalBox:vb};
+      const pad=Math.max(1,Math.min(Math.max(bbox.width,bbox.height)*0.03,6));
+      const tx=Number((bbox.x-pad).toFixed(2));
+      const ty=Number((bbox.y-pad).toFixed(2));
+      const tw=Number(Math.max(2,bbox.width+pad*2).toFixed(2));
+      const th=Number(Math.max(2,bbox.height+pad*2).toFixed(2));
+      const meaningful=tw<vb[2]*0.96||th<vb[3]*0.96||Math.abs(tx-vb[0])>2||Math.abs(ty-vb[1])>2;
+      if(!meaningful)return {svg:svgText,trimmed:false,originalBox:vb,trimmedBox:vb};
+      source.setAttribute('viewBox',`${tx} ${ty} ${tw} ${th}`);
+      if(source.hasAttribute('width'))source.setAttribute('width',String(tw));
+      if(source.hasAttribute('height'))source.setAttribute('height',String(th));
+      const styleAttr=source.getAttribute('style');
+      if(styleAttr&&/enable-background/i.test(styleAttr)){
+        const cleaned=styleAttr.replace(/enable-background\s*:[^;]+;?/ig,'').trim();
+        if(cleaned)source.setAttribute('style',cleaned);else source.removeAttribute('style');
+      }
+      const serialized=new XMLSerializer().serializeToString(source);
+      return {svg:serialized,trimmed:true,originalBox:vb,trimmedBox:[tx,ty,tw,th]};
+    }catch(_){
+      return {svg:svgText,trimmed:false};
+    }
+  }
   function weaponWorld(attachment,pose=current()){return C.attachmentWorldTransform?C.attachmentWorldTransform(pose,attachment):{x:pose.x+(attachment.transform?.x||0),y:pose.y+(attachment.transform?.y||0),rotation:attachment.transform?.rotation||0,scaleX:attachment.transform?.scaleX||1,scaleY:attachment.transform?.scaleY||1};}
   function renderedWeaponWorld(attachment,pose=current()){const sampled=state.turn?null:state.sampledAttachmentTransforms?.find(item=>item.id===attachment.id);return sampled?.world||weaponWorld(attachment,pose);}
   let renderedSvgSerial=0;
@@ -2634,7 +2934,7 @@
     return group;
   }
   function weaponCorners(attachment,worldValue,scaleFactor=1){
-    const viewBox=assetViewBox(state.assets[attachment.assetId]),pivot=attachment.pivot||{x:.5,y:.5},localX=-viewBox[2]*pivot.x,localY=-viewBox[3]*pivot.y,local=[ [localX,localY],[localX+viewBox[2],localY],[localX+viewBox[2],localY+viewBox[3]],[localX,localY+viewBox[3]] ],angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=(worldValue.scaleX??1)*scaleFactor*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY??1)*scaleFactor*(attachment.flipY===true?-1:1);
+    const asset=state.assets[attachment.assetId],viewBox=assetViewBox(asset),bounds=assetContentBounds(asset),pivot=attachment.pivot||{x:.5,y:.5},x0=(bounds.x-viewBox[0])-viewBox[2]*pivot.x,y0=(bounds.y-viewBox[1])-viewBox[3]*pivot.y,x1=x0+bounds.width,y1=y0+bounds.height,local=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],angle=C.rad(worldValue.rotation||0),cos=Math.cos(angle),sin=Math.sin(angle),sx=(worldValue.scaleX??1)*scaleFactor*(attachment.flipX===true?-1:1),sy=(worldValue.scaleY??1)*scaleFactor*(attachment.flipY===true?-1:1);
     return local.map(([x,y])=>({x:worldValue.x+(x*sx)*cos-(y*sy)*sin,y:worldValue.y+(x*sx)*sin+(y*sy)*cos}));
   }
   function drawWeaponSelection(target,attachment,worldValue,map,scaleFactor=1){
@@ -3032,6 +3332,19 @@
     const pointLabel=el('text',{x:attackX,y:attackY-19,'text-anchor':'middle',class:'sf-attack-point-label'});
     pointLabel.textContent=attackLabel;timelineSvg.append(pointLabel);
   }
+  function timelineEffectContextForClip(clip,baseContext,atU=null){
+    if(!baseContext)return baseContext;
+    let next=baseContext;
+    if(clip?.frames?.length&&typeof baseContext.actorPointAtU==='function'){
+      const spawnPoint=baseContext.actorPointAtU(clip.frames[0].u);
+      if(spawnPoint)next={...next,actorFixedAnchor:spawnPoint};
+      if(Number.isFinite(atU)){
+        const framePoint=baseContext.actorPointAtU(atU);
+        if(framePoint)next={...next,actorVisualAnchor:framePoint};
+      }
+    }
+    return next;
+  }
   function appendTimelineEffectsPreview(layer,context){
     const samples=C.timelineEffectsAt(state.lib.timeline,timelineU()),size=context.bodyHeight/215,outcomeFilter=state.previewOutcome&&state.previewOutcome!=='none'?state.previewOutcome:null;
     for(const sample of samples){
@@ -3040,7 +3353,9 @@
         const cond=sample.condition?.outcome||'always';
         if(cond!=='always'&&cond!==outcomeFilter)continue;
       }
-      const editingEnd=!state.playing&&sample.id===state.timelineEffectId&&Math.round(timelineU())===sample.endU,preview=editingEnd?{...sample,transform:sample.baseTransform,opacity:.42}:sample,asset=state.assets[sample.assetId],world=C.resolveTimelineEffectPosition(preview,context),attachment={id:sample.id,assetId:sample.assetId,kind:'effect',name:sample.name,pivot:asset?.pivot||{x:.5,y:.5},opacity:preview.opacity},node=weaponSvgNode(attachment,world,point=>point,size,'sf-tl-effect-canvas-item'+(editingEnd?' sf-tl-effect-edit-ghost':''));
+      const clip=timelineEffects().find(item=>item.id===sample.id);
+      const clipCtx=timelineEffectContextForClip(clip,context);
+      const editingEnd=!state.playing&&sample.id===state.timelineEffectId&&Math.round(timelineU())===sample.endU,preview=editingEnd?{...sample,transform:sample.baseTransform,opacity:.42}:sample,asset=state.assets[sample.assetId],world=C.resolveTimelineEffectPosition(preview,clipCtx),attachment={id:sample.id,assetId:sample.assetId,kind:'effect',name:sample.name,pivot:asset?.pivot||{x:.5,y:.5},opacity:preview.opacity},node=weaponSvgNode(attachment,world,point=>point,size,'sf-tl-effect-canvas-item'+(editingEnd?' sf-tl-effect-edit-ghost':''));
       node.dataset.tlEffectCanvas=sample.id;if(sample.id===state.timelineEffectId)node.classList.add('sf-selected');
       const corners=weaponCorners(attachment,world,size);timelineSvg.append(node);timelineSvg.append(el('polygon',{points:corners.map(point=>`${point.x},${point.y}`).join(' '),fill:'#fff',opacity:.001,'pointer-events':'all','data-tl-effect-canvas':sample.id,'aria-label':'拖动特效“'+sample.name+'”调整位置'}));
     }
@@ -3049,7 +3364,7 @@
     const clip=selectedTimelineEffect(),first=clip?.frames[0];if(state.playing||!first||clip.visible===false||!showTimelineEffectFirstFrameReference())return;
     const firstSample=sampleTimeline(first.u/C.TIMELINE_BASIS*state.lib.timeline.duration),firstPoint=rootMotionPreviewPoint(firstSample.rootMotion,{actorX,targetX,groundY,bodyHeight,width,actorFacing})||pointForPosition(firstSample.position),firstEffect=C.sampleTimelineEffect(clip,first.u);
     if(!firstEffect)return;
-    const context={...effectContext,actorVisualAnchor:firstPoint},world=C.resolveTimelineEffectPosition({...firstEffect,transform:firstEffect.baseTransform,opacity:1},context);
+    const context={...effectContext,actorVisualAnchor:firstPoint,actorFixedAnchor:firstPoint},world=C.resolveTimelineEffectPosition({...firstEffect,transform:firstEffect.baseTransform,opacity:1},context);
     if(!world)return;
     const asset=state.assets[clip.assetId],attachment={id:clip.id,assetId:clip.assetId,kind:'effect',name:clip.name,pivot:asset?.pivot||{x:.5,y:.5},opacity:1},group=el('g',{class:'sf-tl-effect-first-frame-reference','data-tl-effect-first-frame':clip.id,'data-first-frame-u':String(first.u),'pointer-events':'none','aria-label':'所选特效首帧位置参考'});
     group.append(weaponSvgNode(attachment,world,point=>point,bodyHeight/215,'sf-tl-effect-first-frame-art'));
@@ -3059,8 +3374,30 @@
   }
   function drawTimelineEffectSelection(context){
     const clip=selectedTimelineEffect(),frame=selectedTimelineEffectFrame();if(!clip||!frame||clip.visible===false||state.playing)return;
-    const sample=C.sampleTimelineEffect(clip,frame.u);if(!sample)return;const world=C.resolveTimelineEffectPosition({...sample,transform:sample.baseTransform},context),asset=state.assets[clip.assetId];if(!world)return;
-    const attachment={id:clip.id,assetId:clip.assetId,kind:'effect',pivot:asset?.pivot||{x:.5,y:.5}},corners=weaponCorners(attachment,world,context.bodyHeight/215),group=el('g',{class:'sf-tl-effect-transform-box','data-tl-effect-selected':clip.id});
+    const clipCtx=timelineEffectContextForClip(clip,context);
+    const sample=C.sampleTimelineEffect(clip,frame.u);if(!sample)return;const world=C.resolveTimelineEffectPosition({...sample,transform:sample.baseTransform},clipCtx),asset=state.assets[clip.assetId];if(!world)return;
+    const frameAnchor=frame.anchor||clip.anchor||'actor';
+    const origin=C.resolveTimelineEffectPosition({anchor:frameAnchor,transform:{...(frame.transform||{}),x:0,y:0,rotation:0,scaleX:1,scaleY:1},opacity:1},clipCtx);
+    if(origin){
+      const {facing}=timelineEffectAnchorMetrics(frameAnchor,clipCtx);
+      const guideGroup=el('g',{class:'sf-tl-effect-ref-guide','data-tl-effect-ref-anchor':frameAnchor,'pointer-events':'none'});
+      guideGroup.append(el('line',{x1:origin.x,y1:origin.y,x2:world.x,y2:world.y,class:'sf-tl-effect-ref-line'}));
+      guideGroup.append(el('circle',{cx:origin.x,cy:origin.y,r:5.5,class:'sf-tl-effect-ref-origin'}));
+      guideGroup.append(el('line',{x1:origin.x-9,y1:origin.y,x2:origin.x+9,y2:origin.y,class:'sf-tl-effect-ref-cross'}));
+      guideGroup.append(el('line',{x1:origin.x,y1:origin.y-9,x2:origin.x,y2:origin.y+9,class:'sf-tl-effect-ref-cross'}));
+      const ax=origin.x+facing*26,ay=origin.y;
+      guideGroup.append(el('line',{x1:origin.x+facing*6,y1:ay,x2:ax,y2:ay,class:'sf-tl-effect-ref-axis'}));
+      guideGroup.append(el('polygon',{points:`${ax},${ay} ${ax-facing*5},${ay-3.5} ${ax-facing*5},${ay+3.5}`,class:'sf-tl-effect-ref-arrow'}));
+      const axisText=el('text',{x:ax+facing*9,y:ay+3,'text-anchor':'middle',class:'sf-tl-effect-ref-axis-label'});
+      axisText.textContent='+X';
+      guideGroup.append(axisText);
+      const anchorName=(C.TIMELINE_EFFECT_ANCHOR_LABELS&&C.TIMELINE_EFFECT_ANCHOR_LABELS[frameAnchor])||frameAnchor;
+      const originLabel=el('text',{x:origin.x,y:origin.y-13,'text-anchor':'middle',class:'sf-tl-effect-ref-label'});
+      originLabel.textContent='参照：'+anchorName;
+      guideGroup.append(originLabel);
+      timelineSvg.append(guideGroup);
+    }
+    const attachment={id:clip.id,assetId:clip.assetId,kind:'effect',pivot:asset?.pivot||{x:.5,y:.5}},corners=weaponCorners(attachment,world,clipCtx.bodyHeight/215),group=el('g',{class:'sf-tl-effect-transform-box','data-tl-effect-selected':clip.id});
     group.append(el('polygon',{points:corners.map(point=>`${point.x},${point.y}`).join(' '),'data-tl-effect-transform':'move','data-tl-effect-id':clip.id}));
     for(const [index,point]of corners.entries())group.append(el('circle',{cx:point.x,cy:point.y,r:6,'data-tl-effect-transform':'scale','data-tl-effect-handle':index,'data-tl-effect-id':clip.id}));
     const top={x:(corners[0].x+corners[1].x)/2,y:(corners[0].y+corners[1].y)/2},bottom={x:(corners[2].x+corners[3].x)/2,y:(corners[2].y+corners[3].y)/2},dx=top.x-bottom.x,dy=top.y-bottom.y,length=Math.max(1,Math.hypot(dx,dy)),rotate={x:top.x+dx/length*25,y:top.y+dy/length*25};
@@ -3091,12 +3428,41 @@
       const combo=sampleComboAt(state.comboTime,comboContext);
       if(combo){
         const pt={x:C.clamp(actorX+dx*combo.position.progress+nx*combo.position.lateral*bodyHeight,14,width-14),y:C.clamp(groundY-combo.position.vertical*bodyHeight+ny*combo.position.lateral*bodyHeight,28,groundY+12)};
-        const comboEffCtx={actorAnchor:{x:actorX,y:groundY},targetAnchor:{x:targetX,y:groundY},actorVisualAnchor:pt,targetVisualAnchor:{x:targetX,y:groundY},pathActorAnchor:{x:actorX,y:groundY},pathTargetAnchor:{x:targetX,y:groundY},actorFacing,bodyHeight,targetFacing:enemyFacing,targetBodyHeight:bodyHeight};
+        const comboEffCtx={actorAnchor:{x:actorX,y:groundY},actorFixedAnchor:pt,targetAnchor:{x:targetX,y:groundY},actorVisualAnchor:pt,targetVisualAnchor:{x:targetX,y:groundY},pathActorAnchor:{x:actorX,y:groundY},pathTargetAnchor:{x:targetX,y:groundY},enemyFormationAnchor:{x:targetX,y:groundY},actorFacing,bodyHeight,targetFacing:enemyFacing,targetBodyHeight:bodyHeight};
         const appendComboEff=layer=>{for(const s of combo.effects||[]){if(s.layer!==layer)continue;const asset=state.assets[s.assetId],world=C.resolveTimelineEffectPosition(s,comboEffCtx);if(!world)continue;timelineSvg.append(weaponSvgNode({id:s.id,assetId:s.assetId,kind:'effect',name:s.name,pivot:asset?.pivot||{x:.5,y:.5},opacity:s.opacity},world,p=>p,bodyHeight/215,'sf-tl-effect-canvas-item'));}};
+        const Vfx=window.Paperdoll2Vfx;
+        const appendComboProc=layer=>{
+          if(!Vfx||!combo)return;
+          const activeStage=combo.bridging?combo.bridgeFrom:combo.stage;
+          const activeTl=activeStage?.action?.timeline;
+          if(!activeTl?.proceduralEffects?.length)return;
+          const stageStartMs=activeStage.startMs??0;
+          const localMs=combo.bridging?(activeStage.durationMs+(state.comboTime-(activeStage.endMs??(stageStartMs+activeStage.durationMs)))):(state.comboTime-stageStartMs);
+          const stageScale=previewCharacterScale(bodyHeight);
+          const stageBaseProgress=activeStage.baseProgress??0;
+          const nodes=Vfx.renderProceduralLayer({
+            doc:document,core:C,timeline:activeTl,currentMs:localMs,layer,facing:actorFacing,bodyHeight,actorColor:'#ffe14b',
+            sampleAtMs:ms=>{
+              const clampedMs=C.clamp(ms,0,Math.max(1,activeTl.duration));
+              const s=C.evaluateTimeline(activeTl,clampedMs,comboContext);
+              const pos=s.position||{progress:0,lateral:0,vertical:0};
+              const p={x:C.clamp(actorX+dx*(stageBaseProgress+pos.progress)+nx*pos.lateral*bodyHeight,14,width-14),y:C.clamp(groundY-pos.vertical*bodyHeight+ny*pos.lateral*bodyHeight,28,groundY+12)};
+              const fb=C.footBottom(s.pose,s.visibility);
+              return {pose:s.pose,visibility:s.visibility,attachments:s.attachments,attachmentTransforms:s.attachmentTransforms,scale:stageScale,origin:p,map:pt2=>({x:p.x+actorFacing*(pt2.x-s.pose.x)*stageScale,y:p.y+(pt2.y-fb)*stageScale})};
+            },
+            getAsset:id=>state.assets[id],
+            getAssetBounds:asset=>assetContentBounds(asset),
+            renderWeaponNode:(att,world,map,scale,opts)=>{const n=weaponSvgNode(att,world,map,scale,'sf-proc-weapon-ghost');if(opts?.opacity!==undefined)n.setAttribute('opacity',String(opts.opacity));return n;}
+          });
+          nodes.forEach(n=>timelineSvg.append(n));
+        };
         appendComboEff('behind');
+        appendComboProc('behind');
         const cPose=combo.sample.pose,cVis=combo.sample.visibility,cScale=previewCharacterScale(bodyHeight);
         const cMap=p=>({x:pt.x+actorFacing*(p.x-cPose.x)*cScale,y:pt.y+(p.y-C.footBottom(cPose,cVis))*cScale});
-        const cGroup=el('g',{class:'sf-keyframe-pose-preview'}),cAtt=(combo.sample.attachmentTransforms||[]).filter(att=>att.visible!==false);
+        const comboStageTl=!combo.bridging?combo.stage?.action?.timeline:null;
+        const comboInkOp=Vfx&&comboStageTl?.proceduralEffects?.length?Vfx.computeActorOpacityFactor(C,comboStageTl,state.comboTime-(combo.stage.startMs??0)):1;
+        const cGroup=el('g',{class:'sf-keyframe-pose-preview',...(comboInkOp<0.999?{opacity:comboInkOp.toFixed(3)}:{})}),cAtt=(combo.sample.attachmentTransforms||[]).filter(att=>att.visible!==false);
         if(typeof C.renderSilhouetteSvg==='function'&&typeof C.groupAttachmentNodesByDepthSlot==='function'){
           const slotNodes=C.groupAttachmentNodesByDepthSlot(cPose,cAtt,att=>att,att=>weaponSvgNode(att,att.world||weaponWorld(att,cPose),cMap,cScale));
           C.renderSilhouetteSvg(el,{pose:cPose,visibility:cVis,map:cMap,scale:cScale,facing:actorFacing,idPrefix:'sf-tl-combo',inkColor:'#ffe14b',lineColor:'rgba(22,16,6,0.88)',boneClass:'sf-keyframe-pose-bone',headClass:'sf-keyframe-pose-head',slotNodes}).forEach(n=>cGroup.append(n));
@@ -3107,6 +3473,7 @@
           for(const att of sorted)if((att.zIndex||0)>=0)cGroup.append(weaponSvgNode(att,att.world||weaponWorld(att,cPose),cMap,cScale));
         }
         timelineSvg.append(cGroup);
+        appendComboProc('front');
         appendComboEff('front');
         const appendAnchor=(anchorItem,x)=>{if(anchorItem.visible===false)return;timelineSvg.append(el('circle',{cx:x,cy:groundY,r:4.5,class:'sf-preview-anchor '+(anchorItem.side==='ally'?'sf-preview-anchor-ally':'sf-preview-anchor-enemy')}));const l=el('text',{x,y:groundY+28,'text-anchor':'middle',class:'sf-preview-anchor-label'});l.textContent=anchorItem.label;timelineSvg.append(l);};
         appendAnchor(actor,actorX);appendAnchor(target,targetX);
@@ -3122,7 +3489,11 @@
     const baseProgress=strikeBaseProgress(),sampled=sampleTimeline(state.time),exact=exactFrameAt(),segment=segmentAt(),frame=exact||segment.a,frameIndex=state.lib.timeline.frames.indexOf(frame),previousFrame=exact?(frameIndex>0?state.lib.timeline.frames[frameIndex-1]:null):segment.a,position=sampled.position,pointForPosition=value=>({x:C.clamp(actorX+dx*(baseProgress+value.progress)+nx*value.lateral*bodyHeight,14,width-14),y:C.clamp(groundY-value.vertical*bodyHeight+ny*value.lateral*bodyHeight,28,groundY+12)}),rootPoint=rootMotionPreviewPoint(sampled.rootMotion,{actorX,targetX,groundY,bodyHeight,width,actorFacing}),currentPoint=rootPoint||pointForPosition(position),pointX=currentPoint.x,pointY=currentPoint.y;
     timelineSvg.dataset.attackOriginX=String(pointX);timelineSvg.dataset.attackOriginY=String(pointY);timelineSvg.dataset.attackBodyHeight=String(bodyHeight);timelineSvg.dataset.attackFacing=String(actorFacing);
     const targetBodyHeight=bodyHeight;
-    const effectContext=state.timelineEffectPreviewContext={actorAnchor:{x:actorX,y:groundY},targetAnchor:{x:targetX,y:groundY},actorVisualAnchor:{x:pointX,y:pointY},targetVisualAnchor:{x:targetX,y:groundY},pathActorAnchor:{x:actorX,y:groundY},pathTargetAnchor:{x:targetX,y:groundY},actorFacing,bodyHeight,targetFacing:enemyFacing,targetBodyHeight};
+    const actorPointAtU=sampleU=>{
+      const s=sampleTimeline(C.clamp(Number(sampleU)||0,0,C.TIMELINE_BASIS)/C.TIMELINE_BASIS*state.lib.timeline.duration);
+      return rootMotionPreviewPoint(s.rootMotion,{actorX,targetX,groundY,bodyHeight,width,actorFacing})||pointForPosition(s.position);
+    };
+    const effectContext=state.timelineEffectPreviewContext={actorAnchor:{x:actorX,y:groundY},actorFixedAnchor:{x:actorX,y:groundY},targetAnchor:{x:targetX,y:groundY},actorVisualAnchor:{x:pointX,y:pointY},targetVisualAnchor:{x:targetX,y:groundY},pathActorAnchor:{x:actorX,y:groundY},pathTargetAnchor:{x:targetX,y:groundY},enemyFormationAnchor:{x:targetX,y:groundY},actorPointAtU,actorFacing,bodyHeight,targetFacing:enemyFacing,targetBodyHeight};
     const overrideActive=!state.playing&&Boolean(exact)&&state.framePosePreviewActive,draftPreviewActive=!state.playing&&state.timeDirty,previewNode=overrideActive&&state.framePosePreviewId?poseNodeFor(state.framePosePreviewId):null,previewPose=previewNode?C.copy(previewNode.snapshot.pose):(overrideActive||draftPreviewActive)?C.copy(state.lib.draft.pose):C.copy(sampled.pose),previewVisibility=previewNode?C.copy(previewNode.snapshot.visibility):(overrideActive||draftPreviewActive)?C.copy(state.lib.draft.visibility):sampled.visibility,previewPoseId=overrideActive?(previewNode?.id||''):(frame?.poseId||''),previewLabel=overrideActive?(previewNode?.name||'当前草稿姿势'):poseLabelFor(frame),previewRig=C.rig(previewPose),visiblePoints=Object.entries(previewRig).filter(([id])=>previewVisibility[id]!==false).map(([,point])=>point),boundsPoints=visiblePoints.length?visiblePoints:Object.values(previewRig),minX=Math.min(...boundsPoints.map(point=>point.x)),maxX=Math.max(...boundsPoints.map(point=>point.x)),minY=Math.min(...boundsPoints.map(point=>point.y)),maxY=Math.max(...boundsPoints.map(point=>point.y)),poseWidth=Math.max(1,maxX-minX),poseHeight=Math.max(1,maxY-minY),poseScale=previewCharacterScale(bodyHeight),poseOriginX=pointX,poseFloor=pointY;
     const poseGroup=el('g',{class:'sf-keyframe-pose-preview','data-pose-preview':'true','data-pose-id':previewPoseId,'data-keyframe-pose':'true','aria-label':'拖动当前关键帧姿势调整位置'}),poseMap=point=>({x:poseOriginX+actorFacing*(point.x-previewPose.x)*poseScale,y:poseFloor+(point.y-C.footBottom(previewPose,previewVisibility))*poseScale}),poseLeft=Math.min(poseMap({x:minX,y:0}).x,poseMap({x:maxX,y:0}).x)-18,poseTop=poseMap({x:0,y:minY}).y-18,poseHit=el('rect',{x:poseLeft,y:poseTop,width:poseWidth*poseScale+36,height:poseHeight*poseScale+36,fill:'#fff',opacity:.001,'pointer-events':'all',class:'sf-keyframe-pose-hit','data-keyframe-pose':'true','aria-label':'拖动当前关键帧姿势调整位置'}),previewAttachmentsRaw=overrideActive?(previewNode?.snapshot.attachments||state.lib.draft.attachments||[]):draftPreviewActive?(state.lib.draft.attachments||[]):(sampled.attachmentTransforms||[]),previewAttachments=previewAttachmentsRaw.map((attachment,index)=>({attachment,index})).sort((left,right)=>(left.attachment.zIndex||0)-(right.attachment.zIndex||0)||left.index-right.index).map(value=>value.attachment),appendPreviewWeapons=(group,mapper,scale,minimum=null)=>{for(const attachment of previewAttachments){if(attachment.visible===false)continue;if(minimum!==null&&((attachment.zIndex||0)<0)!==minimum)continue;const worldValue=attachment.world||weaponWorld(attachment,previewPose);group.append(weaponSvgNode(attachment,worldValue,mapper,scale));}};
     poseGroup.append(poseHit);
@@ -3141,7 +3512,28 @@
       if(previewVisibility.head!==false){const head=poseMap(previewRig.head);poseGroup.append(el('circle',{cx:head.x,cy:head.y,r:C.bodyProfile.headRadius*poseScale,class:'sf-keyframe-pose-head'}));}
       appendPreviewWeapons(poseGroup,poseMap,poseScale,false);
     }
+    const Vfx=window.Paperdoll2Vfx;
+    const appendProceduralPreview=layer=>{
+      if(!Vfx||!tl.proceduralEffects?.length)return;
+      const pScale=previewCharacterScale(bodyHeight);
+      const nodes=Vfx.renderProceduralLayer({
+        doc:document,core:C,timeline:tl,currentMs:state.time,layer,facing:actorFacing,bodyHeight,actorColor:'#ffe14b',
+        sampleAtMs:ms=>{
+          const s=sampleTimeline(C.clamp(ms,0,Math.max(1,tl.duration)));
+          const pt=rootMotionPreviewPoint(s.rootMotion,{actorX,targetX,groundY,bodyHeight,width,actorFacing})||pointForPosition(s.position);
+          const fb=C.footBottom(s.pose,s.visibility);
+          return {pose:s.pose,visibility:s.visibility,attachments:s.attachments,attachmentTransforms:s.attachmentTransforms,scale:pScale,origin:pt,map:p=>({x:pt.x+actorFacing*(p.x-s.pose.x)*pScale,y:pt.y+(p.y-fb)*pScale})};
+        },
+        getAsset:id=>state.assets[id],
+        getAssetBounds:asset=>assetContentBounds(asset),
+        renderWeaponNode:(att,world,map,scale,opts)=>{const n=weaponSvgNode(att,world,map,scale,'sf-proc-weapon-ghost');if(opts?.opacity!==undefined)n.setAttribute('opacity',String(opts.opacity));return n;}
+      });
+      nodes.forEach(n=>timelineSvg.append(n));
+    };
+    const inkOpacity=Vfx&&tl.proceduralEffects?.length?Vfx.computeActorOpacityFactor(C,tl,state.time):1;
+    if(inkOpacity<0.999)poseGroup.setAttribute('opacity',inkOpacity.toFixed(3));
     appendTimelineEffectsPreview('behind',effectContext);
+    appendProceduralPreview('behind');
     drawReferenceActionPreview(ctx,{width,groundY,actorX,targetX,bodyHeight,pointForPosition});
     if(previewPreviousEnabled(tl)&&previousFrame){
       const previousPose=C.copy(previousFrame.pose),previousVisibility=C.copy(previousFrame.visibility),previousRig=C.rig(previousPose),previousScale=previewCharacterScale(bodyHeight),previousMotion=getTimelineSampler()?.rootMotionAt?.(previousFrame.u),previousPoint=rootMotionPreviewPoint(previousMotion,{actorX,targetX,groundY,bodyHeight,width,actorFacing})||pointForPosition(framePosition(previousFrame)),previousGroup=el('g',{class:'sf-previous-keyframe-pose','data-previous-keyframe':'true','data-previous-frame-u':String(previousFrame.u),'aria-label':'上一关键帧姿势'}),previousMap=point=>({x:previousPoint.x+actorFacing*(point.x-previousPose.x)*previousScale,y:previousPoint.y+(point.y-C.footBottom(previousPose,previousVisibility))*previousScale});
@@ -3182,7 +3574,7 @@
       timelineSvg.append(nextGroup);
       const nextTitle=el('text',{x:nextPoint.x,y:58,'text-anchor':'middle',class:'sf-next-keyframe-label','pointer-events':'none'});nextTitle.textContent='下一关键帧';timelineSvg.append(nextTitle);
     }
-    timelineSvg.append(poseGroup);appendTimelineEffectsPreview('front',effectContext);
+    timelineSvg.append(poseGroup);appendProceduralPreview('front');appendTimelineEffectsPreview('front',effectContext);
     drawTimelineEffectFirstFrameReference({actorX,targetX,groundY,bodyHeight,width,actorFacing,pointForPosition,effectContext});
     const poseTitle=el('text',{x:poseOriginX,y:28,'text-anchor':'middle',class:'sf-keyframe-pose-label'});poseTitle.textContent='当前关键帧姿势 · '+previewLabel;timelineSvg.append(poseTitle);
     const appendAnchor=(anchor,x)=>{if(anchor.visible===false)return;timelineSvg.append(el('circle',{cx:x,cy:groundY,r:4.5,class:'sf-preview-anchor '+(anchor.side==='ally'?'sf-preview-anchor-ally':'sf-preview-anchor-enemy'),'data-anchor':anchor.id,'aria-label':anchor.label+'位置标记'}));const label=el('text',{x,y:groundY+28,'text-anchor':'middle',class:'sf-preview-anchor-label'});label.textContent=anchor.label;timelineSvg.append(label);};
@@ -3190,7 +3582,8 @@
     const rootMotionActive=Boolean(sampled.rootMotion&&sampled.rootMotion.mode!=='none'),keyframePoint=el('polygon',{cx:pointX,cy:pointY,points:`${pointX},${pointY-7} ${pointX+7},${pointY} ${pointX},${pointY+7} ${pointX-7},${pointY}`,class:'sf-keyframe-position','data-keyframe-point':'true','data-root-motion-mode':rootMotionActive?sampled.rootMotion.mode:'none','aria-label':rootMotionActive?'当前根部位移位置点':'当前关键帧位置点'});timelineSvg.append(keyframePoint);const keyframeLabel=el('text',{x:pointX,y:pointY-16,'text-anchor':'middle',class:'sf-keyframe-position-label'});keyframeLabel.textContent=rootMotionActive?'根部位移位置':'关键帧位置点';timelineSvg.append(keyframeLabel);
     if(ctx.guides.formation){const slot=(center,side,label)=>[-1,0,1].forEach((offset,index)=>{const x=center+offset*width*.07;timelineSvg.append(el('line',{x1:x,y1:groundY-15,x2:x,y2:groundY+15,class:'sf-preview-formation-tick'}));timelineSvg.append(el('circle',{cx:x,cy:groundY,r:4,class:'sf-preview-formation-dot '+(side==='ally'?'sf-formation-ally':'sf-formation-enemy')}));const text=el('text',{x,y:groundY-24,'text-anchor':'middle',class:'sf-preview-formation-label'});text.textContent=label+(index===0?'前':index===1?'中':'后');timelineSvg.append(text);});slot(actorX,'ally','我方');slot(targetX,'enemy','敌方');const text=el('text',{x:width-18,y:28,'text-anchor':'end',class:'sf-preview-guide-label'});text.textContent='阵位提示';timelineSvg.append(text);}
     const showMeleeStrikeTarget=activeTimelineAction()?.category==='active'&&activeRoleValue(activeTimelineAction())==='strike'&&(C.normalizePreviewContext(tl.previewContext).anchorMode||'melee')==='melee';
-    drawAttackPointAndTargetReference({frame:exact,actorX,targetX,groundY,bodyHeight,targetBodyHeight,originX:pointX,originY:pointY,actorFacing,targetFacing:enemyFacing,width,showTargetReference:showMeleeStrikeTarget||selectedTimelineEffectFrame()?.anchor==='target'});
+    const selectedEffAnchor=selectedTimelineEffectFrame()?.anchor||selectedTimelineEffect()?.anchor;
+    drawAttackPointAndTargetReference({frame:exact,actorX,targetX,groundY,bodyHeight,targetBodyHeight,originX:pointX,originY:pointY,actorFacing,targetFacing:enemyFacing,width,showTargetReference:showMeleeStrikeTarget||['target','target_fixed','enemy_formation'].includes(selectedEffAnchor)});
     drawTimelineEffectSelection(effectContext);
   }
   function playbackMarkerRanges(fromU,toU,wrapped=false){
@@ -3334,20 +3727,20 @@
         updateWeaponTransform(item,worldValue,pose);
       }
     } else {
-      const viewBox=assetViewBox(state.assets[item.assetId]);
+      const asset=state.assets[item.assetId],viewBox=assetViewBox(asset),bounds=assetContentBounds(asset);
       const angle=-C.rad(drag.originalWorld.rotation||0),dx=pt.x-drag.center.x,dy=pt.y-drag.center.y,lx=dx*Math.cos(angle)-dy*Math.sin(angle),ly=dx*Math.sin(angle)+dy*Math.cos(angle),handle=Number.isInteger(drag.handle)?drag.handle:-1;
       if(handle<0){const ratio=Math.max(.01,Math.hypot(pt.x-drag.center.x,pt.y-drag.center.y)/drag.startDistance);worldValue.scaleX=drag.originalWorld.scaleX*ratio;worldValue.scaleY=drag.originalWorld.scaleY*ratio;}
       else {
         const axes=handle<4?[{x:-1,y:-1},{x:1,y:-1},{x:1,y:1},{x:-1,y:1}][handle]:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}][handle-4];
-        const minRefX=Math.max(6,viewBox[2]*Math.abs(drag.originalWorld.scaleX||1)*.08);
-        const minRefY=Math.max(6,viewBox[3]*Math.abs(drag.originalWorld.scaleY||1)*.08);
-        const rx=axes.x?(Math.abs(drag.startLocal.x)>=minRefX?C.clamp(Math.abs(lx)/Math.abs(drag.startLocal.x),.01,100):C.clamp(1+(lx-drag.startLocal.x)*axes.x/Math.max(12,viewBox[2]*Math.abs(drag.originalWorld.scaleX||1)),.01,100)):1;
-        const ry=axes.y?(Math.abs(drag.startLocal.y)>=minRefY?C.clamp(Math.abs(ly)/Math.abs(drag.startLocal.y),.01,100):C.clamp(1+(ly-drag.startLocal.y)*axes.y/Math.max(12,viewBox[3]*Math.abs(drag.originalWorld.scaleY||1)),.01,100)):1;
+        const minRefX=Math.max(6,bounds.width*Math.abs(drag.originalWorld.scaleX||1)*.08);
+        const minRefY=Math.max(6,bounds.height*Math.abs(drag.originalWorld.scaleY||1)*.08);
+        const rx=axes.x?(Math.abs(drag.startLocal.x)>=minRefX?C.clamp(Math.abs(lx)/Math.abs(drag.startLocal.x),.01,100):C.clamp(1+(lx-drag.startLocal.x)*axes.x/Math.max(12,bounds.width*Math.abs(drag.originalWorld.scaleX||1)),.01,100)):1;
+        const ry=axes.y?(Math.abs(drag.startLocal.y)>=minRefY?C.clamp(Math.abs(ly)/Math.abs(drag.startLocal.y),.01,100):C.clamp(1+(ly-drag.startLocal.y)*axes.y/Math.max(12,bounds.height*Math.abs(drag.originalWorld.scaleY||1)),.01,100)):1;
         const ratio=e.shiftKey?(axes.x&&axes.y?Math.max(rx,ry):axes.x?rx:ry):1;
         if(e.shiftKey){worldValue.scaleX=drag.originalWorld.scaleX*ratio;worldValue.scaleY=drag.originalWorld.scaleY*ratio;}
         else {worldValue.scaleX=drag.originalWorld.scaleX*(axes.x?rx:1);worldValue.scaleY=drag.originalWorld.scaleY*(axes.y?ry:1);}
         if(e.altKey){
-          const pivot=item.pivot||{x:.5,y:.5},localCenter={x:viewBox[2]*(.5-pivot.x),y:viewBox[3]*(.5-pivot.y)},rotAngle=C.rad(worldValue.rotation||0),cos=Math.cos(rotAngle),sin=Math.sin(rotAngle),sx=worldValue.scaleX*(item.flipX===true?-1:1),sy=worldValue.scaleY*(item.flipY===true?-1:1);
+          const pivot=item.pivot||{x:.5,y:.5},localCenter={x:(bounds.x-viewBox[0]+bounds.width*.5)-viewBox[2]*pivot.x,y:(bounds.y-viewBox[1]+bounds.height*.5)-viewBox[3]*pivot.y},rotAngle=C.rad(worldValue.rotation||0),cos=Math.cos(rotAngle),sin=Math.sin(rotAngle),sx=worldValue.scaleX*(item.flipX===true?-1:1),sy=worldValue.scaleY*(item.flipY===true?-1:1);
           worldValue.x=drag.boxCenter.x-(localCenter.x*sx*cos-localCenter.y*sy*sin);worldValue.y=drag.boxCenter.y-(localCenter.x*sx*sin+localCenter.y*sy*cos);
         }
       }
@@ -3383,12 +3776,10 @@
     const selectingBone=hit.kind==='stretch'||hit.kind==='curve'||Boolean(h?.bone);
     if(selectingBone||hit.id==='neck'||hit.id==='hip'){
       state.bone=selectingBone?(hit.kind==='stretch'||hit.kind==='curve'?hit.id:h.bone):'torso';
-      if(selectingBone&&hit.kind!=='curve'){if(state.bone==='torso')C.alignTorsoToView(current());else C.alignChainToView(current(),C.chains[C.defs[state.bone].chain]);}
+      if(selectingBone&&hit.kind==='stretch'){if(state.bone==='torso')C.alignTorsoToView(current());else C.alignChainToView(current(),C.chains[C.defs[state.bone].chain]);}
     }
-    const p=current(),j=C.rig(p),bone=h?.bone,chain=bone?C.chains[C.defs[bone].chain]:null,viewPlane=Math.abs(Math.abs(p.yaw)-90)<=15,viewDepth=chain?(h.kind==='upper'?j[C.defs[chain.upper].b].z:j[chain.end].z):null;
+    const p=current(),j=C.rig(p),bone=h?.bone,chain=bone?C.chains[C.defs[bone].chain]:null,viewPlane=true,viewDepth=chain?(h.kind==='upper'?j[C.defs[chain.upper].b].z:j[chain.end].z):null;
     const pinnedFeet=h?.kind==='root'?{la:state.pinLeftFoot?{...j.la}:null,ra:state.pinRightFoot?{...j.ra}:null}:null;
-    if(pinnedFeet?.la)C.alignChainToView(p,C.chains.leftLeg);
-    if(pinnedFeet?.ra)C.alignChainToView(p,C.chains.rightLeg);
     state.drag={...hit,start:world(e),startClient:{x:e.clientX,y:e.clientY},moved:false,undoBefore,redoBefore,pose:C.copy(p),original,chain,viewPlane,viewDepth,pinnedFeet};if(hit.kind==='stretch'){const v=C.vector(p,hit.id),len=Math.max(.001,Math.hypot(v.x,v.y));state.drag.axis={x:v.x/len,y:v.y/len};state.drag.length=C.displayLength(p,hit.id);}
     else if(hit.id==='head'){const head=C.rig(p).head;state.drag.headOffset={x:head.x-state.drag.start.x,y:head.y-state.drag.start.y};}
     else if(hit.kind==='curve'){const g=C.curveGeometry(p,hit.id);state.drag.normal=g.normal;state.drag.length=Math.max(.001,g.curveLength);state.drag.curve=p[hit.id+'Curve']??0;}
@@ -3404,11 +3795,14 @@
       }else if(h.kind==='end'){if(drag.viewPlane&&chain&&C.solveIKView)C.solveIKView(p,chain,pt,drag.viewDepth);else C.solveIK(p,chain,pt);}
       else if(h.kind==='upper'){
         if(state.fkMode&&chain){
-          const origin=j[C.defs[chain.upper].a];
-          let screenDeg=C.deg(Math.atan2(pt.y-origin.y,pt.x-origin.x));
-          if(e.shiftKey)screenDeg=Math.round(screenDeg/15)*15;
-          const parentDeg=(chain.upper==='lu'||chain.upper==='ru')?C.deg(Math.atan2(j.neck.y-j.hip.y,j.neck.x-j.hip.x)):0;
-          C.setDisplayAngle(p,chain.upper,C.shortest(0,screenDeg-parentDeg));
+          if(C.rotateChainFKView)C.rotateChainFKView(p,chain,pt,drag.viewDepth,e.shiftKey?15:0);
+          else{
+            const origin=j[C.defs[chain.upper].a];
+            let screenDeg=C.deg(Math.atan2(pt.y-origin.y,pt.x-origin.x));
+            if(e.shiftKey)screenDeg=Math.round(screenDeg/15)*15;
+            const parentDeg=(chain.upper==='lu'||chain.upper==='ru')?C.deg(Math.atan2(j.neck.y-j.hip.y,j.neck.x-j.hip.x)):0;
+            C.setDisplayAngle(p,chain.upper,C.shortest(0,screenDeg-parentDeg));
+          }
         }else if(drag.viewPlane&&chain&&C.moveMiddleJointView)C.moveMiddleJointView(p,chain,pt,drag.pose,drag.viewDepth);
         else C.moveMiddleJoint(p,chain,pt,drag.pose);
       }else if(h.kind==='head'){p.headPlane=p.yaw;let targetHead=C.deg(Math.atan2(pt.y+drag.headOffset.y-j.neck.y,pt.x+drag.headOffset.x-j.neck.x))-p.torso;if(e.shiftKey)targetHead=Math.round(targetHead/15)*15;p.head+=C.shortest(p.head,targetHead);}
@@ -3422,6 +3816,7 @@
   function updatePreviewGuide(patch,message){const next=C.normalizePreviewContext(state.lib.timeline.previewContext);state.lib.timeline.previewContext=C.normalizePreviewContext({...next,...patch,anchors:{...next.anchors,...(patch.anchors||{})},guides:{...next.guides,...(patch.guides||{})}});renderReferenceActions();syncInputs();drawTimelinePreview();syncStatus();if(message)notice(message);}
   function updateAnchor(id,patch,message){const next=C.normalizePreviewContext(state.lib.timeline.previewContext),anchor={...next.anchors[id],...patch};if(id==='actor'&&anchor.x>=next.anchors.target.x-.03)anchor.x=Math.max(0,next.anchors.target.x-.03);if(id==='target'&&anchor.x<=next.anchors.actor.x+.03)anchor.x=Math.min(1,next.anchors.actor.x+.03);updatePreviewContext({anchors:{[id]:anchor}},message);}
   bind('view-skeleton','click',()=>setViewMode('skeleton'));bind('view-timeline','click',()=>setViewMode('timeline'));
+  bind('view-weapons','click',()=>setViewMode('weapons'));bind('view-effects','click',()=>setViewMode('effects'));
   bind('edit-frame-pose','click',()=>jumpToEditCurrentKeyframe());
   bind('kf-save-return','click',()=>saveAndReturnFromKeyframeEdit());
   bind('kf-cancel-return','click',()=>cancelAndReturnFromKeyframeEdit());
@@ -3448,11 +3843,12 @@
   function timelineEffectCanvasPoint(event){const matrix=timelineSvg.getScreenCTM(),point=timelineSvg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;return matrix?point.matrixTransform(matrix.inverse()):{x:event.clientX,y:event.clientY};}
   function timelineEffectAnchorMetrics(anchor,context){
     if(anchor==='target')return {facing:context.targetFacing===-1?-1:1,height:Math.max(.0001,Number(context.targetBodyHeight)||Number(context.bodyHeight)||165)};
+    if(anchor==='target_fixed'||anchor==='enemy_formation')return {facing:context.actorFacing===-1?-1:1,height:Math.max(.0001,Number(context.targetBodyHeight)||Number(context.bodyHeight)||165)};
     return {facing:context.actorFacing===-1?-1:1,height:Math.max(.0001,Number(context.bodyHeight)||165)};
   }
   function timelineEffectFrameFromSample(clip,u){
     const sampled=C.sampleTimelineEffect(clip,u);if(!sampled)return null;
-    const anchor=(sampled.positionMix??0)<.5?(sampled.positionFrom?.anchor||clip.anchor):(sampled.positionTo?.anchor||clip.anchor),transform=C.copy(sampled.baseTransform),context=state.timelineEffectPreviewContext;
+    const anchor=(sampled.positionMix??0)<.5?(sampled.positionFrom?.anchor||clip.anchor):(sampled.positionTo?.anchor||clip.anchor),transform=C.copy(sampled.baseTransform),context=timelineEffectContextForClip(clip,state.timelineEffectPreviewContext,u);
     if(context){
       const world=C.resolveTimelineEffectPosition({...sampled,transform:sampled.baseTransform},context),origin=C.resolveTimelineEffectPosition({anchor,transform:{...transform,x:0,y:0},opacity:1},context),{facing,height}=timelineEffectAnchorMetrics(anchor,context);
       if(world&&origin){transform.x=C.clamp((world.x-origin.x)/(facing*height),-10,10);transform.y=C.clamp((world.y-origin.y)/height,-10,10);}
@@ -3464,7 +3860,7 @@
     const id=hit.dataset.tlEffectId||hit.dataset.tlEffectCanvas,clip=timelineEffects().find(item=>item.id===id),cursorU=Math.round(timelineU());if(!clip||cursorU<clip.frames[0].u||cursorU>clip.frames.at(-1).u)return false;
     const snapU=Math.max(1,Math.round(C.TIMELINE_BASIS/Math.max(1,state.lib.timeline.duration))),nearest=clip.frames.reduce((best,frame)=>Math.abs(frame.u-cursorU)<Math.abs((best?.u??Infinity)-cursorU)?frame:best,null),u=nearest&&Math.abs(nearest.u-cursorU)<=snapU?nearest.u:cursorU;
     if(u!==cursorU)state.time=u/C.TIMELINE_BASIS*state.lib.timeline.duration;
-    state.timelineEffectId=id;const sample=C.sampleTimelineEffect(clip,u),context=state.timelineEffectPreviewContext,world=C.resolveTimelineEffectPosition({...sample,transform:sample.baseTransform},context),start=timelineEffectCanvasPoint(event),angle=-C.rad(world.rotation),dx=start.x-world.x,dy=start.y-world.y;
+    state.timelineEffectId=id;const sample=C.sampleTimelineEffect(clip,u),context=timelineEffectContextForClip(clip,state.timelineEffectPreviewContext,u),world=C.resolveTimelineEffectPosition({...sample,transform:sample.baseTransform},context),start=timelineEffectCanvasPoint(event),angle=-C.rad(world.rotation),dx=start.x-world.x,dy=start.y-world.y;
     state.timelineEffectDrag={pointerId:event.pointerId,clipId:id,u,kind:hit.dataset.tlEffectTransform||'move',handle:hit.dataset.tlEffectHandle,start,world,original:clip.frames.find(frame=>frame.u===u)?C.copy(clip.frames.find(frame=>frame.u===u)):null,moved:false,startAngle:Math.atan2(dy,dx),startLocal:{x:dx*Math.cos(angle)-dy*Math.sin(angle),y:dx*Math.sin(angle)+dy*Math.cos(angle)}};
     event.preventDefault();try{timelineSvg.setPointerCapture(event.pointerId);}catch(_){}renderTimelineEffectAxis();renderTimelineEffectInspector();drawTimelinePreview();return true;
   }
@@ -3490,7 +3886,7 @@
     const point=timelineEffectCanvasPoint(event),distance=Math.hypot(point.x-drag.start.x,point.y-drag.start.y);if(!drag.moved&&distance<3)return true;
     const clip=timelineEffects().find(item=>item.id===drag.clipId);if(!clip)return true;
     if(!drag.moved){history();if(!drag.original){const frame=timelineEffectFrameFromSample(clip,drag.u);if(!frame)return true;drag.baseFrame=C.copy(frame);clip.frames.push(frame);clip.frames.sort((a,b)=>a.u-b.u);}drag.moved=true;}
-    const frame=clip.frames.find(item=>item.u===drag.u),original=drag.original||drag.baseFrame||C.sampleTimelineEffect(clip,drag.u),baseTransform=original.baseTransform||original.transform,transform={...baseTransform},context=state.timelineEffectPreviewContext,{facing,height}=timelineEffectAnchorMetrics(frame.anchor||clip.anchor,context);
+    const frame=clip.frames.find(item=>item.u===drag.u),original=drag.original||drag.baseFrame||C.sampleTimelineEffect(clip,drag.u),baseTransform=original.baseTransform||original.transform,transform={...baseTransform},context=timelineEffectContextForClip(clip,state.timelineEffectPreviewContext,drag.u),{facing,height}=timelineEffectAnchorMetrics(frame.anchor||clip.anchor,context);
     if(drag.kind==='move'){transform.x=C.clamp(baseTransform.x+(point.x-drag.start.x)/(facing*height),-10,10);transform.y=C.clamp(baseTransform.y+(point.y-drag.start.y)/height,-10,10);}
     else if(drag.kind==='rotate'){const rotationFacing=context.actorFacing===-1?-1:1;transform.rotation=C.clamp(baseTransform.rotation+C.deg(Math.atan2(point.y-drag.world.y,point.x-drag.world.x)-drag.startAngle)/rotationFacing,-100000,100000);}
     else if(drag.kind==='scale'){
@@ -3550,7 +3946,8 @@
     if(clip.frames.length<=2||frame===clip.frames[0]||frame===clip.frames.at(-1))return notice('开始帧和结束帧不能删除；可拖动它们调整时间，或删除整段特效',true);
     history();clip.frames.splice(clip.frames.indexOf(frame),1);changed('已删除当前特效关键帧');
   }
-  function selectTimelineEffect(id,u=null){state.timelineEffectId=id;if(u!==null)seekU(u);else render();}
+  function selectTimelineEffect(id,u=null){state.timelineEffectId=id;if(id)state.selectedProceduralEffectId=null;if(u!==null)seekU(u);else render();}
+  function selectProceduralEffect(id){state.selectedProceduralEffectId=id;if(id)state.timelineEffectId=null;render();}
   function enableTimelineEffectExit(clip,mode){
     let stackedOpacity=false;
     if(!clip.exit){
@@ -3590,17 +3987,42 @@
   bind('tl-effect-name','change',e=>{const clip=selectedTimelineEffect(),name=e.target.value.trim().slice(0,80);if(!clip||!name)return renderTimelineEffectInspector();if(name===clip.name)return;history();clip.name=name;changed('特效实例已改名为“'+name+'”');});
   bind('tl-effect-asset','change',e=>{const clip=selectedTimelineEffect(),asset=state.assets[e.target.value];if(!clip||!isEffectAsset(asset))return;history();clip.assetId=asset.id;changed('已更换特效素材');});
   bind('tl-effect-asset-toggle','click',()=>{if(!selectedTimelineEffect()||state.playing||state.blocked)return;setTimelineEffectLibraryOpen(true,{mode:'replace'});});
-  bind('tl-effect-anchor','change',e=>{
-    const clip=selectedTimelineEffect(),frame=selectedTimelineEffectFrame(),anchor=e.target.value,context=state.timelineEffectPreviewContext;
-    if(!frame||!['actor','target','path'].includes(anchor)||anchor===(frame.anchor||clip.anchor))return;
-    const sampled=context?C.sampleTimelineEffect(clip,frame.u):null,world=sampled?C.resolveTimelineEffectPosition({...sampled,transform:sampled.baseTransform},context):null;
-    history();frame.anchor=anchor;
-    if(world){
-      const origin=C.resolveTimelineEffectPosition({anchor,transform:{...frame.transform,x:0,y:0},opacity:1},context),{facing,height}=timelineEffectAnchorMetrics(anchor,context);
-      frame.transform.x=C.clamp((world.x-origin.x)/(facing*height),-10,10);
-      frame.transform.y=C.clamp((world.y-origin.y)/height,-10,10);
+  bind('tl-effect-anchor','change',async e=>{
+    const clip=selectedTimelineEffect(),frame=selectedTimelineEffectFrame(),anchor=e.target.value,baseCtx=state.timelineEffectPreviewContext;
+    const validAnchors=C.TIMELINE_EFFECT_ANCHORS||['actor','actor_fixed','target_fixed','target','path','enemy_formation'];
+    if(!frame||!validAnchors.includes(anchor)||anchor===(frame.anchor||clip.anchor))return;
+    const convertFrameAnchor=(targetFrame,nextAnchor)=>{
+      const ctx=timelineEffectContextForClip(clip,baseCtx,targetFrame.u);
+      const sampled=ctx?C.sampleTimelineEffect(clip,targetFrame.u):null;
+      const world=sampled?C.resolveTimelineEffectPosition({...sampled,transform:sampled.baseTransform},ctx):null;
+      targetFrame.anchor=nextAnchor;
+      if(world&&ctx){
+        const origin=C.resolveTimelineEffectPosition({anchor:nextAnchor,transform:{...targetFrame.transform,x:0,y:0},opacity:1},ctx);
+        const {facing,height}=timelineEffectAnchorMetrics(nextAnchor,ctx);
+        if(origin){
+          targetFrame.transform.x=C.clamp((world.x-origin.x)/(facing*height),-10,10);
+          targetFrame.transform.y=C.clamp((world.y-origin.y)/height,-10,10);
+        }
+      }
+    };
+    const isFirst=frame===clip.frames[0];
+    const tail=clip.frames.length>=2?clip.frames[clip.frames.length-1]:null;
+    const shouldAskTail=Boolean(isFirst&&tail&&tail!==frame&&(tail.anchor||clip.anchor)!==anchor);
+    let syncTail=false;
+    if(shouldAskTail){
+      const label=(C.TIMELINE_EFFECT_ANCHOR_LABELS&&C.TIMELINE_EFFECT_ANCHOR_LABELS[anchor])||anchor;
+      const answer=await modal(
+        '同步尾帧位置参照',
+        `<p>是否自动将尾帧的位置参照也修改为「<strong>${esc(label)}</strong>」？</p><p class="sf-hint">确定后会自动换算尾帧坐标以保持画布位置不变；按 Esc 或取消则仅修改首帧。</p>`,
+        [{value:'sync',label:'同步尾帧',primary:true},{value:'only_first',label:'仅改首帧'}]
+      );
+      syncTail=answer.result==='sync';
     }
-    changed('已调整当前特效关键帧的位置参照');
+    history();
+    convertFrameAnchor(frame,anchor);
+    if(syncTail&&tail)convertFrameAnchor(tail,anchor);
+    const label=(C.TIMELINE_EFFECT_ANCHOR_LABELS&&C.TIMELINE_EFFECT_ANCHOR_LABELS[anchor])||anchor;
+    changed(syncTail?`已将首帧与尾帧位置参照同步修改为「${label}」`:`已将当前特效关键帧位置参照调整为「${label}」`);
   });
   bind('tl-effect-layer','change',e=>{const clip=selectedTimelineEffect();if(!clip)return;history();clip.layer=e.target.value;changed('已调整特效显示层级');});
   bind('tl-effect-marker','change',e=>{const clip=selectedTimelineEffect();if(!clip)return;const markerId=e.target.value||null;if(clip.condition.outcome!=='always'&&!markerId){renderTimelineEffectInspector();return notice('结果条件必须关联一个攻击点；可先把条件改为“始终播放”',true);}history();clip.condition={...clip.condition,markerId};changed('已调整关联攻击点');});
@@ -3627,9 +4049,10 @@
   bind('tl-effect-opacity','change',()=>{if(selectedTimelineEffectFrame())changed('已调整特效透明度');});
   bind('tl-effect-transition','change',e=>{const frame=selectedTimelineEffectFrame();if(!frame)return;history();frame.transition=e.target.value==='smooth'?'smooth':'linear';changed('已调整特效过渡');});
   bind('tl-effect-master-eye','click',()=>{
-    const effects=timelineEffects();if(!effects.length||state.playing||state.blocked)return;
-    history();const anyVisible=effects.some(clip=>clip.visible!==false);const nextVisible=!anyVisible;
-    for(const clip of effects)clip.visible=nextVisible;
+    const effects=timelineEffects(),procs=proceduralEffects(),all=[...effects,...procs];
+    if(!all.length||state.playing||state.blocked)return;
+    history();const anyVisible=all.some(clip=>clip.visible!==false);const nextVisible=!anyVisible;
+    for(const clip of all)clip.visible=nextVisible;
     changed(nextVisible?'已开启全部特效层显示':'已关闭全部特效层显示（编辑器与战斗均不播放）');
   });
   function effectMinAllowedU(clip){
@@ -3650,6 +4073,21 @@
       marker.setAttribute('aria-grabbed','true');try{q('tl-effect-track').setPointerCapture(e.pointerId);}catch(_){}
       return;
     }
+    const procEndpoint=e.target.closest('[data-tl-proc-endpoint]');
+    const procResize=e.target.closest('[data-tl-proc-resize]');
+    const procMove=e.target.closest('[data-tl-proc-move]');
+    if(procEndpoint||procResize||procMove){
+      const clipId=procEndpoint?procEndpoint.dataset.tlProcBarId:procResize?procResize.dataset.tlProcBarId:procMove.dataset.tlProcMove;
+      const clip=proceduralEffects().find(item=>item.id===clipId),lane=(procEndpoint||procResize||procMove).closest('.sf-tl-proc-lane');
+      const origRange=clip?C.resolveProceduralEffectRange(state.lib.timeline,clip):null;
+      if(!clip||!lane||!origRange)return;
+      e.preventDefault();state.selectedProceduralEffectId=clip.id;state.timelineEffectId=null;
+      const mode=procEndpoint?procEndpoint.dataset.tlProcEndpoint:procResize?procResize.dataset.tlProcResize:'move';
+      const clickU=procEndpoint?Number(procEndpoint.dataset.tlProcU):null;
+      state.procBarDrag={pointerId:e.pointerId,clipId:clip.id,mode,clickU,lane,startX:e.clientX,origClip:C.copy(clip),origRange,moved:false};
+      try{q('tl-effect-track').setPointerCapture(e.pointerId);}catch(_){}
+      return;
+    }
     const resize=e.target.closest('[data-tl-effect-resize]'),move=e.target.closest('[data-tl-effect-bar-move]');
     if(resize||move){
       const clipId=resize?resize.dataset.tlEffectBarId:move.dataset.tlEffectBarMove,clip=timelineEffects().find(item=>item.id===clipId),lane=(resize||move).closest('.sf-tl-effect-lane');
@@ -3668,6 +4106,24 @@
       if(!drag.moved){history();drag.moved=true;}
       if(moveTimelineEffectFrame(clip,drag.frame,(e.clientX-rect.left)/rect.width*C.TIMELINE_BASIS)){state.generation++;schedule();renderTimelineEffectAxis();renderTimelineEffectInspector();drawTimelinePreview();syncStatus();}
       e.preventDefault();return;
+    }
+    const procDrag=state.procBarDrag;
+    if(procDrag&&e.pointerId===procDrag.pointerId){
+      if(!procDrag.moved&&Math.abs(e.clientX-procDrag.startX)<3)return;
+      const clip=proceduralEffects().find(item=>item.id===procDrag.clipId),lane=q('tl-effect-track').querySelector(`[data-tl-proc-clip="${CSS.escape(procDrag.clipId)}"]`)||procDrag.lane,rect=lane?.getBoundingClientRect();
+      if(!clip||!rect?.width)return;
+      if(!procDrag.moved){history();procDrag.moved=true;}
+      const baseClip={...procDrag.origClip,startU:procDrag.origRange.startU,endU:procDrag.origRange.endU};
+      let updated;
+      if(procDrag.mode==='move'){
+        const deltaU=Math.round((e.clientX-procDrag.startX)/rect.width*C.TIMELINE_BASIS);
+        updated=C.shiftProceduralEffectClip(state.lib.timeline,baseClip,deltaU);
+      }else{
+        const targetU=Math.round(C.clamp((e.clientX-rect.left)/rect.width,0,1)*C.TIMELINE_BASIS);
+        updated=C.resizeProceduralEffectClip(state.lib.timeline,baseClip,procDrag.mode,targetU);
+      }
+      clip.startU=updated.startU;clip.endU=updated.endU;clip.fromFrameId=null;clip.toFrameId=null;
+      state.generation++;schedule();renderTimelineEffectAxis();renderProceduralEffectInspector();drawTimelinePreview();syncStatus();e.preventDefault();return;
     }
     const barDrag=state.timelineEffectBarDrag;
     if(!barDrag||e.pointerId!==barDrag.pointerId)return;
@@ -3695,6 +4151,14 @@
       if(drag.moved)changed('已移动特效关键帧到 '+timelineEffectTimeLabel(drag.frame.u));else selectTimelineEffect(drag.clipId,drag.frame.u);
       return;
     }
+    const procDrag=state.procBarDrag;
+    if(procDrag&&e.pointerId===procDrag.pointerId){
+      try{q('tl-effect-track').releasePointerCapture(e.pointerId);}catch(_){}
+      state.procBarDrag=null;
+      if(procDrag.moved)changed(procDrag.mode==='move'?'已平移程序化特效区间':'已自由调整程序化特效起止时间');
+      else{state.selectedProceduralEffectId=procDrag.clipId;state.timelineEffectId=null;if(Number.isFinite(procDrag.clickU))seekU(procDrag.clickU);else render();}
+      return;
+    }
     const barDrag=state.timelineEffectBarDrag;
     if(barDrag&&e.pointerId===barDrag.pointerId){
       try{q('tl-effect-track').releasePointerCapture(e.pointerId);}catch(_){}
@@ -3706,10 +4170,22 @@
   q('tl-effect-track').addEventListener('pointercancel',e=>{
     const drag=state.timelineEffectFrameDrag;
     if(drag&&e.pointerId===drag.pointerId){drag.frame.u=drag.originalU;state.timelineEffectFrameDrag=null;try{q('tl-effect-track').releasePointerCapture(e.pointerId);}catch(_){}render();return;}
+    const procDrag=state.procBarDrag;
+    if(procDrag&&e.pointerId===procDrag.pointerId){const clip=proceduralEffects().find(item=>item.id===procDrag.clipId);if(clip){clip.startU=procDrag.origClip.startU;clip.endU=procDrag.origClip.endU;clip.fromFrameId=procDrag.origClip.fromFrameId;clip.toFrameId=procDrag.origClip.toFrameId;}state.procBarDrag=null;try{q('tl-effect-track').releasePointerCapture(e.pointerId);}catch(_){}render();return;}
     const barDrag=state.timelineEffectBarDrag;
     if(barDrag&&e.pointerId===barDrag.pointerId){const clip=timelineEffects().find(item=>item.id===barDrag.clipId);if(clip)clip.frames=barDrag.originalFrames;state.timelineEffectBarDrag=null;try{q('tl-effect-track').releasePointerCapture(e.pointerId);}catch(_){}render();}
   });
   q('tl-effect-track').addEventListener('click',e=>{
+    const procEye=e.target.closest('[data-tl-proc-eye]');
+    if(procEye&&!state.playing&&!state.blocked){
+      const clip=proceduralEffects().find(item=>item.id===procEye.dataset.tlProcEye);if(!clip)return;
+      history();clip.visible=clip.visible===false;
+      changed(clip.visible?`已开启程序化特效“${clip.name}”显示`:`已关闭程序化特效“${clip.name}”显示`);return;
+    }
+    const procSelect=e.target.closest('[data-tl-proc-select]');
+    if(procSelect){selectProceduralEffect(procSelect.dataset.tlProcSelect);return;}
+    const procLane=e.target.closest('[data-tl-proc-clip]');
+    if(procLane){if(!e.target.closest('[data-tl-proc-resize],[data-tl-proc-endpoint],[data-tl-proc-move]'))selectProceduralEffect(procLane.dataset.tlProcClip);return;}
     const eyeBtn=e.target.closest('[data-tl-effect-eye]');
     if(eyeBtn&&!state.playing&&!state.blocked){
       const clip=timelineEffects().find(item=>item.id===eyeBtn.dataset.tlEffectEye);if(!clip)return;
@@ -3804,34 +4280,60 @@
   bind('tl-effect-library-toggle','click',()=>setTimelineEffectLibraryOpen(q('tl-effect-library').hidden||tlEffectLibraryMode!=='add',{mode:'add'}));
   bind('tl-effect-library-close','click',()=>setTimelineEffectLibraryOpen(false,{restoreFocus:true}));
   bind('tl-effect-search','input',renderTimelineEffectLibrary);
+  function svgImportTrimMeta(svgText){
+    const info=trimSvgViewBoxToContent(svgText);
+    const origUrl=URL.createObjectURL(new Blob([svgText],{type:'image/svg+xml'}));
+    const trimmedUrl=info.trimmed?URL.createObjectURL(new Blob([info.svg],{type:'image/svg+xml'})):origUrl;
+    const hint=info.trimmed&&info.originalBox&&info.trimmedBox
+      ? `检测到多余透明留白，画板将从 ${Math.round(info.originalBox[2])}×${Math.round(info.originalBox[3])} 裁切为 ${Math.round(info.trimmedBox[2])}×${Math.round(info.trimmedBox[3])}`
+      : '当前 SVG 画板已贴合图形边缘，无需裁切';
+    const html=`<label class="sf-import-trim-toggle"><input type="checkbox" name="trimPadding" value="1" checked>自动裁切多余透明留白（推荐）</label><p class="sf-hint sf-import-trim-hint">${esc(hint)}</p>`;
+    const bindPreview=()=>{
+      const cb=q('dialog-body').querySelector('input[name="trimPadding"]');
+      const img=q('dialog-body').querySelector('.sf-weapon-import-preview img');
+      if(cb&&img){
+        const sync=()=>{img.src=cb.checked?trimmedUrl:origUrl;};
+        sync();
+        cb.addEventListener('change',sync);
+      }
+    };
+    const resolveSvg=values=>(values.trimPadding&&info.trimmed)?info.svg:svgText;
+    const dispose=()=>{URL.revokeObjectURL(origUrl);if(trimmedUrl!==origUrl)URL.revokeObjectURL(trimmedUrl);};
+    return {info,initialUrl:trimmedUrl,html,bindPreview,resolveSvg,dispose};
+  }
   bind('tl-effect-import','click',()=>q('tl-effect-file').click());
   bind('tl-effect-file','change',async e=>{
     const file=e.target.files?.[0];e.target.value='';if(!file)return;
     if(!/\.svg$/i.test(file.name)||(file.type&&file.type!=='image/svg+xml'))throw new Error('特效素材只接受 SVG 文件');
     if(file.size===0||file.size>10*1024*1024)throw new Error('SVG 文件必须大于 0 且不超过 10 MB');
-    const svgText=await file.text(),suggested=file.name.replace(/\.svg$/i,'').slice(0,80)||'特效素材',url=URL.createObjectURL(file);
+    const svgText=await file.text(),suggested=file.name.replace(/\.svg$/i,'').slice(0,80)||'特效素材',trimMeta=svgImportTrimMeta(svgText);
     let saved,targetGroupId=tlEffectFolderId||null;
     try{
-      const promise=modal('导入特效 SVG',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(url)}" alt="SVG 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(suggested)}"></label><label>放入分组<select name="groupId">${tlEffectGroupOptions()}</select></label><p class="sf-hint">统一特效素材库：可在时间轴特效轴与骨骼特效层中通用复用。</p>`,[{value:'save',label:'加入特效库',primary:true},cancel]);
+      const promise=modal('导入特效 SVG',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(trimMeta.initialUrl)}" alt="SVG 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(suggested)}"></label><label>放入分组<select name="groupId">${tlEffectGroupOptions()}</select></label>${trimMeta.html}<p class="sf-hint">统一特效素材库：可在时间轴特效轴与骨骼特效层中通用复用。</p>`,[{value:'save',label:'加入特效库',primary:true},cancel]);
       const groupSelect=q('dialog-body').querySelector('select[name="groupId"]');
       if(groupSelect)groupSelect.value=targetGroupId||'';
+      trimMeta.bindPreview();
       const answer=await promise;
       if(answer.result!=='save')return;
       const name=String(answer.values.name||'').trim();if(!name)throw new Error('请输入素材名称');
       targetGroupId=answer.values.groupId||null;
       if(targetGroupId&&!timelineEffectCatalog().groups.some(group=>group.id===targetGroupId))targetGroupId=null;
-      saved=await native.savePaperdoll2Asset({kind:'effect',name,svg:svgText,pivot:{x:.5,y:.5}});if(saved?.error)throw new Error(saved.error);
-    }finally{URL.revokeObjectURL(url);}
+      const finalSvg=trimMeta.resolveSvg(answer.values);
+      saved=await native.savePaperdoll2Asset({kind:'effect',name,svg:finalSvg,pivot:{x:.5,y:.5}});if(saved?.error)throw new Error(saved.error);
+    }finally{trimMeta.dispose();}
     const id=saved?.asset?.id;if(!id)throw new Error('导入后未取得素材编号');const loaded=await native.loadPaperdoll2Asset(id,'effect');if(loaded?.error)throw new Error(loaded.error);
     state.assets[id]={...saved.asset,...loaded,kind:'effect'};state.undo=[];state.redo=[];const catalog=timelineEffectCatalog();
     if(!catalog.items.some(item=>item.assetId===id)){
       catalog.items.push({assetId:id,groupId:targetGroupId});
       tlEffectFolderId=targetGroupId;
+      if(state.viewMode==='effects'){state.effectWorkspaceFolderId=targetGroupId;state.effectWorkspaceAssetId=id;}
       changed('已将“'+state.assets[id].name+'”加入特效素材库');
     }else{
-      renderTimelineEffectLibrary();renderWeapons();syncStatus();notice('该 SVG 已在特效素材库中，可直接选择使用');
+      if(state.viewMode==='effects'){state.effectWorkspaceAssetId=id;renderEffectWorkspace();}
+      else renderTimelineEffectLibrary();
+      renderWeapons();syncStatus();notice('该 SVG 已在特效素材库中，可直接选择使用');
     }
-    setTimelineEffectLibraryOpen(true,{mode:tlEffectLibraryMode});
+    if(state.viewMode!=='effects')setTimelineEffectLibraryOpen(true,{mode:tlEffectLibraryMode});
   });
   async function createTimelineEffectGroup(defaultParentId=tlEffectFolderId){
     const catalog=timelineEffectCatalog();
@@ -4185,12 +4687,15 @@
     if(!/\.svg$/i.test(file.name)||(file.type&&file.type!=='image/svg+xml'))throw new Error('特效资源只接受 .svg / image/svg+xml');
     if(file.size===0||file.size>10*1024*1024)throw new Error('SVG 文件必须大于 0 且不超过 10 MB');
     if(!native?.savePaperdoll2Asset||!native?.loadPaperdoll2Asset)throw new Error('当前环境不支持 SVG 素材保存');
-    const svgText=await file.text(),fileName=file.name.replace(/\.svg$/i,'').slice(0,80)||'特效素材',previewUrl=URL.createObjectURL(file);let name=fileName,saved,errorText='';
+    const svgText=await file.text(),fileName=file.name.replace(/\.svg$/i,'').slice(0,80)||'特效素材',trimMeta=svgImportTrimMeta(svgText);let name=fileName,saved,errorText='';
     try{while(true){
-      const answer=await modal('导入特效素材',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(previewUrl)}" alt="${esc(fileName)} 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(name)}"></label>${errorText?`<p class="sf-weapon-import-error">${esc(errorText)}</p>`:''}`,[{value:'save',label:'保存并添加',primary:true},cancel]);
+      const promise=modal('导入特效素材',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(trimMeta.initialUrl)}" alt="${esc(fileName)} 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(name)}"></label>${trimMeta.html}${errorText?`<p class="sf-weapon-import-error">${esc(errorText)}</p>`:''}`,[{value:'save',label:'保存并添加',primary:true},cancel]);
+      trimMeta.bindPreview();
+      const answer=await promise;
       if(answer.result!=='save')return;name=String(answer.values.name||'').trim().slice(0,80);if(!name){errorText='请输入特效素材名称';continue;}
-      saved=await native.savePaperdoll2Asset({kind:'effect',name,svg:svgText,pivot:{x:.5,y:.5}});if(saved?.error){if(saved.error.includes('素材名称已存在')){errorText=saved.error;continue;}throw new Error(saved.error);}break;
-    }}finally{URL.revokeObjectURL(previewUrl);}
+      const finalSvg=trimMeta.resolveSvg(answer.values);
+      saved=await native.savePaperdoll2Asset({kind:'effect',name,svg:finalSvg,pivot:{x:.5,y:.5}});if(saved?.error){if(saved.error.includes('素材名称已存在')){errorText=saved.error;continue;}throw new Error(saved.error);}break;
+    }}finally{trimMeta.dispose();}
     const assetId=saved.asset?.id;if(!assetId)throw new Error('特效资源保存未返回资源编号');
     const loaded=await native.loadPaperdoll2Asset(assetId,'effect');if(loaded?.error)throw new Error(loaded.error);
     const asset=state.assets[assetId]={...(saved.asset||{}),...(loaded||{}),svg:loaded.svg,kind:'effect'};state.effectAssetId=assetId;
@@ -4233,39 +4738,50 @@
   bind('weapon-library','change',e=>{state.weaponAssetId=e.target.value||null;});
   bind('weapon-add','click',()=>{const asset=state.assets[q('weapon-library').value];if((asset?.kind||'weapon')==='weapon')addWeaponAsset(asset);});
   bind('weapon-rename-asset','click',async()=>{
-    if(state.viewMode!=='skeleton')return;
+    if(state.viewMode!=='skeleton'&&state.viewMode!=='weapons')return;
     const asset=state.assets[q('weapon-library').value];if(!asset)return;
     const answer=await modal('素材改名',`<label>素材名称<input name="name" maxlength="80" required value="${esc(asset.name||asset.id)}"></label><p class="sf-hint">这里修改素材库名称。姿势里的实例名称和摆放位置会保留。</p>`,[{value:'rename',label:'保存名称',primary:true},cancel]);
     if(answer.result!=='rename')return;
     const name=String(answer.values.name||'').trim().slice(0,80);if(!name){notice('武器素材名称不能为空',true);return;}
     if(!native?.renamePaperdoll2Asset)throw new Error('当前环境不支持武器素材改名');
     const renamed=await native.renamePaperdoll2Asset({kind:'weapon',id:asset.id,name});if(renamed?.error)throw new Error(renamed.error);
-    state.assets[asset.id]={...asset,...renamed.asset,name,kind:'weapon'};renderWeapons();notice('武器素材已改名为“'+name+'”');
+    state.assets[asset.id]={...asset,...renamed.asset,name,kind:'weapon'};renderWeapons();if(state.viewMode==='weapons')renderWeaponWorkspace();notice('武器素材已改名为“'+name+'”');
   });
-  bind('weapon-import','click',()=>{if(state.viewMode==='skeleton')q('weapon-file').click();});
+  bind('weapon-import','click',()=>{if(state.viewMode==='skeleton'||state.viewMode==='weapons')q('weapon-file').click();});
   bind('weapon-file','change',async e=>{
-    if(state.viewMode!=='skeleton'){e.target.value='';return;}
+    if(state.viewMode!=='skeleton'&&state.viewMode!=='weapons'){e.target.value='';return;}
     const file=e.target.files?.[0];e.target.value='';if(!file)return;
     if(!/\.svg$/i.test(file.name)||(file.type&&file.type!=='image/svg+xml'))throw new Error('武器资源只接受 .svg / image/svg+xml');
     if(file.size===0||file.size>10*1024*1024)throw new Error('SVG 文件必须大于 0 且不超过 10 MB');
     if(!native?.savePaperdoll2Asset||!native?.loadPaperdoll2Asset)throw new Error('当前环境不支持纸娃娃系统武器资源保存');
     const svgText=await file.text(),fileName=file.name.replace(/\.svg$/i,'').slice(0,80)||'武器素材';
-    const previewUrl=URL.createObjectURL(file);let name=fileName,saved,errorText='';
+    const trimMeta=svgImportTrimMeta(svgText);let name=fileName,saved,errorText='';
+    const inWorkspace=state.viewMode==='weapons';
     try{
       while(true){
-        const answer=await modal('导入武器素材',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(previewUrl)}" alt="${esc(fileName)} 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(name)}"></label>${errorText?`<p class="sf-weapon-import-error">${esc(errorText)}</p>`:''}`,[{value:'save',label:'保存并添加',primary:true},cancel]);
+        const promise=modal('导入武器素材',`<p>文件：${esc(file.name)}</p><div class="sf-weapon-import-preview"><img src="${esc(trimMeta.initialUrl)}" alt="${esc(fileName)} 预览"></div><label>素材名称<input name="name" maxlength="80" required value="${esc(name)}"></label>${trimMeta.html}${errorText?`<p class="sf-weapon-import-error">${esc(errorText)}</p>`:''}`,[{value:'save',label:inWorkspace?'保存到武器库':'保存并添加',primary:true},cancel]);
+        trimMeta.bindPreview();
+        const answer=await promise;
         if(answer.result!=='save')return;
         name=String(answer.values.name||'').trim().slice(0,80);
         if(!name){errorText='请输入武器素材名称';continue;}
-        saved=await native.savePaperdoll2Asset({kind:'weapon',name,svg:svgText,pivot:{x:.5,y:.5}});
+        const finalSvg=trimMeta.resolveSvg(answer.values);
+        saved=await native.savePaperdoll2Asset({kind:'weapon',name,svg:finalSvg,pivot:{x:.5,y:.5}});
         if(saved?.error){if(saved.error.includes('素材名称已存在')){errorText=saved.error;continue;}throw new Error(saved.error);}
         break;
       }
-    }finally{URL.revokeObjectURL(previewUrl);}
+    }finally{trimMeta.dispose();}
     const assetId=saved.asset?.id;if(!assetId)throw new Error('武器资源保存未返回资源编号');
     const loaded=await native.loadPaperdoll2Asset(assetId,'weapon');if(loaded?.error)throw new Error(loaded.error);
     const asset=state.assets[assetId]={...(saved.asset||{}),...(loaded||{}),svg:loaded.svg,kind:'weapon'};
     state.weaponAssetId=assetId;
+    if(inWorkspace){
+      state.weaponEditorAssetId=assetId;
+      state.weaponEditorDraftPoints=null;
+      renderWeapons();renderWeaponWorkspace();
+      notice(saved.reused?`武器素材“${asset.name}”已在库中，已自动定位`:`已导入武器素材“${asset.name}”，请在画布中标定握点、刃根与刃尖`);
+      return;
+    }
     if(saved.reused){
       renderWeapons();
       const answer=await modal('素材已存在',`<p>这份 SVG 已保存为“${esc(asset.name)}”。可以直接复用它。</p>`,[{value:'add',label:'添加到姿势',primary:true},cancel]);
@@ -4322,6 +4838,13 @@
       const mainBtn=document.createElement('button');mainBtn.type='button';mainBtn.className='sf-pose-card sf-weapon-card-main';mainBtn.dataset.weaponGalleryAdd=asset.id;mainBtn.title=`点击将“${asset.name||asset.id}”添加到当前姿势`;
       const thumb=document.createElement('div');thumb.className='sf-pose-card-thumb sf-tl-effect-card-thumb';
       thumb.append(getCachedTimelineEffectThumbSvg(asset));
+      if(!asset.pointsConfigured){
+        const badge=document.createElement('span');
+        badge.className='sf-asset-unconfigured-badge';
+        badge.textContent='待标点';
+        badge.title='尚未在「武器素材」中标定握点、刃根与刃尖';
+        thumb.append(badge);
+      }
       const caption=document.createElement('div');caption.className='sf-pose-card-caption';
       caption.innerHTML=`<span class="sf-pose-card-name">${esc(asset.name||asset.id)}</span>${uses?`<small class="sf-pose-card-path">引用 ${uses} 处</small>`:'<small class="sf-pose-card-path">未引用</small>'}`;
       mainBtn.append(thumb,caption);
@@ -4434,6 +4957,25 @@
   bind('handles','change',e=>{state.handles=e.target.checked;draw();});bind('arrow','change',e=>{state.arrow=e.target.checked;draw();});bind('side-colors','change',e=>{state.sideColors=e.target.checked;q('side-legend').hidden=!state.sideColors;renderLayers();draw();notice(state.sideColors?'已开启左右四肢分色与左／右标注（仅骨骼编辑辅助）':'已切回纯黄剪影显示');});
   bind('all-joints','change',e=>{state.alwaysShowJoints=e.target.checked===true;draw();notice(state.alwaysShowJoints?'已开启常显全部关节点':'已切回聚焦单骨骼关节点显示');});
   bind('lock-lengths','change',e=>{state.lockBoneLengths=e.target.checked===true;syncInputs();syncNodeFocus();draw();notice(state.lockBoneLengths?'已锁定全身骨骼长度（已隐藏长度拉伸方点）':'已解锁骨骼长度编辑');});
+  bind('mirror-pose','click',()=>{
+    if(state.playing||state.blocked)return;
+    stop();
+    clearSocketFlash();
+    history();
+    const mirrored=C.mirrorSnapshot({pose:state.lib.draft.pose,visibility:state.lib.draft.visibility,attachments:state.lib.draft.attachments});
+    state.lib.draft.pose=mirrored.pose;
+    state.lib.draft.visibility=mirrored.visibility;
+    state.lib.draft.attachments=mirrored.attachments;
+    const prevPinLeft=state.pinLeftFoot;
+    state.pinLeftFoot=state.pinRightFoot;
+    state.pinRightFoot=prevPinLeft;
+    if(C.MIRROR_BONE_MAP?.[state.bone])state.bone=C.MIRROR_BONE_MAP[state.bone];
+    if(state.nodeFocus?.type==='bone'&&C.MIRROR_BONE_MAP?.[state.nodeFocus.id])state.nodeFocus={type:'bone',id:C.MIRROR_BONE_MAP[state.nodeFocus.id]};
+    state.weaponTransformSnapshot=null;
+    state.effectGradientDrawMode=false;
+    edited();
+    notice('已左右镜像当前骨骼、武器层与特效层');
+  });
   bind('fk-mode','click',()=>{state.fkMode=!state.fkMode;syncInputs();syncNodeFocus();draw();notice(state.fkMode?'已开启纯 FK 旋转：拖动肘／膝将刚性转动整条四肢与绑定武器':'已切回 IK / 固定末端模式');});
   bind('pin-left-foot','click',()=>{state.pinLeftFoot=!state.pinLeftFoot;syncInputs();syncNodeFocus();draw();notice(state.pinLeftFoot?'已钉住左脚：拖动腰胯时左腿将自动 IK 保持踩地':'已取消左脚固定');});
   bind('pin-right-foot','click',()=>{state.pinRightFoot=!state.pinRightFoot;syncInputs();syncNodeFocus();draw();notice(state.pinRightFoot?'已钉住右脚：拖动腰胯时右腿将自动 IK 保持踩地':'已取消右脚固定');});
@@ -4595,7 +5137,7 @@
     return {minDelta,maxDelta};
   }
   q('timeline-track').addEventListener('pointerdown',e=>{
-    const cursor=e.target.closest('.sf-timeline-cursor');
+    const cursor=e.target.closest('.sf-timeline-cursor-head');
     if(cursor&&!state.playing&&!state.blocked){
       e.preventDefault();state.timelineCursorDrag={pointerId:e.pointerId,startX:e.clientX,startTime:state.time};setTimelineTimeFromPointer(e);
       try{q('timeline-track').setPointerCapture(e.pointerId);}catch(_){}
@@ -5034,7 +5576,7 @@
     function step(now){if(!state.turn)return;const u=C.clamp((now-state.turn.start)/spanMs,0,1);current().yaw=state.turn.fullYaw?(-180+360*u):(90-180*(.5-.5*Math.cos(Math.PI*u)));draw();syncInputs();if(u>=1){stop();render();notice('转身预览结束，已回到编辑姿势');return;}state.raf=requestAnimationFrame(step);}state.raf=requestAnimationFrame(step);});
   function undo(redo=false){
     stop();const from=redo?state.redo:state.undo,to=redo?state.undo:state.redo,entry=from.pop();if(!entry)return;
-    const snap={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),keyframeEditSession:C.copy(state.keyframeEditSession),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId};
+    const snap={lib:C.copy(state.lib),poseDraftBeforePreview:C.copy(state.poseDraftBeforePreview),keyframeEditSession:C.copy(state.keyframeEditSession),time:state.time,timeDirty:state.timeDirty,timelineActionId:state.timelineActionId,selected:state.selected,weaponId:state.weaponId,timelineEffectId:state.timelineEffectId,bone:state.bone,nodeFocus:C.copy(state.nodeFocus),pinLeftFoot:state.pinLeftFoot,pinRightFoot:state.pinRightFoot};
     snap._sig=JSON.stringify(snap);to.push(snap);
     const {_sig,...rest}=entry;Object.assign(state,rest);
     if(state.viewMode==='skeleton'&&state.poseDraftBeforePreview){state.lib.draft=C.copy(state.poseDraftBeforePreview);state.poseDraftBeforePreview=null;state.sampledAttachmentTransforms=null;}
@@ -5057,9 +5599,760 @@
     if(tag==='INPUT')return !['checkbox','radio','range','button','submit','reset'].includes((target.type||'text').toLowerCase());
     return false;
   }
+  // =========================================================================
+  // Module 1: Procedural Effects (程序化特效：预设弹窗 + 属性面板 + 参数绑定)
+  // =========================================================================
+  function currentProceduralBindFrames(){
+    const tl=state.lib.timeline;
+    C.ensureTimelineFrameIds(tl);
+    const frames=tl.frames||[];
+    if(frames.length<2)return {fromFrame:frames[0]||null,toFrame:frames[0]||null,fromIndex:0,toIndex:0,valid:false};
+    const u=Math.round(timelineU());
+    let fromIdx=0;
+    for(let i=0;i<frames.length-1;i++){
+      if(u>=frames[i].u&&u<=frames[i+1].u){fromIdx=i;break;}
+      if(u>frames[i+1].u)fromIdx=i+1;
+    }
+    if(fromIdx>=frames.length-1)fromIdx=frames.length-2;
+    const toIdx=fromIdx+1;
+    return {fromFrame:frames[fromIdx],toFrame:frames[toIdx],fromIndex:fromIdx,toIndex:toIdx,valid:true};
+  }
+  function proceduralPresetThumbSvg(preset){
+    const c=preset.color&&preset.color!=='actor'?preset.color:'#62d0ca';
+    const s=preset.secondaryColor||'#f4ffff';
+    const k=preset.kind;
+    if(k==='afterimage'){
+      return `<svg viewBox="0 0 120 72" class="sf-proc-card-svg" aria-hidden="true">
+        <g opacity="0.22" fill="${esc(c)}" transform="translate(-26,2) scale(0.88)"><circle cx="64" cy="18" r="6"/><path d="M58 26 L70 26 L67 45 L61 45 Z M61 45 L55 62 M67 45 L74 62 M58 28 L46 38 M70 28 L82 24" stroke="${esc(c)}" stroke-width="4" stroke-linecap="round"/></g>
+        <g opacity="0.48" fill="${esc(c)}" transform="translate(-13,1) scale(0.94)"><circle cx="64" cy="18" r="6"/><path d="M58 26 L70 26 L67 45 L61 45 Z M61 45 L55 62 M67 45 L74 62 M58 28 L46 38 M70 28 L82 24" stroke="${esc(c)}" stroke-width="4" stroke-linecap="round"/></g>
+        <g fill="${preset.params?.style==='outline'?'none':'#ffe14b'}" stroke="${preset.params?.style==='outline'?esc(c):'rgba(20,16,8,0.6)'}" stroke-width="2" transform="translate(8,0)"><circle cx="64" cy="18" r="6"/><path d="M58 26 L70 26 L67 45 L61 45 Z M61 45 L55 62 M67 45 L74 62 M58 28 L46 38 M70 28 L82 24" stroke="${preset.params?.style==='outline'?esc(c):'#ffe14b'}" stroke-width="4" stroke-linecap="round"/></g>
+      </svg>`;
+    }
+    if(k==='weapon_trail'){
+      const gid='proc-prev-wt-'+esc(preset.presetId);
+      return `<svg viewBox="0 0 120 72" class="sf-proc-card-svg" aria-hidden="true">
+        <defs><linearGradient id="${gid}" x1="12" y1="56" x2="106" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="${esc(c)}" stop-opacity="0"/><stop offset="60%" stop-color="${esc(c)}" stop-opacity="0.88"/><stop offset="100%" stop-color="${esc(s)}" stop-opacity="1"/></linearGradient></defs>
+        <path d="M16 56 Q48 10 104 20 Q60 28 32 54 Z" fill="url(#${gid})"/>
+        <path d="M16 56 Q48 10 104 20" fill="none" stroke="${esc(s)}" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if(k==='limb_trail'){
+      const gid='proc-prev-lt-'+esc(preset.presetId);
+      return `<svg viewBox="0 0 120 72" class="sf-proc-card-svg" aria-hidden="true">
+        <defs><linearGradient id="${gid}" x1="16" y1="50" x2="104" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="${esc(c)}" stop-opacity="0"/><stop offset="55%" stop-color="${esc(c)}" stop-opacity="0.85"/><stop offset="100%" stop-color="${esc(s)}" stop-opacity="1"/></linearGradient></defs>
+        <path d="M18 50 Q58 58 102 22 Q68 38 30 44 Z" fill="url(#${gid})"/>
+        <path d="M22 47 Q60 50 102 22" fill="none" stroke="${esc(s)}" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if(k==='motion_smear'){
+      return `<svg viewBox="0 0 120 72" class="sf-proc-card-svg" aria-hidden="true">
+        <path d="M14 22 Q54 19 94 22 Q54 25 14 22 Z" fill="${esc(c)}" opacity="0.72"/>
+        <path d="M8 36 Q56 32 104 36 Q56 40 8 36 Z" fill="${esc(s)}" opacity="0.92"/>
+        <path d="M22 50 Q60 47 96 50 Q60 53 22 50 Z" fill="${esc(c)}" opacity="0.78"/>
+        <circle cx="96" cy="36" r="7" fill="#ffe14b" opacity="0.85"/>
+      </svg>`;
+    }
+    if(k==='speed_lines'){
+      return `<svg viewBox="0 0 120 72" class="sf-proc-card-svg" aria-hidden="true">
+        <path d="M10 14 Q48 12.5 84 14 Q48 15.5 10 14 Z" fill="${esc(s)}" opacity="0.85"/>
+        <path d="M26 26 Q68 24.5 110 26 Q68 27.5 26 26 Z" fill="${esc(c)}" opacity="0.78"/>
+        <path d="M14 40 Q56 38.5 96 40 Q56 41.5 14 40 Z" fill="${esc(s)}" opacity="0.9"/>
+        <path d="M30 54 Q70 52.5 106 54 Q70 55.5 30 54 Z" fill="${esc(c)}" opacity="0.72"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 120 72" class="sf-proc-card-svg" aria-hidden="true">
+      <circle cx="34" cy="36" r="14" fill="${esc(c)}" opacity="0.32"/>
+      <circle cx="52" cy="24" r="3" fill="${esc(s)}" opacity="0.85"/><circle cx="66" cy="46" r="2.6" fill="${esc(c)}" opacity="0.82"/>
+      <circle cx="58" cy="34" r="2" fill="${esc(s)}" opacity="0.78"/><circle cx="76" cy="28" r="2.8" fill="${esc(s)}" opacity="0.85"/>
+      <circle cx="90" cy="36" r="11" fill="#ffe14b" opacity="0.92"/>
+    </svg>`;
+  }
+  function renderProceduralLibrary(){
+    const modalEl=q('tl-proc-library');if(!modalEl||modalEl.hidden)return;
+    const bindInfo=currentProceduralBindFrames();
+    const bindHint=q('tl-proc-bind-hint');
+    if(bindHint){
+      if(bindInfo.valid){
+        const dur=Math.max(1,state.lib.timeline.duration||1500);
+        const msA=Math.round(bindInfo.fromFrame.u/C.TIMELINE_BASIS*dur),msB=Math.round(bindInfo.toFrame.u/C.TIMELINE_BASIS*dur);
+        bindHint.textContent=`将自动绑定：第 ${bindInfo.fromIndex+1} 帧 (${msA} ms) → 第 ${bindInfo.toIndex+1} 帧 (${msB} ms)`;
+      }else{
+        bindHint.textContent='当前只有 1 个关键帧，添加后需再加 1 帧激活';
+      }
+    }
+    const filterBar=q('tl-proc-filter-bar');
+    if(filterBar){
+      const tabs=[{id:'all',label:'全部 (6类)'},...(C.PROCEDURAL_EFFECT_KINDS||[]).map(k=>({id:k,label:C.PROCEDURAL_EFFECT_KIND_LABELS[k]||k}))];
+      filterBar.innerHTML=tabs.map(t=>`<button type="button" class="sf-proc-filter-tab${state.procLibraryFilter===t.id?' sf-active':''}" data-proc-filter="${esc(t.id)}" role="tab" aria-selected="${state.procLibraryFilter===t.id}">${esc(t.label)}</button>`).join('');
+    }
+    const grid=q('tl-proc-preset-grid');if(!grid)return;
+    const presets=(C.PROCEDURAL_EFFECT_PRESETS||[]).filter(p=>state.procLibraryFilter==='all'||p.kind===state.procLibraryFilter);
+    grid.innerHTML=`<div class="sf-proc-card-grid">${presets.map(p=>`<button type="button" class="sf-proc-preset-card" data-proc-preset="${esc(p.presetId)}">
+      <div class="sf-proc-card-preview">${proceduralPresetThumbSvg(p)}<span class="sf-proc-card-kind">${esc(C.PROCEDURAL_EFFECT_KIND_LABELS[p.kind]||p.kind)}</span></div>
+      <div class="sf-proc-card-meta"><strong>${esc(p.name)}</strong><p>${esc(p.desc)}</p></div>
+    </button>`).join('')}</div>`;
+  }
+  function setProceduralLibraryOpen(open,restoreFocus=false){
+    const modalEl=q('tl-proc-library'),btn=q('tl-proc-library-toggle');if(!modalEl)return;
+    if(open&&(state.playing||state.blocked||state.viewMode!=='timeline'))return;
+    modalEl.hidden=!open;
+    if(btn)btn.setAttribute('aria-expanded',String(open));
+    if(open){renderProceduralLibrary();}
+    else if(restoreFocus&&btn&&!btn.disabled)btn.focus();
+  }
+  function syncRangeFill(input){
+    if(!input||input.type!=='range')return;
+    const min=Number(input.min)||0,max=Number(input.max)||100,val=Number(input.value)||0;
+    const pct=max>min?C.clamp((val-min)/(max-min)*100,0,100):0;
+    input.style.setProperty('--sf-range-pct',pct.toFixed(2)+'%');
+  }
+  function syncAllModernRanges(scope=root){
+    if(!scope)return;
+    for(const input of scope.querySelectorAll('input[type="range"]')){
+      if(input.id==='sf-time'||input.classList.contains('sf-peak-input'))continue;
+      syncRangeFill(input);
+    }
+  }
+  root.addEventListener('input',e=>{
+    const input=e.target;
+    if(input?.tagName==='INPUT'&&input.type==='range'&&input.id!=='sf-time'&&!input.classList.contains('sf-peak-input'))syncRangeFill(input);
+  },true);
+  function addProceduralEffectFromPreset(presetId){
+    const preset=(C.PROCEDURAL_EFFECT_PRESETS||[]).find(p=>p.presetId===presetId);
+    if(!preset)return;
+    const tl=state.lib.timeline;
+    C.ensureTimelineFrameIds(tl);
+    const bindInfo=currentProceduralBindFrames();
+    const curU=Math.round(timelineU());
+    const startU=bindInfo.valid?bindInfo.fromFrame.u:C.clamp(curU,0,C.TIMELINE_BASIS-100);
+    const endU=bindInfo.valid?bindInfo.toFrame.u:Math.min(C.TIMELINE_BASIS,startU+2500);
+    history();
+    const list=proceduralEffects();
+    const clip=C.normalizeProceduralEffectClip({
+      id:uid('proc_fx'),
+      name:preset.name,
+      kind:preset.kind,
+      visible:true,
+      layer:preset.layer,
+      startU,
+      endU,
+      fromFrameId:bindInfo.valid?bindInfo.fromFrame.id:null,
+      toFrameId:bindInfo.valid?bindInfo.toFrame.id:null,
+      tailMs:preset.tailMs,
+      color:preset.color,
+      secondaryColor:preset.secondaryColor,
+      opacity:preset.opacity,
+      params:C.copy(preset.params)
+    },list.length);
+    list.push(clip);
+    state.selectedProceduralEffectId=clip.id;
+    state.timelineEffectId=null;
+    setProceduralLibraryOpen(false);
+    const dur=Math.max(1,tl.duration||1500);
+    changed(`已添加程序化特效“${clip.name}”（${Math.round(startU/C.TIMELINE_BASIS*dur)}→${Math.round(endU/C.TIMELINE_BASIS*dur)} ms，可在特效层自由拖动首尾与平移）`);
+  }
+  function renderProceduralEffectInspector(){
+    const panel=q('tl-proc-inspector'),clip=selectedProceduralEffect();
+    if(!panel)return;
+    panel.hidden=!clip;
+    if(!clip)return;
+    const tl=state.lib.timeline;
+    C.ensureTimelineFrameIds(tl);
+    const frames=tl.frames||[],dur=Math.max(1,tl.duration||1500);
+    const kindLabel=C.PROCEDURAL_EFFECT_KIND_LABELS?.[clip.kind]||clip.kind;
+    q('tl-proc-selected-title').textContent=`程序化特效 · ${kindLabel}`;
+    setInput('tl-proc-name',clip.name);
+    q('tl-proc-layer').value=clip.layer||'behind';
+    const range=C.resolveProceduralEffectRange(tl,clip);
+    const startMs=range?Math.round(range.startU/C.TIMELINE_BASIS*dur):0;
+    const endMs=range?Math.round(range.endU/C.TIMELINE_BASIS*dur):dur;
+    const startInput=q('tl-proc-start-ms'),endInput=q('tl-proc-end-ms');
+    if(startInput){startInput.max=String(dur);setInput('tl-proc-start-ms',startMs);}
+    if(endInput){endInput.max=String(dur);setInput('tl-proc-end-ms',endMs);}
+    const fromSel=q('tl-proc-from-frame'),toSel=q('tl-proc-to-frame');
+    const frameOpts='<option value="">自由时间</option>'+frames.map((f,idx)=>`<option value="${esc(f.id)}">第 ${idx+1} 帧 (${Math.round(f.u/C.TIMELINE_BASIS*dur)} ms)</option>`).join('');
+    fromSel.innerHTML=frameOpts;toSel.innerHTML=frameOpts;
+    fromSel.value=range?.fromFrame?.id||'';
+    toSel.value=range?.toFrame?.id||'';
+    const dis=state.playing||state.blocked;
+    if(startInput)startInput.disabled=dis;
+    if(endInput)endInput.disabled=dis;
+    fromSel.disabled=dis||frames.length<2;toSel.disabled=dis||frames.length<2;
+    q('tl-proc-tail-wrap').hidden=clip.kind==='ink_phase';
+    q('tl-proc-tail').value=String(clip.tailMs??110);
+    q('tl-proc-tail-val').textContent=`${clip.tailMs??110} ms`;
+    const opPct=Math.round(C.clamp(Number(clip.opacity??.9),.05,1)*100);
+    q('tl-proc-opacity').value=String(opPct);
+    q('tl-proc-opacity-val').textContent=`${opPct}%`;
+    const swatchesEl=q('tl-proc-swatches');
+    if(swatchesEl){
+      swatchesEl.innerHTML=(C.PROCEDURAL_EFFECT_COLOR_SWATCHES||[]).map(sw=>{
+        const active=clip.color===sw.color;
+        const dotStyle=sw.color==='actor'?'background:linear-gradient(135deg,#ffe14b,#5ec8c4)':`background:${esc(sw.color)}`;
+        return `<button type="button" class="sf-proc-swatch${active?' sf-active':''}" data-proc-swatch="${esc(sw.id)}" title="${esc(sw.label)}"><i style="${dotStyle}"></i><span>${esc(sw.label)}</span></button>`;
+      }).join('');
+    }
+    if(clip.color&&clip.color!=='actor'&&/^#[0-9a-fA-F]{6}$/.test(clip.color))q('tl-proc-color').value=clip.color;
+    if(clip.secondaryColor&&/^#[0-9a-fA-F]{6}$/.test(clip.secondaryColor))q('tl-proc-secondary').value=clip.secondaryColor;
+    const list=proceduralEffects(),idx=list.findIndex(item=>item.id===clip.id);
+    q('tl-proc-up').disabled=dis||idx<0||idx>=list.length-1;
+    q('tl-proc-down').disabled=dis||idx<=0;
+    q('tl-proc-duplicate').disabled=dis;
+    q('tl-proc-remove').disabled=dis;
+
+    const paramsBox=q('tl-proc-params');
+    const p=clip.params||{};
+    const rangeHtml=(key,label,min,max,step,val,unit='')=>`<label>${esc(label)}<span class="sf-range-inline"><input type="range" class="sf-modern-range" data-proc-param="${esc(key)}" min="${min}" max="${max}" step="${step}" value="${val}"${dis?' disabled':''}><output data-proc-param-out="${esc(key)}">${val}${unit}</output></span></label>`;
+    const checkHtml=(key,label,checked)=>`<label class="sf-proc-check"><input type="checkbox" data-proc-param-check="${esc(key)}"${checked?' checked':''}${dis?' disabled':''}><span>${esc(label)}</span></label>`;
+    const selectHtml=(key,label,options,val)=>`<label>${esc(label)}<select data-proc-param-select="${esc(key)}"${dis?' disabled':''}>${options.map(([v,t])=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+
+    if(clip.kind==='afterimage'){
+      paramsBox.innerHTML=rangeHtml('count','残影数量',2,10,1,p.count??4,' 个')+
+        rangeHtml('spacingMs','采样间隔',10,160,2,p.spacingMs??34,' ms')+
+        selectHtml('style','剪影风格',[['ink','水墨实心'],['outline','亮边空心'],['tint','纯色染色']],p.style||'ink')+
+        rangeHtml('scaleDecay','远影微缩',0,15,1,Math.round((p.scaleDecay??.03)*100),'%')+
+        checkHtml('includeWeapons','含武器残影',p.includeWeapons!==false);
+    }else if(clip.kind==='weapon_trail'){
+      paramsBox.innerHTML=selectHtml('target','追踪武器',[['all','全部武器'],['main','仅主手'],['off','仅副手']],p.target||'all')+
+        rangeHtml('lengthMs','刀光长度',30,450,5,p.lengthMs??135,' ms')+
+        rangeHtml('widthScale','刀光宽度',30,250,5,Math.round((p.widthScale??1.05)*100),'%')+
+        checkHtml('coreGlow','刃尖亮白高光',p.coreGlow!==false);
+    }else if(clip.kind==='limb_trail'){
+      paramsBox.innerHTML=selectHtml('limb','追踪肢体',[['front_hand','前手（右腕）'],['back_hand','后手（左腕）'],['front_foot','前脚（右踝）'],['back_foot','后脚（左踝）'],['both_hands','双手掌风'],['both_feet','双脚腿影']],p.limb||'front_hand')+
+        rangeHtml('lengthMs','弧光长度',30,450,5,p.lengthMs??125,' ms')+
+        rangeHtml('width','弧光粗细',30,250,5,Math.round((p.width??1.05)*100),'%')+
+        checkHtml('coreGlow','内芯亮丝',p.coreGlow!==false);
+    }else if(clip.kind==='motion_smear'){
+      paramsBox.innerHTML=rangeHtml('streaks','拉丝条数',3,14,1,p.streaks??7,' 条')+
+        rangeHtml('lengthScale','拉丝长度',30,250,5,Math.round((p.lengthScale??1.15)*100),'%')+
+        checkHtml('ghostEcho','极速重影',p.ghostEcho!==false);
+    }else if(clip.kind==='speed_lines'){
+      paramsBox.innerHTML=rangeHtml('count','速度线条数',3,18,1,p.count??8,' 条')+
+        rangeHtml('lengthScale','线长倍率',30,250,5,Math.round((p.lengthScale??1.1)*100),'%')+
+        rangeHtml('spread','周身扩散',40,200,5,Math.round((p.spread??1)*100),'%');
+    }else{
+      paramsBox.innerHTML=rangeHtml('minOpacity','隐身最低透明度',0,60,2,Math.round((p.minOpacity??.1)*100),'%')+
+        rangeHtml('fadeOutAt','化墨隐没点',5,48,1,Math.round((p.fadeOutAt??.24)*100),'%')+
+        rangeHtml('fadeInAt','聚墨现身点',52,95,1,Math.round((p.fadeInAt??.78)*100),'%')+
+        rangeHtml('particles','墨点数量',0,28,1,p.particles??12,' 粒');
+    }
+    syncAllModernRanges(panel);
+  }
+  bind('tl-proc-library-toggle','click',()=>setProceduralLibraryOpen(q('tl-proc-library').hidden));
+  bind('tl-proc-library-close','click',()=>setProceduralLibraryOpen(false,true));
+  q('tl-proc-library')?.addEventListener('click',e=>{
+    if(e.target===q('tl-proc-library')){setProceduralLibraryOpen(false,true);return;}
+    const tab=e.target.closest('[data-proc-filter]');
+    if(tab){state.procLibraryFilter=tab.dataset.procFilter||'all';renderProceduralLibrary();return;}
+    const card=e.target.closest('[data-proc-preset]');
+    if(card){addProceduralEffectFromPreset(card.dataset.procPreset);}
+  });
+  bind('tl-proc-name','change',e=>{const clip=selectedProceduralEffect();if(!clip)return;const v=e.target.value.trim().slice(0,80);if(!v){e.target.value=clip.name;return;}history();clip.name=v;changed('已更新程序化特效名称');});
+  bind('tl-proc-start-ms','change',e=>{
+    const clip=selectedProceduralEffect();if(!clip)return;
+    const tl=state.lib.timeline,dur=Math.max(1,tl.duration||1500),ms=Number(e.target.value);
+    if(!Number.isFinite(ms))return;
+    const targetU=Math.round(C.clamp(ms,0,dur)/dur*C.TIMELINE_BASIS);
+    history();
+    const updated=C.resizeProceduralEffectClip(tl,clip,'start',targetU);
+    clip.startU=updated.startU;clip.endU=updated.endU;clip.fromFrameId=null;clip.toFrameId=null;
+    changed('已更新程序化特效开始时间');
+  });
+  bind('tl-proc-end-ms','change',e=>{
+    const clip=selectedProceduralEffect();if(!clip)return;
+    const tl=state.lib.timeline,dur=Math.max(1,tl.duration||1500),ms=Number(e.target.value);
+    if(!Number.isFinite(ms))return;
+    const targetU=Math.round(C.clamp(ms,0,dur)/dur*C.TIMELINE_BASIS);
+    history();
+    const updated=C.resizeProceduralEffectClip(tl,clip,'end',targetU);
+    clip.startU=updated.startU;clip.endU=updated.endU;clip.fromFrameId=null;clip.toFrameId=null;
+    changed('已更新程序化特效结束时间');
+  });
+  bind('tl-proc-from-frame','change',e=>{
+    const clip=selectedProceduralEffect();if(!clip||!e.target.value)return;
+    const tl=state.lib.timeline,frames=tl.frames||[],fromIdx=frames.findIndex(f=>f.id===e.target.value);
+    if(fromIdx<0)return;
+    history();
+    const updated=C.resizeProceduralEffectClip(tl,clip,'start',frames[fromIdx].u);
+    clip.startU=updated.startU;clip.endU=updated.endU;clip.fromFrameId=frames[fromIdx].id;clip.toFrameId=null;
+    changed('已将起始时间对齐到关键帧');
+  });
+  bind('tl-proc-to-frame','change',e=>{
+    const clip=selectedProceduralEffect();if(!clip||!e.target.value)return;
+    const tl=state.lib.timeline,frames=tl.frames||[],toIdx=frames.findIndex(f=>f.id===e.target.value);
+    if(toIdx<0)return;
+    history();
+    const updated=C.resizeProceduralEffectClip(tl,clip,'end',frames[toIdx].u);
+    clip.startU=updated.startU;clip.endU=updated.endU;clip.toFrameId=frames[toIdx].id;clip.fromFrameId=null;
+    changed('已将结束时间对齐到关键帧');
+  });
+  bind('tl-proc-layer','change',e=>{const clip=selectedProceduralEffect();if(!clip)return;history();clip.layer=e.target.value==='front'?'front':'behind';changed('已调整程序化特效显示层级');});
+  let procSliderHistoryPushed=false;
+  bind('tl-proc-tail','input',e=>{const clip=selectedProceduralEffect();if(!clip)return;if(!procSliderHistoryPushed){history();procSliderHistoryPushed=true;}clip.tailMs=C.clamp(Math.round(Number(e.target.value)||0),0,500);q('tl-proc-tail-val').textContent=`${clip.tailMs} ms`;state.generation++;schedule();renderTimelineEffectAxis();drawTimelinePreview();syncStatus();});
+  bind('tl-proc-tail','change',()=>{procSliderHistoryPushed=false;if(selectedProceduralEffect())changed('已调整余韵时长');});
+  bind('tl-proc-opacity','input',e=>{const clip=selectedProceduralEffect();if(!clip)return;if(!procSliderHistoryPushed){history();procSliderHistoryPushed=true;}clip.opacity=Number(C.clamp(Number(e.target.value)/100,.05,1).toFixed(2));q('tl-proc-opacity-val').textContent=`${Math.round(clip.opacity*100)}%`;state.generation++;schedule();drawTimelinePreview();syncStatus();});
+  bind('tl-proc-opacity','change',()=>{procSliderHistoryPushed=false;if(selectedProceduralEffect())changed('已调整程序化特效透明度');});
+  q('tl-proc-swatches')?.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-proc-swatch]');if(!btn)return;
+    const sw=(C.PROCEDURAL_EFFECT_COLOR_SWATCHES||[]).find(item=>item.id===btn.dataset.procSwatch);
+    const clip=selectedProceduralEffect();if(!sw||!clip)return;
+    history();clip.color=sw.color;clip.secondaryColor=sw.secondary;changed(`已切换配色为“${sw.label}”`);
+  });
+  bind('tl-proc-color','input',e=>{const clip=selectedProceduralEffect();if(!clip)return;if(!procSliderHistoryPushed){history();procSliderHistoryPushed=true;}clip.color=e.target.value;state.generation++;schedule();renderTimelineEffectAxis();drawTimelinePreview();syncStatus();});
+  bind('tl-proc-color','change',()=>{procSliderHistoryPushed=false;if(selectedProceduralEffect())changed('已调整程序化特效主色');});
+  bind('tl-proc-secondary','input',e=>{const clip=selectedProceduralEffect();if(!clip)return;if(!procSliderHistoryPushed){history();procSliderHistoryPushed=true;}clip.secondaryColor=e.target.value;state.generation++;schedule();drawTimelinePreview();syncStatus();});
+  bind('tl-proc-secondary','change',()=>{procSliderHistoryPushed=false;if(selectedProceduralEffect())changed('已调整程序化特效高光色');});
+  q('tl-proc-params')?.addEventListener('input',e=>{
+    const clip=selectedProceduralEffect();if(!clip)return;
+    const range=e.target.closest('[data-proc-param]');if(!range)return;
+    const key=range.dataset.procParam;const raw=Number(range.value);
+    if(!procSliderHistoryPushed){history();procSliderHistoryPushed=true;}
+    const pctKeys=['scaleDecay','widthScale','width','lengthScale','spread','minOpacity','fadeOutAt','fadeInAt'];
+    const val=pctKeys.includes(key)?Number((raw/100).toFixed(3)):Math.round(raw);
+    clip.params={...clip.params,[key]:val};
+    const out=q('tl-proc-params').querySelector(`[data-proc-param-out="${CSS.escape(key)}"]`);
+    if(out){const unit=out.textContent.replace(/^[-+\d.]+/,'');out.textContent=`${raw}${unit}`;}
+    state.generation++;schedule();drawTimelinePreview();syncStatus();
+  });
+  q('tl-proc-params')?.addEventListener('change',e=>{
+    const clip=selectedProceduralEffect();if(!clip)return;
+    if(e.target.closest('[data-proc-param]')){procSliderHistoryPushed=false;changed('已更新程序化特效参数');return;}
+    const chk=e.target.closest('[data-proc-param-check]');
+    if(chk){history();clip.params={...clip.params,[chk.dataset.procParamCheck]:chk.checked};changed('已更新程序化特效参数');return;}
+    const sel=e.target.closest('[data-proc-param-select]');
+    if(sel){history();clip.params={...clip.params,[sel.dataset.procParamSelect]:sel.value};changed('已更新程序化特效参数');}
+  });
+  bind('tl-proc-up','click',()=>{const list=proceduralEffects(),i=list.findIndex(item=>item.id===state.selectedProceduralEffectId);if(i<0||i>=list.length-1)return;history();[list[i],list[i+1]]=[list[i+1],list[i]];changed('已上移程序化特效');});
+  bind('tl-proc-down','click',()=>{const list=proceduralEffects(),i=list.findIndex(item=>item.id===state.selectedProceduralEffectId);if(i<=0)return;history();[list[i-1],list[i]]=[list[i],list[i-1]];changed('已下移程序化特效');});
+  bind('tl-proc-duplicate','click',()=>{const clip=selectedProceduralEffect();if(!clip)return;history();const clone=C.normalizeProceduralEffectClip({...C.copy(clip),id:uid('proc_fx'),name:(clip.name+' 副本').slice(0,80)});proceduralEffects().push(clone);state.selectedProceduralEffectId=clone.id;changed('已复制程序化特效');});
+  bind('tl-proc-remove','click',()=>{const list=proceduralEffects(),i=list.findIndex(item=>item.id===state.selectedProceduralEffectId);if(i<0)return;history();const removed=list.splice(i,1)[0];state.selectedProceduralEffectId=list[Math.min(i,list.length-1)]?.id||null;changed('已删除程序化特效“'+(removed?.name||'')+'”');});
+
+  // =========================================================================
+  // Module 2: Weapon Asset Workspace (武器素材工作区：握点 / 刃根 / 刃尖标定 + 试挥预览)
+  // =========================================================================
+  function selectedWeaponWorkspaceAsset(){
+    const list=assetsForKind('weapon');
+    if(!list.length){state.weaponEditorAssetId=null;return null;}
+    let asset=state.weaponEditorAssetId?state.assets[state.weaponEditorAssetId]:null;
+    if(!asset||(asset.kind||'weapon')!=='weapon'){asset=list[0];state.weaponEditorAssetId=asset.id;}
+    return asset;
+  }
+  function activeWeaponEditorPoints(asset){
+    if(!asset)return null;
+    if(state.weaponEditorDraftPoints&&state.weaponEditorDraftPoints.assetId===asset.id){
+      return state.weaponEditorDraftPoints;
+    }
+    const resolved=C.resolveWeaponTrailPoints(asset,assetContentBounds(asset));
+    return {assetId:asset.id,pivot:C.copy(resolved.pivot),trailStart:C.copy(resolved.trailStart),trailEnd:C.copy(resolved.trailEnd),configured:resolved.configured};
+  }
+  function weaponEditorGeometry(asset){
+    const stage=q('wa-stage');
+    const rect=stage?.getBoundingClientRect();
+    const width=Math.max(460,Math.round(rect?.width||640)),height=Math.max(320,Math.round(rect?.height||420));
+    const vb=assetViewBox(asset),vw=Math.max(1,vb[2]),vh=Math.max(1,vb[3]);
+    const padX=state.weaponEditorSwing?width*0.26:width*0.18,padY=state.weaponEditorSwing?height*0.26:height*0.18;
+    const scale=Math.min((width-padX*2)/vw,(height-padY*2)/vh);
+    const drawW=vw*scale,drawH=vh*scale;
+    const ox=(width-drawW)/2,oy=(height-drawH)/2;
+    return {width,height,vb,vw,vh,scale,ox,oy,drawW,drawH,
+      toScreen:pt=>({x:ox+C.clamp(pt.x,0,1)*drawW,y:oy+C.clamp(pt.y,0,1)*drawH}),
+      fromScreen:pt=>({x:Number(C.clamp((pt.x-ox)/Math.max(1,drawW),0,1).toFixed(4)),y:Number(C.clamp((pt.y-oy)/Math.max(1,drawH),0,1).toFixed(4))})
+    };
+  }
+  async function persistWeaponEditorPoints(asset,pts,markConfigured=true){
+    if(!asset||!pts)return;
+    const payload={
+      kind:'weapon',
+      id:asset.id,
+      pivot:{x:Number(C.clamp(pts.pivot.x,0,1).toFixed(4)),y:Number(C.clamp(pts.pivot.y,0,1).toFixed(4))},
+      trailStart:{x:Number(C.clamp(pts.trailStart.x,0,1).toFixed(4)),y:Number(C.clamp(pts.trailStart.y,0,1).toFixed(4))},
+      trailEnd:{x:Number(C.clamp(pts.trailEnd.x,0,1).toFixed(4)),y:Number(C.clamp(pts.trailEnd.y,0,1).toFixed(4))},
+      pointsConfigured:Boolean(markConfigured)
+    };
+    const saver=native?.updatePaperdoll2AssetPoints||native?.updatePaperdoll2AssetPivot;
+    if(!saver)return;
+    const res=await saver(payload);
+    if(res?.error){notice(res.error,true);return;}
+    state.assets[asset.id]={...asset,...(res.asset||{}),pivot:payload.pivot,trailStart:payload.trailStart,trailEnd:payload.trailEnd,pointsConfigured:payload.pointsConfigured,kind:'weapon'};
+    state.weaponEditorDraftPoints=null;
+    renderWeaponWorkspace();
+    if(q('weapon-gallery')&&!q('weapon-gallery').hidden)renderWeaponGallery();
+    notice(`已自动保存“${asset.name||asset.id}”的握点与刃段点位`);
+  }
+  function renderWeaponWorkspace(){
+    const grid=q('wa-grid');if(!grid)return;
+    const rawQuery=q('wa-search')?.value.trim()||'',tokens=searchTokens(rawQuery);
+    const allWeapons=assetsForKind('weapon');
+    const unconfiguredCount=allWeapons.filter(a=>!a.pointsConfigured).length;
+    const assets=allWeapons.filter(a=>matchesSearchTokens(`${a.name||''} ${a.id||''}`,tokens));
+    if(q('wa-count'))q('wa-count').textContent=unconfiguredCount>0?`${allWeapons.length} 个素材 · ${unconfiguredCount} 个待标点`:`${allWeapons.length} 个素材 · 全部已标点`;
+    const active=selectedWeaponWorkspaceAsset();
+    grid.replaceChildren();
+    if(!assets.length){
+      const empty=document.createElement('p');empty.className='sf-empty sf-pose-gallery-empty';
+      empty.textContent=rawQuery?'没有匹配的武器素材':'暂无武器素材，点击上方「导入 SVG」添加';
+      grid.append(empty);
+    }else{
+      const cardGrid=document.createElement('div');cardGrid.className='sf-wa-card-grid';
+      for(const asset of assets){
+        const uses=countWeaponAssetReferences(asset.id);
+        const card=document.createElement('div');card.className='sf-weapon-gallery-card sf-wa-card'+(asset.id===active?.id?' sf-selected':'');
+        const mainBtn=document.createElement('button');mainBtn.type='button';mainBtn.className='sf-pose-card sf-weapon-card-main';mainBtn.dataset.waSelect=asset.id;
+        const thumb=document.createElement('div');thumb.className='sf-pose-card-thumb sf-tl-effect-card-thumb';
+        thumb.append(getCachedTimelineEffectThumbSvg(asset));
+        if(!asset.pointsConfigured){
+          const badge=document.createElement('span');badge.className='sf-asset-unconfigured-badge';badge.textContent='待标点';badge.title='尚未标定握点、刃根与刃尖';thumb.append(badge);
+        }
+        const caption=document.createElement('div');caption.className='sf-pose-card-caption';
+        caption.innerHTML=`<span class="sf-pose-card-name">${esc(asset.name||asset.id)}</span><small class="sf-pose-card-path">${uses?`引用 ${uses} 处`:'未引用'}</small>`;
+        mainBtn.append(thumb,caption);
+        const actions=document.createElement('div');actions.className='sf-weapon-card-actions';
+        actions.innerHTML=`<button type="button" data-wa-rename="${esc(asset.id)}">改名</button><button type="button" class="sf-danger" data-wa-delete="${esc(asset.id)}">删除</button>`;
+        card.append(mainBtn,actions);
+        cardGrid.append(card);
+      }
+      grid.append(cardGrid);
+    }
+    const emptyNote=q('wa-empty'),coordsBar=q('wa-coords'),pill=q('wa-status-pill');
+    const hasAsset=Boolean(active);
+    if(emptyNote)emptyNote.hidden=hasAsset;
+    if(coordsBar)coordsBar.hidden=!hasAsset;
+    for(const btnId of ['wa-swing-toggle','wa-confirm-points','wa-reset-points','wa-sync-pivot']){
+      if(q(btnId))q(btnId).disabled=!hasAsset;
+    }
+    if(q('wa-title'))q('wa-title').textContent=active?(active.name||active.id):'未选择武器';
+    if(pill){
+      pill.hidden=!hasAsset;
+      if(active){
+        pill.textContent=active.pointsConfigured?'已标定':'待标点（自动估算）';
+        pill.className='sf-wa-status-pill '+(active.pointsConfigured?'sf-wa-pill-ok':'sf-wa-pill-warn');
+      }
+    }
+    renderWeaponEditorCanvas();
+  }
+  function renderWeaponEditorCanvas(){
+    const stage=q('wa-stage');if(!stage)return;
+    stage.replaceChildren();
+    const asset=selectedWeaponWorkspaceAsset();
+    if(!asset)return;
+    const pts=activeWeaponEditorPoints(asset);
+    const geom=weaponEditorGeometry(asset);
+    stage.setAttribute('viewBox',`0 0 ${geom.width} ${geom.height}`);
+    // Sync coordinate inputs
+    const syncNum=(id,val)=>{const elInput=q(id);if(elInput&&document.activeElement!==elInput)elInput.value=Number(val).toFixed(2);};
+    syncNum('wa-pivot-x',pts.pivot.x);syncNum('wa-pivot-y',pts.pivot.y);
+    syncNum('wa-root-x',pts.trailStart.x);syncNum('wa-root-y',pts.trailStart.y);
+    syncNum('wa-tip-x',pts.trailEnd.x);syncNum('wa-tip-y',pts.trailEnd.y);
+
+    // Subtle dark studio grid
+    const gridG=el('g',{class:'sf-wa-grid-bg','pointer-events':'none'});
+    for(let x=40;x<geom.width;x+=40)gridG.append(el('line',{x1:x,y1:0,x2:x,y2:geom.height}));
+    for(let y=40;y<geom.height;y+=40)gridG.append(el('line',{x1:0,y1:y,x2:geom.width,y2:y}));
+    stage.append(gridG);
+
+    const gripS=geom.toScreen(pts.pivot),rootS=geom.toScreen(pts.trailStart),tipS=geom.toScreen(pts.trailEnd);
+    let swingDeg=0;
+    if(state.weaponEditorSwing&&window.Paperdoll2Vfx){
+      const elapsed=(performance.now()-(state.weaponEditorSwingStart||0))%1150;
+      const rawPhase=C.clamp(elapsed/720,0,1);
+      // Smooth ease-out-in slash cadence
+      const sweepPhase=rawPhase<1?(1-Math.pow(1-rawPhase,2.2)):1;
+      swingDeg=-72+(68-(-72))*sweepPhase;
+      const fadeOut=elapsed>720?C.clamp(1-(elapsed-720)/360,0,1):1;
+      const rib=window.Paperdoll2Vfx.renderWeaponSwingRibbon(
+        document,gripS,
+        {x:tipS.x-gripS.x,y:tipS.y-gripS.y},
+        {x:rootS.x-gripS.x,y:rootS.y-gripS.y},
+        sweepPhase,
+        {color:'#63d3cd',secondaryColor:'#f5ffff',opacity:0.92*fadeOut}
+      );
+      if(rib)stage.append(rib);
+    }
+
+    // Weapon SVG preview (rotates around grip when swing preview is active)
+    const weaponWrap=el('g',{
+      class:'sf-wa-weapon-art',
+      ...(state.weaponEditorSwing?{transform:`rotate(${swingDeg.toFixed(2)} ${gripS.x.toFixed(2)} ${gripS.y.toFixed(2)})`}:{})
+    });
+    if(!state.weaponEditorSwing){
+      weaponWrap.append(el('rect',{x:geom.ox,y:geom.oy,width:geom.drawW,height:geom.drawH,class:'sf-wa-vb-frame','pointer-events':'none'}));
+    }
+    const tpl=parsedSvgTemplate(asset.svg);
+    if(tpl){
+      const copyRoot=document.importNode(tpl,true);
+      copyRoot.setAttribute('x',String(geom.ox));
+      copyRoot.setAttribute('y',String(geom.oy));
+      copyRoot.setAttribute('width',String(geom.drawW));
+      copyRoot.setAttribute('height',String(geom.drawH));
+      copyRoot.setAttribute('overflow','visible');
+      isolateSvgIds(copyRoot);
+      weaponWrap.append(copyRoot);
+    }
+    stage.append(weaponWrap);
+
+    if(!state.weaponEditorSwing){
+      // Highlighted blade trail segment (Root -> Tip)
+      stage.append(el('line',{x1:rootS.x,y1:rootS.y,x2:tipS.x,y2:tipS.y,class:'sf-wa-blade-glow','pointer-events':'none'}));
+      stage.append(el('line',{x1:rootS.x,y1:rootS.y,x2:tipS.x,y2:tipS.y,class:'sf-wa-blade-line','pointer-events':'none'}));
+      // Subtle dashed grip-to-root reference line
+      stage.append(el('line',{x1:gripS.x,y1:gripS.y,x2:rootS.x,y2:rootS.y,class:'sf-wa-grip-line','pointer-events':'none'}));
+
+      const drawHandle=(key,pt,label,cls)=>{
+        const g=el('g',{class:`sf-wa-handle ${cls}`,'data-wa-handle':key});
+        g.append(el('circle',{cx:pt.x,cy:pt.y,r:16,class:'sf-wa-handle-hit'}));
+        g.append(el('circle',{cx:pt.x,cy:pt.y,r:8,class:'sf-wa-handle-dot'}));
+        g.append(el('line',{x1:pt.x-12,y1:pt.y,x2:pt.x+12,y2:pt.y,class:'sf-wa-handle-cross'}));
+        g.append(el('line',{x1:pt.x,y1:pt.y-12,x2:pt.x,y2:pt.y+12,class:'sf-wa-handle-cross'}));
+        const txt=el('text',{x:pt.x,y:pt.y-16,'text-anchor':'middle',class:'sf-wa-handle-label'});
+        txt.textContent=label;
+        g.append(txt);
+        stage.append(g);
+      };
+      drawHandle('pivot',gripS,'握点','sf-wa-h-grip');
+      drawHandle('trailStart',rootS,'刃根','sf-wa-h-root');
+      drawHandle('trailEnd',tipS,'刃尖','sf-wa-h-tip');
+    }
+  }
+  function tickWeaponSwingPreview(){
+    if(!state.weaponEditorSwing||state.viewMode!=='weapons'){stopWeaponSwingPreview();return;}
+    renderWeaponEditorCanvas();
+    state.weaponEditorSwingRaf=requestAnimationFrame(tickWeaponSwingPreview);
+  }
+  bind('wa-search','input',renderWeaponWorkspace);
+  bind('wa-import','click',()=>q('weapon-file')?.click());
+  bind('wa-swing-toggle','click',()=>{
+    if(!selectedWeaponWorkspaceAsset())return;
+    if(state.weaponEditorSwing){stopWeaponSwingPreview();renderWeaponEditorCanvas();return;}
+    state.weaponEditorSwing=true;state.weaponEditorSwingStart=performance.now();
+    q('wa-swing-toggle').setAttribute('aria-pressed','true');q('wa-swing-toggle').classList.add('sf-active');
+    tickWeaponSwingPreview();
+  });
+  bind('wa-confirm-points','click',async()=>{
+    const asset=selectedWeaponWorkspaceAsset();if(!asset)return;
+    await persistWeaponEditorPoints(asset,activeWeaponEditorPoints(asset),true);
+  });
+  bind('wa-reset-points','click',async()=>{
+    const asset=selectedWeaponWorkspaceAsset();if(!asset)return;
+    const est=C.resolveWeaponTrailPoints({...asset,trailStart:null,trailEnd:null,pointsConfigured:false},assetContentBounds(asset));
+    const next={assetId:asset.id,pivot:est.pivot,trailStart:est.trailStart,trailEnd:est.trailEnd,configured:true};
+    state.weaponEditorDraftPoints=next;
+    await persistWeaponEditorPoints(asset,next,true);
+  });
+  bind('wa-sync-pivot','click',async()=>{
+    const asset=selectedWeaponWorkspaceAsset();if(!asset)return;
+    const pts=activeWeaponEditorPoints(asset);
+    const uses=countWeaponAssetReferences(asset.id);
+    if(!uses){notice('当前没有任何姿势或动作引用该武器，无需同步');return;}
+    const answer=await modal('同步握点到已有姿势',`<p>将把 <strong>${esc(asset.name||asset.id)}</strong> 的当前握点 (${pts.pivot.x.toFixed(2)}, ${pts.pivot.y.toFixed(2)}) 批量写入所有引用该武器的姿势和动作（共 ${uses} 处）。是否继续？</p>`,[{value:'sync',label:'确认同步',primary:true},cancel]);
+    if(answer.result!=='sync')return;
+    history();
+    const updateSnap=snap=>{
+      for(const att of snap?.attachments||[]){
+        if((att.kind||'weapon')==='weapon'&&att.assetId===asset.id)att.pivot=C.copy(pts.pivot);
+      }
+    };
+    updateSnap(state.lib.draft);
+    for(const n of state.lib.nodes||[])if(n.type==='pose')updateSnap(n.snapshot);
+    for(const f of state.lib.timeline?.frames||[])updateSnap(f);
+    for(const act of state.lib.timelineActions||[])for(const f of act.timeline?.frames||[])updateSnap(f);
+    changed(`已将“${asset.name||asset.id}”的握点同步到 ${uses} 处姿势/动作实例`);
+  });
+  q('wa-grid')?.addEventListener('click',async e=>{
+    const sel=e.target.closest('[data-wa-select]');
+    if(sel){state.weaponEditorAssetId=sel.dataset.waSelect;state.weaponEditorDraftPoints=null;stopWeaponSwingPreview();renderWeaponWorkspace();return;}
+    const ren=e.target.closest('[data-wa-rename]');
+    if(ren){q('weapon-library').value=ren.dataset.waRename;state.weaponAssetId=ren.dataset.waRename;state.weaponEditorAssetId=ren.dataset.waRename;q('weapon-rename-asset').click();return;}
+    const del=e.target.closest('[data-wa-delete]');
+    if(del){await deleteWeaponAsset(del.dataset.waDelete).catch(err=>notice(err.message,true));renderWeaponWorkspace();}
+  });
+  for(const [id,ptKey,axis] of [['wa-pivot-x','pivot','x'],['wa-pivot-y','pivot','y'],['wa-root-x','trailStart','x'],['wa-root-y','trailStart','y'],['wa-tip-x','trailEnd','x'],['wa-tip-y','trailEnd','y']]){
+    bind(id,'change',async e=>{
+      const asset=selectedWeaponWorkspaceAsset();if(!asset)return;
+      const v=Number(e.target.value);if(!Number.isFinite(v))return;
+      const pts=activeWeaponEditorPoints(asset);
+      pts[ptKey]={...pts[ptKey],[axis]:C.clamp(v,0,1)};
+      state.weaponEditorDraftPoints=pts;
+      await persistWeaponEditorPoints(asset,pts,true);
+    });
+  }
+  q('wa-stage')?.addEventListener('pointerdown',e=>{
+    const handle=e.target.closest('[data-wa-handle]');if(!handle||state.weaponEditorSwing)return;
+    const asset=selectedWeaponWorkspaceAsset();if(!asset)return;
+    e.preventDefault();
+    const pts=activeWeaponEditorPoints(asset);
+    state.weaponEditorDraftPoints=pts;
+    state.weaponEditorDrag={pointerId:e.pointerId,assetId:asset.id,key:handle.dataset.waHandle};
+    try{q('wa-stage').setPointerCapture(e.pointerId);}catch(_){}
+  });
+  q('wa-stage')?.addEventListener('pointermove',e=>{
+    const drag=state.weaponEditorDrag;if(!drag||e.pointerId!==drag.pointerId)return;
+    const asset=state.assets[drag.assetId];if(!asset)return;
+    const stage=q('wa-stage'),rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    const geom=weaponEditorGeometry(asset);
+    const sx=(e.clientX-rect.left)/rect.width*geom.width;
+    const sy=(e.clientY-rect.top)/rect.height*geom.height;
+    const norm=geom.fromScreen({x:sx,y:sy});
+    const pts=activeWeaponEditorPoints(asset);
+    pts[drag.key]=norm;
+    state.weaponEditorDraftPoints=pts;
+    renderWeaponEditorCanvas();
+    e.preventDefault();
+  });
+  const finishWeaponHandleDrag=async e=>{
+    const drag=state.weaponEditorDrag;if(!drag||e.pointerId!==drag.pointerId)return;
+    state.weaponEditorDrag=null;
+    try{q('wa-stage').releasePointerCapture(e.pointerId);}catch(_){}
+    const asset=state.assets[drag.assetId],pts=state.weaponEditorDraftPoints;
+    if(asset&&pts)await persistWeaponEditorPoints(asset,pts,true);
+  };
+  q('wa-stage')?.addEventListener('pointerup',finishWeaponHandleDrag);
+  q('wa-stage')?.addEventListener('pointercancel',e=>{
+    const drag=state.weaponEditorDrag;if(!drag||e.pointerId!==drag.pointerId)return;
+    state.weaponEditorDrag=null;state.weaponEditorDraftPoints=null;
+    try{q('wa-stage').releasePointerCapture(e.pointerId);}catch(_){}
+    renderWeaponEditorCanvas();
+  });
+
+  // =========================================================================
+  // Module 3: Effect Asset Workspace (特效素材工作区：集中浏览、分组管理、预览)
+  // =========================================================================
+  function countEffectAssetReferences(assetId){
+    let total=0;
+    const checkSnap=snap=>{for(const att of snap?.attachments||[])if(att.kind==='effect'&&att.assetId===assetId)total++;};
+    checkSnap(state.lib.draft);
+    for(const n of state.lib.nodes||[])if(n.type==='pose')checkSnap(n.snapshot);
+    const checkTl=tl=>{
+      for(const f of tl?.frames||[])checkSnap(f);
+      for(const c of tl?.effects||[])if(c.assetId===assetId)total++;
+    };
+    checkTl(state.lib.timeline);
+    for(const act of state.lib.timelineActions||[])checkTl(act.timeline);
+    return total;
+  }
+  function renderEffectWorkspace(){
+    const grid=q('ea-grid');if(!grid)return;
+    const catalog=timelineEffectCatalog(),assets=timelineEffectAssets();
+    const rawQuery=q('ea-search')?.value.trim()||'',tokens=searchTokens(rawQuery),query=Boolean(tokens.length);
+    const items=tlEffectCatalogItems(assets),byId=new Map(assets.map(a=>[a.id,a]));
+    if(state.effectWorkspaceFolderId&&!catalog.groups.some(g=>g.id===state.effectWorkspaceFolderId))state.effectWorkspaceFolderId=null;
+    if(state.effectWorkspaceAssetId&&!byId.has(state.effectWorkspaceAssetId))state.effectWorkspaceAssetId=null;
+    if(!state.effectWorkspaceAssetId&&assets.length)state.effectWorkspaceAssetId=assets[0].id;
+    if(q('ea-count'))q('ea-count').textContent=`${assets.length} 个素材`;
+
+    const bc=q('ea-breadcrumb');
+    if(bc){
+      if(query){
+        bc.innerHTML=`<button type="button" class="sf-bc-item" data-ea-folder="">全部素材</button><span class="sf-bc-sep" aria-hidden="true">/</span><span class="sf-bc-current">搜索“${esc(rawQuery)}”</span>`;
+      }else{
+        const ancestors=tlEffectGroupAncestors(state.effectWorkspaceFolderId);
+        const parts=[`<button type="button" class="sf-bc-item${!ancestors.length?' sf-current':''}" data-ea-folder="">全部素材</button>`];
+        ancestors.forEach((grp,idx)=>{
+          parts.push('<span class="sf-bc-sep" aria-hidden="true">/</span>');
+          parts.push(`<button type="button" class="sf-bc-item${idx===ancestors.length-1?' sf-current':''}" data-ea-folder="${esc(grp.id)}">${esc(grp.name)}</button>`);
+        });
+        if(ancestors.length){
+          const upId=ancestors.length>=2?ancestors[ancestors.length-2].id:'';
+          parts.unshift(`<button type="button" class="sf-bc-back" data-ea-folder="${esc(upId)}" title="返回上一级">← 上一级</button>`);
+        }
+        bc.innerHTML=parts.join('');
+      }
+    }
+
+    grid.replaceChildren();
+    let folders=[],shownItems=[];
+    if(query){
+      folders=catalog.groups.filter(g=>matchesSearchTokens(tlEffectGroupPathName(g.id),tokens));
+      shownItems=items.filter(item=>matchesSearchTokens(tlEffectAssetPathName(item.assetId),tokens));
+    }else{
+      folders=catalog.groups.filter(g=>tlEffectGroupParent(g)===state.effectWorkspaceFolderId);
+      const validIds=new Set(catalog.groups.map(g=>g.id));
+      shownItems=items.filter(item=>(item.groupId&&validIds.has(item.groupId)?item.groupId:null)===state.effectWorkspaceFolderId);
+    }
+    if(folders.length){
+      const fg=document.createElement('div');fg.className='sf-pose-folder-grid sf-tl-effect-folder-grid';
+      for(const grp of folders){
+        const desc=tlEffectGroupDescendantAssets(grp.id,items,byId);
+        const btn=document.createElement('button');btn.type='button';btn.className='sf-pose-folder-card sf-tl-effect-folder-card';btn.dataset.eaFolder=grp.id;
+        const preview=document.createElement('div');preview.className='sf-pose-folder-preview sf-tl-effect-folder-preview';
+        const mosaic=document.createElement('div');mosaic.className='sf-tl-effect-mosaic';
+        for(let i=0;i<4;i++){const cell=document.createElement('div');cell.className='sf-tl-effect-mosaic-cell'+(desc[i]?'':' sf-empty-slot');if(desc[i])cell.append(getCachedTimelineEffectThumbSvg(desc[i]));mosaic.append(cell);}
+        preview.append(mosaic);
+        const meta=document.createElement('div');meta.className='sf-pose-folder-meta';
+        meta.innerHTML=`<span class="sf-pose-folder-icon" aria-hidden="true">📁</span><span class="sf-tl-effect-folder-text"><span class="sf-pose-folder-name">${esc(grp.name)}</span></span><span class="sf-pose-folder-count">${desc.length} 项</span>`;
+        btn.append(preview,meta);fg.append(btn);
+      }
+      grid.append(fg);
+    }
+    if(shownItems.length){
+      const cg=document.createElement('div');cg.className='sf-pose-card-grid sf-tl-effect-card-grid';
+      for(const item of shownItems){
+        const asset=byId.get(item.assetId);if(!asset)continue;
+        const btn=document.createElement('button');btn.type='button';btn.className='sf-pose-card sf-tl-effect-card'+(asset.id===state.effectWorkspaceAssetId?' sf-selected':'');btn.dataset.eaSelect=asset.id;
+        const thumb=document.createElement('div');thumb.className='sf-pose-card-thumb sf-tl-effect-card-thumb';
+        thumb.append(getCachedTimelineEffectThumbSvg(asset));
+        const cap=document.createElement('div');cap.className='sf-pose-card-caption';
+        cap.innerHTML=`<span class="sf-pose-card-name">${esc(asset.name||asset.id)}</span>`;
+        btn.append(thumb,cap);cg.append(btn);
+      }
+      grid.append(cg);
+    }
+    if(!folders.length&&!shownItems.length){
+      const empty=document.createElement('p');empty.className='sf-empty sf-pose-gallery-empty';
+      empty.textContent=query?'没有匹配的特效素材':'当前分组暂无特效素材，点击上方「导入 SVG」或「新建分组」';
+      grid.append(empty);
+    }
+    renderEffectWorkspacePreview();
+  }
+  function renderEffectWorkspacePreview(){
+    const stage=q('ea-preview-svg'),empty=q('ea-preview-empty'),meta=q('ea-preview-meta'),actions=q('ea-preview-actions'),nameEl=q('ea-preview-name');
+    if(!stage)return;
+    stage.replaceChildren();
+    const asset=state.effectWorkspaceAssetId?state.assets[state.effectWorkspaceAssetId]:null;
+    const valid=asset&&isEffectAsset(asset);
+    if(empty)empty.hidden=Boolean(valid);
+    if(meta)meta.hidden=!valid;
+    if(actions)actions.hidden=!valid;
+    if(nameEl)nameEl.textContent=valid?(asset.name||asset.id):'素材预览';
+    if(!valid)return;
+    const vb=assetViewBox(asset),bb=assetContentBounds(asset);
+    const pad=Math.max(bb.width,bb.height)*0.14;
+    stage.setAttribute('viewBox',`${bb.x-pad} ${bb.y-pad} ${bb.width+pad*2} ${bb.height+pad*2}`);
+    const tpl=parsedSvgTemplate(asset.svg);
+    if(tpl){
+      const copyRoot=document.importNode(tpl,true);
+      copyRoot.setAttribute('x',String(vb[0]));copyRoot.setAttribute('y',String(vb[1]));
+      copyRoot.setAttribute('width',String(vb[2]));copyRoot.setAttribute('height',String(vb[3]));
+      copyRoot.setAttribute('overflow','visible');
+      isolateSvgIds(copyRoot);
+      stage.append(copyRoot);
+    }
+    const uses=countEffectAssetReferences(asset.id);
+    const pathLabel=tlEffectAssetPathName(asset.id)||asset.name;
+    const kb=asset.bytes?`${(asset.bytes/1024).toFixed(1)} KB`:'—';
+    meta.innerHTML=`<div><span>所属路径</span><strong>${esc(pathLabel)}</strong></div>
+      <div><span>画布尺寸</span><strong>${Math.round(vb[2])} × ${Math.round(vb[3])}</strong></div>
+      <div><span>实际内容区</span><strong>${Math.round(bb.width)} × ${Math.round(bb.height)}</strong></div>
+      <div><span>文件体积</span><strong>${esc(kb)}</strong></div>
+      <div><span>当前引用</span><strong>${uses?`${uses} 处`:'未引用'}</strong></div>`;
+  }
+  bind('ea-search','input',renderEffectWorkspace);
+  bind('ea-import','click',()=>{tlEffectFolderId=state.effectWorkspaceFolderId;q('tl-effect-file')?.click();});
+  bind('ea-new-group','click',()=>{tlEffectFolderId=state.effectWorkspaceFolderId;createTimelineEffectGroup(state.effectWorkspaceFolderId).then(()=>renderEffectWorkspace()).catch(err=>notice(err.message,true));});
+  q('ea-breadcrumb')?.addEventListener('click',e=>{const btn=e.target.closest('[data-ea-folder]');if(!btn)return;state.effectWorkspaceFolderId=btn.dataset.eaFolder||null;q('ea-search').value='';renderEffectWorkspace();});
+  q('ea-grid')?.addEventListener('click',e=>{
+    const folder=e.target.closest('[data-ea-folder]');
+    if(folder){state.effectWorkspaceFolderId=folder.dataset.eaFolder||null;q('ea-search').value='';renderEffectWorkspace();return;}
+    const card=e.target.closest('[data-ea-select]');
+    if(card){state.effectWorkspaceAssetId=card.dataset.eaSelect;renderEffectWorkspace();}
+  });
+  bind('ea-rename','click',async()=>{if(!state.effectWorkspaceAssetId)return;await renameTimelineEffectAsset(state.effectWorkspaceAssetId).catch(err=>notice(err.message,true));renderEffectWorkspace();});
+  bind('ea-move','click',async()=>{if(!state.effectWorkspaceAssetId)return;await moveTimelineEffectAsset(state.effectWorkspaceAssetId).catch(err=>notice(err.message,true));renderEffectWorkspace();});
+  bind('ea-delete','click',async()=>{if(!state.effectWorkspaceAssetId)return;await deleteTimelineEffectAsset(state.effectWorkspaceAssetId).catch(err=>notice(err.message,true));renderEffectWorkspace();});
+
   document.addEventListener('keydown',e=>{
     if(root.hidden||!root.closest('.app-page')?.classList.contains('active')||q('dialog').open)return;
     const modifier=e.metaKey||e.ctrlKey;
+    if(e.key==='Escape'&&q('tl-proc-library')&&!q('tl-proc-library').hidden){e.preventDefault();e.stopPropagation();setProceduralLibraryOpen(false,true);return;}
     if(e.key==='Escape'&&q('weapon-gallery')&&!q('weapon-gallery').hidden){e.preventDefault();e.stopPropagation();setWeaponGalleryOpen(false,true);return;}
     if(state.effectGradientDrag&&e.key==='Escape'){e.preventDefault();endEffectGradientDrag({pointerId:state.effectGradientDrag.pointerId},true);notice('已取消本次渐隐拖线');return;}
     if(state.effectGradientDrawMode&&e.key==='Escape'){e.preventDefault();state.effectGradientDrawMode=false;renderWeapons();draw();notice('已退出渐隐拖线');return;}

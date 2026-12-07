@@ -56,7 +56,7 @@ app.whenReady().then(async()=>{
       $('sf-preview-reference-action').click();await wait(80);
       check($('sf-reference-action').value==='timeline_position','enabling picks first saved action');
       input('sf-time',500);await wait(100);
-      const middle=probe(),actorX=middle.width*.12,targetX=middle.width*.88;
+      const middle=probe(),actorX=middle.width*.2,targetX=middle.width*.8;
       check(middle.id==='timeline_position'&&Math.abs(middle.time-1200)<.001,'500 ms of current 1000 ms maps to 1200 ms of reference 2400 ms');
       check(Math.abs(middle.progress-.5)<.001,'reference progress follows current playable range');
       check(Math.abs(middle.x-(actorX+(targetX-actorX)*.8))<.01,'reference uses its own interpolated keyframe position');

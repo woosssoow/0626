@@ -1,6 +1,6 @@
 {
   "name": "jiuzhou-map-atlas",
-  "version": "6.91.5",
+  "version": "6.93.2",
   "description": "MUD 策划工具（Mac 版）",
   "main": "main.js",
   "scripts": {
@@ -119,6 +119,38 @@
         "to": "formula-simulator.css"
       },
       {
+        "from": "assets/buff-core.js",
+        "to": "buff-core.js"
+      },
+      {
+        "from": "assets/martial-core.js",
+        "to": "martial-core.js"
+      },
+      {
+        "from": "assets/buff-simulator.js",
+        "to": "buff-simulator.js"
+      },
+      {
+        "from": "assets/buff-simulator.css",
+        "to": "buff-simulator.css"
+      },
+      {
+        "from": "assets/martial-simulator.js",
+        "to": "martial-simulator.js"
+      },
+      {
+        "from": "assets/martial-simulator.css",
+        "to": "martial-simulator.css"
+      },
+      {
+        "from": "assets/martial-pickers.js",
+        "to": "martial-pickers.js"
+      },
+      {
+        "from": "assets/martial-pickers.css",
+        "to": "martial-pickers.css"
+      },
+      {
         "from": "assets/ai-collaboration.js",
         "to": "ai-collaboration.js"
       },
@@ -151,6 +183,10 @@
         "to": "paperdoll2/paperdoll2-core.js"
       },
       {
+        "from": "assets/paperdoll2/paperdoll2-vfx.js",
+        "to": "paperdoll2/paperdoll2-vfx.js"
+      },
+      {
         "from": "assets/paperdoll2/paperdoll2-editor.js",
         "to": "paperdoll2/paperdoll2-editor.js"
       },
@@ -176,6 +212,7 @@
       }
     ],
     "mac": {
+      "icon": "build/icon.icns",
       "category": "public.app-category.productivity",
       "target": [
         "dmg"

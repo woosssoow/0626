@@ -263,8 +263,8 @@ test('穿齐数值型套装后，模拟角色面板实时叠加套装四维与�
   assert.match(app.root.innerHTML,/stat-row is-native"><span>力道<\/span><span>20<\/span><span class="positive">\+20<\/span><b>40<\/b>/);
   // 衍生外功攻击增量应包含武器+10、套装直接+50以及+20力道带来的衍生增量(+2)，总增量 62
   assert.match(app.root.innerHTML,/stat-row"><span>外功攻击<\/span><span>[^<]+<\/span><span class="positive">\+62<\/span>/);
-  // 套装评分应包含武器+10、套装+50外攻、+20力道(20分)及力道衍生的外攻(+2)与外防(+0.96) = 82.96
-  assert.match(app.root.innerHTML,/当前装备评分 <b>82\.96<\/b>/);
+  // 套装评分应包含武器+10、套装+50外攻、+20力道(20分)及 LV40 标准武学基线(套路wai=90/内功wai_def=70)下力道衍生的外攻(+11)与外防(+5.4×0.8=4.32) = 95.32
+  assert.match(app.root.innerHTML,/当前装备评分 <b>95\.32<\/b>/);
 });
 
 test('武器编辑页补齐伤害系数/内外功构成/额外外内攻/会心招架，并移除无用的攻击范围(固定)',()=>{
